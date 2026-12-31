@@ -203,6 +203,14 @@ class ApprovalRepository:
             ),
         )
 
+    def page(self, *, before: int | None, limit: int) -> tuple[Activity, ...]:
+        """Activity older than an entry, newest first. New entries never shift a page."""
+        rows = self._connection.execute(
+            "SELECT * FROM activity WHERE ?1 IS NULL OR id < ?1 ORDER BY id DESC LIMIT ?2",
+            (before, limit),
+        )
+        return tuple(_activity(row) for row in rows)
+
     def latest_kill_switch_change(self) -> Activity | None:
         row = self._connection.execute(
             "SELECT * FROM activity WHERE kind IN (?, ?) ORDER BY id DESC LIMIT 1",

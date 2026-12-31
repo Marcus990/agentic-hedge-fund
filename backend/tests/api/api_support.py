@@ -15,10 +15,12 @@ from cryptography.hazmat.primitives.hashes import SHA256
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 
 from hedgefund.api.dependencies import Dependencies
+from hedgefund.api.readers import TrackRecord
 from hedgefund.approvals.encoding import encode_base64url
 from hedgefund.approvals.execution import ExecutionReceipt, RiskVerdict
 from hedgefund.db.connection import connect
-from hedgefund.domain.portfolio import OrderSide, OrderTicket
+from hedgefund.domain.portfolio import OrderSide, OrderTicket, PortfolioSnapshot
+from hedgefund.domain.research import Pitch, Scorecard, SkepticMemo
 
 API_DOCS = Path(__file__).parents[3] / "docs" / "API.md"
 P256_ORDER = 0xFFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632551
@@ -121,6 +123,52 @@ class FakeBroker:
         return ExecutionReceipt(reference=f"paper-{ticket_id}")
 
 
+@dataclass(frozen=True)
+class FakePitchResearch:
+    scorecards: tuple[Scorecard, ...]
+    skeptic_memo: SkepticMemo | None
+
+
+@dataclass
+class FakeResearch:
+    pitches: list[Pitch] = field(default_factory=list)
+    findings: dict[UUID, FakePitchResearch] = field(default_factory=dict)
+
+    def get_pitch(self, pitch_id: UUID) -> Pitch | None:
+        return next((pitch for pitch in self.pitches if pitch.id == pitch_id), None)
+
+    def latest_pitches(self, limit: int) -> list[Pitch]:
+        return sorted(self.pitches, key=lambda pitch: pitch.created_at, reverse=True)[:limit]
+
+    def research_for_pitch(self, pitch_id: UUID) -> FakePitchResearch | None:
+        return self.findings.get(pitch_id)
+
+
+@dataclass
+class FakeOrders:
+    tickets: FakeTickets
+    snapshot: PortfolioSnapshot | None = None
+    trade_times: list[datetime] = field(default_factory=list)
+
+    def portfolio_snapshot(self) -> PortfolioSnapshot | None:
+        return self.snapshot
+
+    def tickets_since(self, moment: datetime) -> list[OrderTicket]:
+        recent = [t for t in self.tickets.tickets.values() if t.created_at >= moment]
+        return sorted(recent, key=lambda ticket: ticket.created_at, reverse=True)
+
+    def trades_since(self, moment: datetime) -> list[datetime]:
+        return [time for time in self.trade_times if time >= moment]
+
+
+@dataclass
+class FakePerformance:
+    records: tuple[TrackRecord, ...] = ()
+
+    def track_records(self) -> tuple[TrackRecord, ...]:
+        return self.records
+
+
 @dataclass
 class Backend:
     """Opens a fresh connection per request, as the real composition must."""
@@ -130,6 +178,11 @@ class Backend:
     tickets: FakeTickets = field(default_factory=FakeTickets)
     risk: FakeRisk = field(default_factory=FakeRisk)
     broker: FakeBroker = field(default_factory=FakeBroker)
+    research: FakeResearch = field(default_factory=FakeResearch)
+    performance: FakePerformance = field(default_factory=FakePerformance)
+
+    def __post_init__(self) -> None:
+        self.orders = FakeOrders(self.tickets)
 
     @contextmanager
     def __call__(self) -> Iterator[Dependencies]:
@@ -140,4 +193,7 @@ class Backend:
                 tickets=self.tickets,
                 risk=self.risk,
                 executor=self.broker,
+                research=self.research,
+                orders=self.orders,
+                performance=self.performance,
             )
