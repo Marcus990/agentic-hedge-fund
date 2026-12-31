@@ -36,6 +36,7 @@ It holds no rules of its own, because the Mac checks everything again.
 |---|---|
 | `app` | One file per screen, found by expo-router |
 | `api` | One typed method per API route. Checks every answer, never retries, stores nothing |
+| `signing` | Checks a challenge, then signs it with the key behind Face ID |
 | `components` | Shared building blocks, including the "Paper trading" label |
 | `theme` | Colours for light and dark mode, and spacing |
 
@@ -47,3 +48,4 @@ It holds no rules of its own, because the Mac checks everything again.
 - [ADR 0001: Paper trading is enforced by the type system](adr/0001-paper-only.md)
 - [ADR 0002: Agents exchange stored records, not chat](adr/0002-stored-records.md)
 - [ADR 0003: SQLite with plain SQL migrations](adr/0003-sqlite.md)
+- [ADR 0004: The approval key is in the Keychain, not the Secure Enclave](adr/0004-approval-key-on-the-phone.md)
