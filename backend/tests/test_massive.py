@@ -277,3 +277,46 @@ def test_source_failure_stops_but_keeps_progress(prices: PriceRepository) -> Non
 def test_backfill_refuses_days_that_are_not_final(prices: PriceRepository) -> None:
     with pytest.raises(ValueError, match="last final day"):
         make_backfill(FakeMarket(), prices).run(date(2025, 6, 7))
+
+
+def ticker_row(symbol: str = "ACME", **changes: object) -> dict[str, object]:
+    return {"ticker": symbol, "name": "Acme", "type": "CS", "primary_exchange": "XNYS"} | changes
+
+
+def test_listings_follow_every_page_and_skip_unusual_tickers() -> None:
+    pages = [
+        {
+            "status": "OK",
+            "results": [ticker_row(), ticker_row("ACMEpA")],
+            "next_url": "https://api.massive.com/v3/reference/tickers?cursor=2",
+        },
+        {"status": "OK", "results": [ticker_row("FUND", type="ETF"), ticker_row("NEW", type=None)]},
+    ]
+    requests: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        return httpx.Response(200, json=pages[len(requests) - 1])
+
+    listings = make_client(handler).fetch_listings()
+    assert [(item.symbol, item.type_code) for item in listings] == [
+        ("ACME", "CS"),
+        ("FUND", "ETF"),
+        ("NEW", None),
+    ]
+    assert requests[0].url.params["market"] == "stocks"
+    assert all(KEY not in str(request.url) for request in requests)
+
+
+@pytest.mark.parametrize(
+    "page",
+    [
+        {"status": "ERROR", "results": []},
+        {"status": "OK", "results": [ticker_row(), ticker_row()]},
+        {"status": "OK", "results": [ticker_row(name="")]},
+        {"status": "OK", "results": [], "next_url": "https://elsewhere.example/tickers"},
+    ],
+)
+def test_an_unreliable_list_is_an_error(page: object) -> None:
+    with pytest.raises(SourceError):
+        make_client(lambda _: httpx.Response(200, json=page)).fetch_listings()

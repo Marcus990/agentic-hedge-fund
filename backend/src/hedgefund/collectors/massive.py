@@ -6,7 +6,7 @@ The key travels in a header, never in a URL.
 
 import json
 import logging
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
@@ -18,6 +18,7 @@ from pydantic import BaseModel, Field, SecretStr, TypeAdapter, ValidationError
 
 from hedgefund.clock import Clock
 from hedgefund.collectors.http import RateLimiter, SourceClient, SourceError
+from hedgefund.db.listings import Listing
 from hedgefund.db.prices import PriceBar, PriceRepository, Split, weekdays
 from hedgefund.domain.base import Symbol
 
@@ -90,6 +91,19 @@ class _SplitPage(BaseModel):
     next_url: str | None = None
 
 
+class _TickerRow(BaseModel):
+    ticker: str
+    name: str = Field(min_length=1)
+    type: str | None = None
+    primary_exchange: str | None = None
+
+
+class _TickerPage(BaseModel):
+    status: str
+    results: list[_TickerRow]
+    next_url: str | None = None
+
+
 class MassiveClient:
     """Reads and validates Massive responses."""
 
@@ -142,30 +156,65 @@ class MassiveClient:
 
         One malformed row fails the call: a lost split would distort returns.
         """
-        splits: list[Split] = []
-        url: str | None = f"{BASE_URL}/stocks/v1/splits"
-        params: dict[str, str | int] | None = {
+        params: dict[str, str | int] = {
             "execution_date.gte": since.isoformat(),
             "limit": 5000,
             "sort": "execution_date.asc",
         }
+        return tuple(
+            Split(row.id, row.ticker, row.execution_date, row.split_from, row.split_to)
+            for page in self._pages(f"{BASE_URL}/stocks/v1/splits", params, _SplitPage)
+            for row in page.results
+            if _is_symbol(row.ticker)
+        )
+
+    def fetch_listings(self) -> tuple[Listing, ...]:
+        """Return every active US-listed security with its type.
+
+        One malformed row fails the call, because a gap would look like an
+        unknown security.
+        """
+        params: dict[str, str | int] = {
+            "market": "stocks",
+            "active": "true",
+            "limit": 1000,
+            "sort": "ticker",
+        }
+        listings: dict[str, Listing] = {}
+        for page in self._pages(f"{BASE_URL}/v3/reference/tickers", params, _TickerPage):
+            for row in page.results:
+                if not _is_symbol(row.ticker):
+                    continue
+                if row.ticker in listings:
+                    raise SourceError(httpx.URL(BASE_URL), f"{row.ticker} is listed twice")
+                listings[row.ticker] = Listing(
+                    symbol=row.ticker,
+                    name=row.name,
+                    type_code=row.type or None,
+                    exchange=row.primary_exchange or None,
+                )
+        return tuple(listings.values())
+
+    def _pages[T: _SplitPage | _TickerPage](
+        self, url: str, params: Mapping[str, str | int], model: type[T]
+    ) -> Iterator[T]:
+        """Follow `next_url` to the end, refusing loops and other hosts."""
+        following: str | None = url
+        query: Mapping[str, str | int] | None = params
         visited: set[str] = set()
-        while url is not None:
-            visited.add(url)
-            response = self._get(url, params)
-            page = _parse(response, _SplitPage)
+        while following is not None:
+            visited.add(following)
+            response = self._get(following, query)
+            page = _parse(response, model)
             if page.status != "OK":
                 raise SourceError(response.url, f"status is {page.status!r}")
-            splits += (
-                Split(row.id, row.ticker, row.execution_date, row.split_from, row.split_to)
-                for row in page.results
-                if _is_symbol(row.ticker)
-            )
-            url, params = page.next_url, None
+            yield page
+            following, query = page.next_url, None
             # The next request carries the key, so it may only go to the same host.
-            if url is not None and (url in visited or not url.startswith(f"{BASE_URL}/")):
+            if following is not None and (
+                following in visited or not following.startswith(f"{BASE_URL}/")
+            ):
                 raise SourceError(response.url, "unexpected next page")
-        return tuple(splits)
 
     def _get(self, url: str, params: Mapping[str, str | int] | None) -> httpx.Response:
         headers = {"Authorization": f"Bearer {self._api_key.get_secret_value()}"}
