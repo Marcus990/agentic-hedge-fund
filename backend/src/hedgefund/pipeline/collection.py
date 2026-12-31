@@ -7,14 +7,14 @@ from dataclasses import dataclass, field
 from datetime import timedelta
 from http import HTTPStatus
 
-from hedgefund.clock import Clock
+from hedgefund.clock import Clock, market_date
 from hedgefund.collectors.alpha_vantage import (
     collect_calendar,
     date_change_fact,
     next_report_fact,
 )
 from hedgefund.collectors.http import SourceError
-from hedgefund.collectors.massive import MARKET_TIME, PriceBackfill, last_final_day
+from hedgefund.collectors.massive import PriceBackfill, last_final_day
 from hedgefund.collectors.sec.client import SecFormatError
 from hedgefund.collectors.sec.companies import (
     Company,
@@ -129,7 +129,9 @@ class Collector:
             min_symbols=self._plan.min_market_symbols,
         )
         start = last_final_day(self._clock.now()) - self._plan.price_history
-        report = backfill.run(start)
+        # Never later than the first run, or splits of long-held shares would be forgotten.
+        first = self._prices.earliest_day() or start
+        report = backfill.run(min(start, first))
         return Finished(None, f"{len(report.stored)} new days, {len(report.pending)} not ready")
 
     def listings(self) -> Finished[None]:
@@ -244,7 +246,7 @@ class Collector:
             self._clock,
             refresh_after=SECTOR_AGE / 3,
         )
-        today = self._clock.now().astimezone(MARKET_TIME).date()
+        today = market_date(self._clock.now())
         found = self._scanner.discover(chosen, today - self._plan.filing_lookback, today)
         read = self._scanner.process()
         return Finished(

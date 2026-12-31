@@ -44,6 +44,8 @@ class RiskPolicy(DomainModel):
     """Broad index ETFs forming the core. Any other ETF counts as a pick."""
     max_price_age: Annotated[timedelta, Field(ge=timedelta(0))] = timedelta(minutes=15)
     fees: FeeSchedule = FeeSchedule()
+    pause_picks_at_gap: Annotated[Decimal, Field(gt=0, le=1)] = Decimal("0.15")
+    """How far all picks may fall behind the index before new ones are paused."""
 
     def is_core(self, symbol: str, kind: AssetKind | None) -> bool:
         """True for a configured broad index ETF that is confirmed to be an ETF."""
@@ -68,6 +70,8 @@ class TradeContext:
     preferences: Preferences
     policy: RiskPolicy
     trades: Sequence[Trade]
+    pick_gap: Decimal | None
+    """How far all picks are ahead of the index, negative when behind."""
     pitch: Pitch | None
     security: SecurityProfile | None
     quote: Quote | None

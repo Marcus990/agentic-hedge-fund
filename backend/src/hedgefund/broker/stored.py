@@ -9,8 +9,7 @@ from datetime import UTC, date, datetime, time, timedelta
 
 from hedgefund.broker.base import SecurityDirectory
 from hedgefund.broker.market import Quote, SecurityProfile
-from hedgefund.clock import Clock
-from hedgefund.collectors.massive import MARKET_TIME
+from hedgefund.clock import MARKET_TIME, Clock, market_date
 from hedgefund.db.listings import ListingRepository
 from hedgefund.db.prices import PriceRepository
 from hedgefund.domain.portfolio import AssetKind
@@ -42,7 +41,7 @@ class StoredQuotes:
         day = self._prices.latest_open_day()
         if day is None:
             return {}
-        today = self._clock.now().astimezone(MARKET_TIME).date()
+        today = market_date(self._clock.now())
         found: dict[str, Quote] = {}
         for symbol in symbols:
             bar = self._prices.bar(symbol, day)

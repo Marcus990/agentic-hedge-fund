@@ -29,6 +29,9 @@ class Settings(BaseSettings):
     core_symbols: frozenset[Symbol] = frozenset({"IVV", "SPY", "VOO", "VT", "VTI"})
     """Broad index ETFs that form the core. Every other holding counts as a pick."""
 
+    index_symbol: Symbol = "VOO"
+    """The broad index ETF that picks are measured against."""
+
     research_model: str = "claude-sonnet-5-6"
     decision_model: str = "claude-opus-5-6"
     model_timeout_seconds: float = Field(default=300, gt=0)

@@ -50,6 +50,7 @@ class FakeMarket:
         default_factory=lambda: {"ACME": Decimal(20), "FUND": Decimal(50)}
     )
     days_fetched: list[date] = field(default_factory=list)
+    splits_since: list[date] = field(default_factory=list)
 
     def fetch_day(self, day: date) -> tuple[PriceBar, ...]:
         self.days_fetched.append(day)
@@ -59,7 +60,8 @@ class FakeMarket:
             for symbol, price in self.prices.items()
         )
 
-    def fetch_splits(self, since: date) -> tuple[Split, ...]:  # noqa: ARG002
+    def fetch_splits(self, since: date) -> tuple[Split, ...]:
+        self.splits_since.append(since)
         return ()
 
     def fetch_listings(self) -> tuple[Listing, ...]:

@@ -97,6 +97,7 @@ def make_trade(**changes: Any) -> TradeContext:
         "preferences": Preferences(),
         "policy": RiskPolicy(),
         "trades": (),
+        "pick_gap": Decimal(0),
         "pitch": make_pitch(symbol=symbol),
         "security": SecurityProfile(
             symbol=symbol, kind=AssetKind.STOCK, us_listed=True, sector="Industrials"

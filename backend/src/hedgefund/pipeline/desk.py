@@ -6,6 +6,7 @@ ticket cannot be created under one set of rules and executed under another.
 
 import logging
 import sqlite3
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime, time, timedelta
 from decimal import ROUND_DOWN, Decimal
@@ -28,8 +29,7 @@ from hedgefund.broker.market import Quote, SecurityProfile
 from hedgefund.broker.paper import PaperBroker
 from hedgefund.broker.sec_directory import SecSecurityDirectory
 from hedgefund.broker.stored import CombinedDirectory, ListedSecurities, StoredQuotes
-from hedgefund.clock import Clock
-from hedgefund.collectors.massive import MARKET_TIME
+from hedgefund.clock import MARKET_TIME, Clock
 from hedgefund.config import Settings
 from hedgefund.db.listings import ListingRepository
 from hedgefund.db.orders import OrderRepository
@@ -39,6 +39,7 @@ from hedgefund.db.research import ResearchRepository
 from hedgefund.db.securities import SecurityRepository
 from hedgefund.domain.portfolio import OrderTicket, PortfolioSnapshot, Preferences
 from hedgefund.domain.research import Pitch
+from hedgefund.pipeline.monitor import PositionMonitor
 from hedgefund.risk.context import RiskPolicy, Trade, TradeContext
 from hedgefund.risk.engine import RiskEngine
 from hedgefund.risk.results import Outcome
@@ -105,6 +106,7 @@ class _Inputs:
     portfolio: PortfolioSnapshot
     preferences: Preferences
     trades: tuple[Trade, ...]
+    pick_gap: Decimal | None
     security: SecurityProfile | None
     quote: Quote | None
 
@@ -128,6 +130,15 @@ class PaperDesk:
         self._engine = RiskEngine()
         self._policy = RiskPolicy(
             core_symbols=settings.core_symbols, max_price_age=market.max_price_age
+        )
+        self._monitor = PositionMonitor(
+            self.orders,
+            self.research,
+            PriceRepository(connection),
+            market.directory,
+            clock,
+            policy=self._policy,
+            index_symbol=settings.index_symbol,
         )
         self._broker = PaperBroker(
             self.orders,
@@ -165,6 +176,7 @@ class PaperDesk:
             preferences=inputs.preferences,
             policy=self._policy,
             trades=inputs.trades,
+            pick_gap=inputs.pick_gap,
             security=inputs.security,
             quote=inputs.quote,
             lifetime=next_close(inputs.as_of) - inputs.as_of,
@@ -188,6 +200,7 @@ class PaperDesk:
                 preferences=inputs.preferences,
                 policy=self._policy,
                 trades=inputs.trades,
+                pick_gap=inputs.pick_gap,
                 pitch=pitch,
                 security=inputs.security,
                 quote=inputs.quote,
@@ -217,6 +230,9 @@ class PaperDesk:
             _log.warning("the account cannot be valued", exc_info=True)
             return None
 
+    def reviews(self, account: PortfolioSnapshot) -> Mapping[str, tuple[str, ...]]:
+        return self._monitor.reviews(account)
+
     def tickets_since(self, moment: datetime) -> tuple[OrderTicket, ...]:
         return self.orders.tickets_since(moment)
 
@@ -233,6 +249,7 @@ class PaperDesk:
             portfolio=portfolio,
             preferences=self.preferences,
             trades=self.orders.trades_since(now - TRADE_HISTORY),
+            pick_gap=self._monitor.pick_gap(portfolio),
             security=security,
             quote=quote,
         )

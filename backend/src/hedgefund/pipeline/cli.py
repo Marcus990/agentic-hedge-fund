@@ -6,7 +6,6 @@ import sys
 from collections.abc import Callable, Sequence
 from contextlib import closing
 from dataclasses import dataclass
-from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 
 import uvicorn
@@ -16,8 +15,7 @@ from hedgefund.api import cli as api_cli
 from hedgefund.api.app import create_app
 from hedgefund.api.server import server_config
 from hedgefund.broker.base import AccountDataError
-from hedgefund.clock import Clock
-from hedgefund.collectors.massive import MARKET_TIME
+from hedgefund.clock import Clock, market_date
 from hedgefund.collectors.sec.client import SecConfigurationError
 from hedgefund.config import Settings
 from hedgefund.db.connection import connect
@@ -116,7 +114,7 @@ def _start_day(
     latest = DailyRunRepository(connection).latest()
     if latest is not None and not again:
         done = latest.status in {RunStatus.COMPLETE, RunStatus.INCOMPLETE}
-        if done and _market_day(latest.started_at) == _market_day(clock.now()):
+        if done and market_date(latest.started_at) == market_date(clock.now()):
             print("Today's run is already done. Use --again to repeat it.")
             return 0
     try:
@@ -124,10 +122,6 @@ def _start_day(
     except _CANNOT_START as error:
         print(f"The run did not start: {error}", file=sys.stderr)
         return 1
-
-
-def _market_day(moment: datetime) -> date:
-    return moment.astimezone(MARKET_TIME).date()
 
 
 def _show_run(run: DailyRun | None) -> int:
@@ -153,8 +147,11 @@ def _show_account(desk: PaperDesk) -> int:
         print(f"The account cannot be valued: {error}", file=sys.stderr)
         return 1
     print(f"Paper account: US${account.total_value:,.2f}, of which US${account.cash:,.2f} is cash.")
+    reviews = desk.reviews(account)
     for holding in account.holdings:
         print(f"{holding.symbol:6} {holding.quantity} shares, US${holding.market_value:,.2f}")
+        for reason in reviews.get(holding.symbol, ()):
+            print(f"       Review: {reason}")
     return 0
 
 

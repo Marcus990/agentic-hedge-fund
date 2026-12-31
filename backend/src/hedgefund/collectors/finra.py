@@ -14,16 +14,14 @@ from decimal import Decimal, InvalidOperation
 from email.utils import parsedate_to_datetime
 from http import HTTPStatus
 from itertools import pairwise
-from zoneinfo import ZoneInfo
 
 import httpx
 
-from hedgefund.clock import Clock
+from hedgefund.clock import MARKET_TIME, Clock, market_date
 from hedgefund.collectors.http import SourceClient, SourceError
 from hedgefund.domain.research import Fact
 
 BASE_URL = "https://cdn.finra.org/equity/otcmarket/biweekly"
-_MARKET_TIME = ZoneInfo("America/New_York")
 _PUBLICATION_WEEKDAYS = 7
 _HOLIDAY_SHIFT = 3
 _SATURDAY = 5
@@ -64,7 +62,7 @@ class FinraShortInterest:
         nearby dates are tried before the previous period.
         """
         wanted = tuple(symbols)
-        today = self._clock.now().astimezone(_MARKET_TIME).date()
+        today = market_date(self._clock.now())
         absent: SourceError | None = None
         for settlement in _likely_settlements(today):
             try:
@@ -154,7 +152,7 @@ def _published_at(response: httpx.Response, settlement: date, retrieved_at: date
         modified = parsedate_to_datetime(response.headers["Last-Modified"]).astimezone(UTC)
     except (KeyError, ValueError):
         return retrieved_at
-    scheduled = datetime.combine(_earliest_publication(settlement), time(), _MARKET_TIME)
+    scheduled = datetime.combine(_earliest_publication(settlement), time(), MARKET_TIME)
     return max(modified, scheduled.astimezone(UTC))
 
 

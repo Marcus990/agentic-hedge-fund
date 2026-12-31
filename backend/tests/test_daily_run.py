@@ -8,6 +8,7 @@ from hedgefund.agents.fake import FakeLanguageModel
 from hedgefund.agents.model import BudgetExceededError
 from hedgefund.collectors.sec.xbrl import company_facts_url
 from hedgefund.db.daily_runs import DailyRun, RunStatus, StepStatus
+from hedgefund.db.prices import PriceRepository
 from hedgefund.domain.portfolio import AssetKind
 from pipeline_support import ANALYST_REPLIES, LISTING_URL, DailyHarness, decision, memo
 from sec_support import ACME
@@ -121,3 +122,10 @@ def test_missing_figures_leave_nothing_to_study_but_do_not_stop_the_run(
     run = harness.run()
     assert set(failures(run)) == {"company figures"}
     assert run.steps[-1].detail == "0 ranked, studying nothing new"
+
+
+def test_splits_are_always_requested_from_the_first_stored_day(harness: DailyHarness) -> None:
+    harness.run()
+    harness.run(after=timedelta(days=20))
+    first = PriceRepository(harness.database).earliest_day()
+    assert harness.market.splits_since[-1] == first
