@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from contextlib import closing
 from datetime import datetime
 from pathlib import Path
@@ -35,14 +36,22 @@ def phone() -> Phone:
 
 
 @pytest.fixture
-def client(backend: Backend, phone: Phone) -> TestClient:
-    """A client that sends the token of `phone`, which is paired."""
-    with backend() as needs:
-        paired = needs.pairing.pair(
-            code=needs.pairing.create_code().code, name="Test phone", public_key=phone.public_key
+def pair_client(backend: Backend) -> Callable[[Phone], TestClient]:
+    """Pairs a phone and returns a client that sends its token."""
+
+    def pair(phone: Phone) -> TestClient:
+        with backend() as needs:
+            code = needs.pairing.create_code().code
+            paired = needs.pairing.pair(code=code, name="Phone", public_key=phone.public_key)
+        return TestClient(
+            create_app(backend),
+            headers={"Authorization": f"Bearer {paired.token}"},
+            raise_server_exceptions=False,
         )
-    return TestClient(
-        create_app(backend),
-        headers={"Authorization": f"Bearer {paired.token}"},
-        raise_server_exceptions=False,
-    )
+
+    return pair
+
+
+@pytest.fixture
+def client(pair_client: Callable[[Phone], TestClient], phone: Phone) -> TestClient:
+    return pair_client(phone)

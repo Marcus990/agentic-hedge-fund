@@ -65,3 +65,95 @@ only phone is lost, use the Mac:
 uv run python -m hedgefund.api.cli devices
 uv run python -m hedgefund.api.cli revoke <device-id>
 ```
+
+## Signed actions
+
+Anything that could lose money or weaken a safeguard needs a fresh signature from
+the key behind Face ID. All of them work the same way:
+
+1. **Ask for a challenge.** The response holds the content to show, plus `purpose`,
+   `nonce`, `subject`, `digest`, `decision` and `expires_at`.
+2. **Show the content from that response**, never a copy loaded earlier. Recompute
+   `digest` from it, and stop if it differs.
+3. **Sign** the message below after Face ID.
+4. **Send** `{"nonce": "…", "signature": "…"}`.
+
+A challenge belongs to one device, works once and lasts two minutes, or until the
+order expires if that is sooner. Asking again replaces the earlier challenge.
+
+### Message, version 1
+
+Six lines of UTF-8 joined by a single `\n` (byte `0x0A`), with no newline at the end:
+
+```
+agentic-hedge-fund/signed-action/v1
+<purpose>
+<nonce>
+<subject>
+<digest>
+<decision>
+```
+
+Copy the last five values exactly from the challenge. The app should check that
+`purpose`, `subject` and `decision` are the ones it expects:
+
+| Action | `purpose` | `subject` | `decision` | Content behind `digest` |
+|---|---|---|---|---|
+| Approve an order | `order-approval` | ticket ID, lowercase | `approve` | `order` |
+| Turn off the kill switch | `kill-switch-off` | `change_id` as text | `turn-off` | `change` |
+
+`digest` is the lowercase hex SHA-256 of the content as canonical JSON: the values
+exactly as received, keys sorted, no spaces, UTF-8 without `\u` escapes. In
+JavaScript, that is `JSON.stringify` on an object whose keys were added in sorted
+order.
+
+### Signature
+
+- ECDSA on P-256 with SHA-256. The signing call hashes the message, so do not hash
+  it first.
+- Encode it as **r then s**, 32 big-endian bytes each: 64 bytes, or 86 base64url
+  characters. CryptoKit calls this `rawRepresentation`. Security framework calls
+  return DER, which must be converted.
+- **Use the lower s.** If s is greater than n/2, send n − s instead, where n is
+  `FFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632551`. Apple's
+  APIs return a high s about half the time, and the server refuses it.
+
+### Test vectors
+
+The key is the public example from RFC 6979, appendix A.2.5. Never use it for a
+real device. Signing may be randomized, so check `message` and `public_key` for
+equality, and check signatures by verifying them. A backend test reads this block.
+
+```json test-vectors
+{
+  "private_key_hex": "c9afa9d845ba75166b5c215767b1d6934e50c3db36e89b127b8a622b120f6721",
+  "public_key": "BGD-1LolWp0xyWHrdMY1bWjASbiSO2H6bOZpYi5g8p-2eQP-EAi4vJmkGunpVii8ZPLxsgwtfp9Rd6PClNRGIpk",
+  "canonical_order": "{\"created_at\":\"2026-01-05T14:00:00Z\",\"expires_at\":\"2026-01-05T14:15:00Z\",\"id\":\"6f1c2b1e-8f0a-4c8e-9b57-0d5c1f2a3b4c\",\"limit_price\":\"42.5\",\"mode\":\"paper\",\"pitch_id\":null,\"quantity\":10,\"side\":\"buy\",\"symbol\":\"ACME\"}",
+  "message": "agentic-hedge-fund/signed-action/v1\norder-approval\nAAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8\n6f1c2b1e-8f0a-4c8e-9b57-0d5c1f2a3b4c\ne930434f3b4acf367a948b790c283bb410cf21837a637dc1e70962beb9d02a30\napprove",
+  "message_sha256": "92bdb728959f73edab4989d3961dfdf333a8826d35960f6c7461134c13127d86",
+  "valid_signature": "gw0kjNn_--0VcMp2tJ9RKKifGD61Mq5jGE0NzryJUJsH-FmRREzJqp7VRY4hwoaNVZjv8Kh9li1klauXJLzwBA",
+  "rejected_high_s_signature": "gw0kjNn_--0VcMp2tJ9RKKifGD61Mq5jGE0NzryJUJv4B6Ztu7M2VmEqunHePXlyZ04KvP6aCFePJB8r16Y1TQ"
+}
+```
+
+### Errors
+
+| Status | Code | What the app should do |
+|---|---|---|
+| 403 | `challenge_not_found`, `challenge_expired` | Ask for a new challenge |
+| 409 | `challenge_mismatch` | The content changed: show the new content |
+| 409 | `challenge_used` | Reload the state |
+| 403 | `signature_invalid` | Check the encoding, or pair again if the key was reset |
+| 403 | `device_revoked` | Pair again |
+
+## Kill switch
+
+| Route | Signature |
+|---|---|
+| `GET /v1/kill-switch` | no |
+| `POST /v1/kill-switch/on` | no |
+| `POST /v1/kill-switch/off/challenge` | no |
+| `POST /v1/kill-switch/off` | **yes** |
+
+While it is on, nothing can be approved, and approved orders that have not been sent
+are rejected for good. It cannot recall an order that the broker already has.

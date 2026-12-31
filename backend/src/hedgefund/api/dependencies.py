@@ -11,6 +11,7 @@ from fastapi import Depends, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from hedgefund.api.errors import ApiError
+from hedgefund.approvals.kill_switch import KillSwitch
 from hedgefund.approvals.pairing import PairingService
 from hedgefund.clock import Clock
 from hedgefund.db.devices import Device
@@ -26,6 +27,10 @@ class Dependencies:
     @property
     def pairing(self) -> PairingService:
         return PairingService(self.connection, self.clock)
+
+    @property
+    def kill_switch(self) -> KillSwitch:
+        return KillSwitch(self.connection, self.clock)
 
 
 type DependencyProvider = Callable[[], AbstractContextManager[Dependencies]]
