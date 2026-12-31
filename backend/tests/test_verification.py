@@ -191,3 +191,62 @@ def test_valuation_must_come_from_facts(now: datetime) -> None:
         make_fact(now, id="base", value=Decimal(20)),
     )
     assert verify_pitch(pitch, facts, now) == ("no cited fact supports the valuation 30",)
+
+
+INSIDERS = (
+    "3 insiders bought between 2025-12-01 and 2025-12-05. "
+    "Filings: 0001234567-25-000010, 0001234567-25-000031. Known since 05:00 UTC."
+)
+
+
+@pytest.mark.parametrize(
+    "text", ["It trades at 25 times earnings.", "It trades at 5 times earnings.", "It pays 10%."]
+)
+def test_filing_numbers_and_times_support_nothing(now: datetime, text: str) -> None:
+    assert unsupported(text, [make_fact(now, value=None, text=INSIDERS)])
+    assert not unsupported("3 insiders bought.", [make_fact(now, value=None, text=INSIDERS)])
+
+
+@pytest.mark.parametrize(
+    ("text", "value", "is_supported"),
+    [
+        ("It earned a net income of $5 million.", "-5000000", False),
+        ("It made a net loss of $5 million.", "-5000000", True),
+        ("Net income fell to -$5 million.", "-5000000", True),
+        ("Revenue fell by 5 million.", "-5000000", True),
+        ("Costs fell. It earned $5 million.", "-5000000", False),
+        ("It made a net loss of $5 million.", "5000000", False),
+        ("Costs fell to $5 million.", "5000000", True),
+    ],
+)
+def test_a_loss_cannot_be_written_as_a_profit(
+    now: datetime, text: str, value: str, is_supported: bool
+) -> None:
+    fact = make_fact(now, value=Decimal(value), unit="USD")
+    assert (unsupported(text, [fact]) == ()) is is_supported
+
+
+@pytest.mark.parametrize(
+    ("text", "found"),
+    [
+        ("Revenue grew forty percent.", ("forty percent",)),
+        ("It has one hundred and twenty-five stores.", ("one hundred and twenty-five",)),
+        ("Sales reached five billion dollars.", ("five billion",)),
+        ("It trades at five times earnings.", ("five times",)),
+        ("Profit doubled and half of it was paid out.", ("doubled", "half of")),
+        ("Two products sold well for twelve months.", ()),
+        ("Sales rose in the first half of the year.", ()),
+        ("A fifty-two week high.", ()),
+    ],
+)
+def test_numbers_in_words_are_claims(now: datetime, text: str, found: tuple[str, ...]) -> None:
+    assert unsupported(text, [make_fact(now, value=Decimal(7))]) == found
+
+
+def test_numbers_in_words_match_facts(now: datetime) -> None:
+    fact = make_fact(now, value=Decimal("0.4"), unit="ratio")
+    assert unsupported("Margins are forty percent.", [fact]) == ()
+    fact = make_fact(now, value=Decimal(125_000_000), unit="USD")
+    assert unsupported("Sales were one hundred twenty-five million.", [fact]) == ()
+    source = make_fact(now, value=None, text="Management said that orders doubled.")
+    assert unsupported("Orders doubled.", [source]) == ()
