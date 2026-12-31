@@ -61,7 +61,7 @@ scored on what happens next. A logged call cannot be changed.
 
 ## Run it automatically
 
-Save this as `~/Library/LaunchAgents/hedgefund.daily.plist`, replacing both paths, then
+Save this as `~/Library/LaunchAgents/hedgefund.daily.plist`, replacing the paths, then
 run `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/hedgefund.daily.plist`.
 Times follow the Mac's clock. A Mac that was asleep runs the job when it wakes.
 
@@ -82,8 +82,8 @@ Times follow the Mac's clock. A Mac that was asleep runs the job when it wakes.
     <dict><key>Weekday</key><integer>4</integer><key>Hour</key><integer>7</integer></dict>
     <dict><key>Weekday</key><integer>5</integer><key>Hour</key><integer>7</integer></dict>
   </array>
-  <key>StandardOutPath</key><string>/tmp/hedgefund.log</string>
-  <key>StandardErrorPath</key><string>/tmp/hedgefund.log</string>
+  <key>StandardOutPath</key><string>/Users/YOU/Library/Logs/hedgefund.log</string>
+  <key>StandardErrorPath</key><string>/Users/YOU/Library/Logs/hedgefund.log</string>
 </dict></plist>
 ```
 

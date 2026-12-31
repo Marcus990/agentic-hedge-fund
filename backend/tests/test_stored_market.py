@@ -6,7 +6,13 @@ import pytest
 
 from agent_desk import FixedClock
 from hedgefund.broker.market import SecurityProfile
-from hedgefund.broker.stored import CombinedDirectory, ListedSecurities, StoredQuotes, closed_at
+from hedgefund.broker.stored import (
+    CombinedDirectory,
+    LastKnownPrices,
+    ListedSecurities,
+    StoredQuotes,
+    closed_at,
+)
 from hedgefund.db.listings import Listing, ListingRepository, SuspiciousListError
 from hedgefund.db.prices import PriceBar, PriceRepository, Split
 from hedgefund.domain.portfolio import AssetKind
@@ -125,3 +131,19 @@ def test_directories_fill_gaps_and_disagreement_is_unknown() -> None:
         ),
         "ODD": SecurityProfile(symbol="ODD"),
     }
+
+
+def test_the_last_known_price_is_old_but_follows_splits(database: sqlite3.Connection) -> None:
+    prices = store_close(database, "GONE")
+    today = date(2026, 3, 2)
+    splits = [
+        Split("a", "GONE", FRIDAY, Decimal(1), Decimal(3)),
+        Split("b", "GONE", date(2026, 2, 2), Decimal(1), Decimal(2)),
+        Split("c", "GONE", date(2026, 4, 1), Decimal(1), Decimal(5)),
+    ]
+    prices.replace_splits(splits, since=FRIDAY, through=today, retrieved_at=MONDAY_MORNING)
+    clock = FixedClock(datetime(2026, 3, 2, 14, tzinfo=UTC))
+    quotes = LastKnownPrices(prices, clock).quotes(["GONE", "NONE"])
+    assert set(quotes) == {"GONE"}
+    assert quotes["GONE"].price == 5
+    assert quotes["GONE"].as_of == closed_at(FRIDAY)

@@ -19,7 +19,7 @@ from hedgefund.db.orders import (
     Mark,
     OrderRepository,
 )
-from hedgefund.domain.portfolio import OrderSide, OrderTicket, PortfolioSnapshot
+from hedgefund.domain.portfolio import AssetKind, OrderSide, OrderTicket, PortfolioSnapshot
 
 
 class PaperBroker:
@@ -39,6 +39,7 @@ class PaperBroker:
         *,
         fees: FeeSchedule,
         max_price_age: timedelta,
+        last_known: QuoteSource | None = None,
     ) -> None:
         self._orders = orders
         self._quotes = quotes
@@ -46,20 +47,34 @@ class PaperBroker:
         self._clock = clock
         self._fees = fees
         self._max_price_age = max_price_age
+        self._last_known = last_known
 
     def snapshot(self) -> PortfolioSnapshot:
-        """Value the account as of its oldest price, so stale data stays visible."""
-        symbols = self._orders.positions(self._clock.now()).keys()
-        quotes = self._quotes.quotes(symbols) if symbols else {}
+        """Value the account as of its oldest price, so stale data stays visible.
+
+        One holding that stopped trading must not hide the rest of the account. It
+        keeps its last known price, and the old date stops new purchases.
+        """
+        now = self._clock.now()
+        symbols = self._orders.positions(now).keys()
+        quotes = dict(self._quotes.quotes(symbols)) if symbols else {}
+        unpriced = symbols - quotes.keys()
+        if unpriced and self._last_known is not None:
+            quotes |= self._last_known.quotes(unpriced)
         profiles = self._directory.profiles(symbols) if symbols else {}
         marks: dict[str, Mark] = {}
         for symbol in symbols:
             quote, profile = quotes.get(symbol), profiles.get(symbol)
-            if quote is None or profile is None or profile.kind is None:
-                raise AccountDataError(f"no price or security type for {symbol}")
-            marks[symbol] = Mark(price=quote.price, kind=profile.kind, sector=profile.sector)
-        as_of = min([self._clock.now(), *(quotes[symbol].as_of for symbol in symbols)])
-        return self._orders.snapshot(as_of=as_of, marks=marks)
+            if quote is None:
+                raise AccountDataError(f"no price for {symbol}")
+            marks[symbol] = Mark(
+                price=quote.price,
+                # The stricter type: only a confirmed ETF can count as the index core.
+                kind=(profile and profile.kind) or AssetKind.STOCK,
+                sector=profile and profile.sector,
+            )
+        as_of = min([now, *(quotes[symbol].as_of for symbol in symbols)])
+        return self._orders.snapshot(as_of=as_of, marks=marks, held_at=now)
 
     def submit(self, ticket: OrderTicket) -> Fill:
         stored = self._orders.get_ticket(ticket.id)

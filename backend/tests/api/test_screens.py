@@ -195,3 +195,13 @@ def test_committed_schema_is_current() -> None:
     assert committed == render_schema(), (
         "Run: uv run python -m hedgefund.api.openapi > ../docs/openapi.json"
     )
+
+
+def test_an_order_stays_on_the_screen_while_it_is_open(
+    client: TestClient, backend: Backend, clock: FakeClock
+) -> None:
+    now = clock.now()
+    friday = backend.tickets.add(now - timedelta(days=3), expires_at=now + timedelta(hours=1))
+    backend.tickets.add(now - timedelta(days=3))
+    [idea] = client.get("/v1/today").json()["ideas"]
+    assert idea["ticket"]["order"]["id"] == str(friday.id)

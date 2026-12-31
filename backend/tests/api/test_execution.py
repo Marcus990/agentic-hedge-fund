@@ -241,3 +241,22 @@ def test_the_record_cannot_be_rewritten(
     approve(client, phone, ticket)
     with pytest.raises(sqlite3.IntegrityError):
         connection.execute(statement)
+
+
+def test_only_one_order_is_sent_at_a_time(
+    client: TestClient,
+    backend: Backend,
+    phone: Phone,
+    ticket: OrderTicket,
+    clock: FakeClock,
+) -> None:
+    """Two orders must not both pass the risk rules before either is counted."""
+    second = backend.tickets.add(clock.now())
+    backend.broker.failure = Crash()
+    crash_while_approving(backend, phone, ticket.id)  # still holds its claim
+    assert approve(client, phone, second)["state"] == "approved"
+    assert second.id not in backend.broker.orders
+    clock.advance(minutes=1)
+    resume(backend)
+    resume(backend)
+    assert state(client, second)["state"] == "submitted"

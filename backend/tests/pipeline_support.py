@@ -49,6 +49,10 @@ class FakeMarket:
     prices: dict[str, Decimal] = field(
         default_factory=lambda: {"ACME": Decimal(20), "FUND": Decimal(50)}
     )
+    listings: tuple[Listing, ...] = (
+        Listing(symbol="ACME", name="Acme Corp", type_code="CS", exchange="XNYS"),
+        Listing(symbol="FUND", name="A Fund", type_code="ETF", exchange="ARCX"),
+    )
     days_fetched: list[date] = field(default_factory=list)
     splits_since: list[date] = field(default_factory=list)
 
@@ -65,10 +69,7 @@ class FakeMarket:
         return ()
 
     def fetch_listings(self) -> tuple[Listing, ...]:
-        return (
-            Listing(symbol="ACME", name="Acme Corp", type_code="CS", exchange="XNYS"),
-            Listing(symbol="FUND", name="A Fund", type_code="ETF", exchange="ARCX"),
-        )
+        return self.listings
 
 
 def _figure(value: int, *, flow: bool) -> dict[str, object]:
@@ -190,7 +191,10 @@ class DailyHarness:
         self.analysts = FakeLanguageModel(ANALYST_REPLIES)
         self.deciders = FakeLanguageModel((memo, decision("fundamentals-1", "filings-1")))
         self.plan = replace(CollectionPlan(), min_market_symbols=1)
-        self.desk = PaperDesk(database, FixedClock(now), Settings(_env_file=None))
+        self.desk = self.desk_at(timedelta(0))
+
+    def desk_at(self, after: timedelta) -> PaperDesk:
+        return PaperDesk(self.database, FixedClock(self.now + after), Settings(_env_file=None))
 
     def deposit(self, amount: int = 20_000) -> None:
         self.desk.orders.add_cash(
@@ -203,7 +207,7 @@ class DailyHarness:
             return DailyWork(
                 self.database,
                 clock,
-                desk=PaperDesk(self.database, clock, Settings(_env_file=None)),
+                desk=self.desk_at(after),
                 sources=sources,
                 team=Team(self.analysts, self.deciders),
                 plan=self.plan,

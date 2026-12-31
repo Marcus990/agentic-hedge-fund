@@ -225,3 +225,17 @@ def test_kinds_without_a_handler_wait(database: sqlite3.Connection) -> None:
     harness.discover()
     assert harness.process() == Processing(0, ())
     assert len(harness.filings.pending([FilingKind.INSIDER_TRADE])) == 1
+
+
+def test_a_new_quarter_may_be_forbidden_if_the_last_one_is_readable(
+    database: sqlite3.Connection,
+) -> None:
+    before = "https://www.sec.gov/Archives/edgar/daily-index/2025/QTR4/index.json"
+    harness = Harness(
+        database,
+        {LISTING_URL: httpx.Response(403), before: listing_page("master.20251231.idx")},
+    )
+    assert harness.discover().days_without_index == (MONDAY,)
+    later = date(2026, 1, 9)
+    with pytest.raises(SourceError, match="403"):
+        harness.discover(since=later, until=later)

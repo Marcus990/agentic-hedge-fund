@@ -103,7 +103,7 @@ class PositionMonitor:
     def _reasons(
         self, holding: Holding, fills: Sequence[Fill], index: Mapping[date, Decimal]
     ) -> tuple[str, ...]:
-        reasons = []
+        reasons = [*self._missing_price(holding.symbol)]
         change = holding.market_price / holding.average_cost - 1
         if change <= -LOSS_TO_REVIEW:
             reasons.append(f"Down {-change:.0%} from what you paid.")
@@ -114,6 +114,16 @@ class PositionMonitor:
         elif gap.fraction <= -GAP_TO_REVIEW:
             reasons.append(f"{-gap.fraction:.0%} behind the same money in {self._index_symbol}.")
         return (*reasons, *self._planned_review(current))
+
+    def _missing_price(self, symbol: str) -> tuple[str, ...]:
+        newest = self._prices.latest_open_day()
+        last = None if newest is None else self._prices.last_close(symbol, newest)
+        if last is None or last[0] == newest:
+            return ()
+        return (
+            f"No price since {last[0]}. Trading may be halted, or the company may have "
+            "been bought, renamed or delisted.",
+        )
 
     def _planned_review(self, fills: Sequence[Fill]) -> tuple[str, ...]:
         """The date and the reasons to sell that the latest pitch promised."""

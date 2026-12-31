@@ -28,7 +28,12 @@ from hedgefund.broker.base import (
 from hedgefund.broker.market import Quote, SecurityProfile
 from hedgefund.broker.paper import PaperBroker
 from hedgefund.broker.sec_directory import SecSecurityDirectory
-from hedgefund.broker.stored import CombinedDirectory, ListedSecurities, StoredQuotes
+from hedgefund.broker.stored import (
+    CombinedDirectory,
+    LastKnownPrices,
+    ListedSecurities,
+    StoredQuotes,
+)
 from hedgefund.clock import MARKET_TIME, Clock
 from hedgefund.config import Settings
 from hedgefund.db.listings import ListingRepository
@@ -84,6 +89,8 @@ class MarketView:
     quotes: QuoteSource
     directory: SecurityDirectory
     max_price_age: timedelta
+    last_known: QuoteSource | None = None
+    """For valuing holdings that have no current price."""
 
     @classmethod
     def stored(cls, connection: sqlite3.Connection, clock: Clock) -> Self:
@@ -95,6 +102,7 @@ class MarketView:
                 SecSecurityDirectory(SecurityRepository(connection), clock, max_age=SECTOR_AGE),
             ),
             max_price_age=STORED_PRICE_AGE,
+            last_known=LastKnownPrices(PriceRepository(connection), clock),
         )
 
 
@@ -147,6 +155,7 @@ class PaperDesk:
             clock,
             fees=self._policy.fees,
             max_price_age=market.max_price_age,
+            last_known=market.last_known,
         )
 
     @property

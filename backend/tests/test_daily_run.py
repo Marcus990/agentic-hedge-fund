@@ -1,6 +1,7 @@
 import sqlite3
 from collections.abc import Mapping
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 
 import httpx
 import pytest
@@ -9,6 +10,7 @@ from hedgefund.agents.fake import FakeLanguageModel
 from hedgefund.agents.model import BudgetExceededError, ModelTimeoutError
 from hedgefund.collectors.sec.xbrl import company_facts_url
 from hedgefund.db.daily_runs import DailyRun, RunStatus, StepStatus
+from hedgefund.db.listings import Listing
 from hedgefund.db.prices import PriceRepository
 from hedgefund.domain.portfolio import AssetKind
 from pipeline_support import ANALYST_REPLIES, LISTING_URL, DailyHarness, decision, memo
@@ -167,3 +169,25 @@ def test_a_pitch_without_a_price_is_not_lost(harness: DailyHarness) -> None:
     run = harness.run()
     assert "ACME: not sized" in run.steps[-1].detail
     assert harness.desk.research.symbols_studied_since(harness.now) == frozenset()
+
+
+@pytest.mark.parametrize("days", [1, 8, 30])
+def test_a_holding_that_stops_trading_does_not_stop_the_fund(
+    harness: DailyHarness, days: int
+) -> None:
+    following = Listing(symbol="NEXT", name="Next", type_code="CS", exchange="XNYS")
+    harness.market.listings += (following,)
+    harness.run()
+    [ticket] = harness.desk.tickets_since(harness.now)
+    harness.desk.submit(ticket)
+    harness.market.prices = {"NEXT": Decimal(5), "FUND": Decimal(50)}
+    harness.market.listings = (following,)
+
+    run = harness.run(after=timedelta(days=days))
+    details = {step.name: step.detail for step in run.steps}
+    assert details["account"] == "1 holdings"
+    assert "ACME: No price since 2026-01-02" in details["position reviews"]
+    assert run.status is not RunStatus.FAILED
+    account = harness.desk_at(timedelta(days=days)).portfolio_snapshot()
+    assert account is not None
+    assert account.holdings[0].market_price == 20
