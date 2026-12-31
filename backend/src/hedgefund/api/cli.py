@@ -19,7 +19,7 @@ from hedgefund.db.migrate import migrate
 
 
 def main(arguments: Sequence[str], settings: Settings, clock: Clock) -> int:
-    parser = argparse.ArgumentParser(prog="hedgefund.api.cli")
+    parser = argparse.ArgumentParser(prog="hedgefund")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("pair", help="show a one-time code for a new phone")
     commands.add_parser("devices", help="list paired phones")

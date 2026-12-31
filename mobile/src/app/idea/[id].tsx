@@ -1,8 +1,10 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback } from 'react';
 
+import type { PitchView, TicketView } from '@/api';
 import { Button, Notice, ResourceView, Screen, SessionNotice } from '@/components';
 import { SkipButton, TicketStatus } from '@/features/approval';
+import { BlockedNotice } from '@/features/today/BlockedNotice';
 import { PitchDetails } from '@/features/today/PitchDetails';
 import { useResource } from '@/hooks/use-resource';
 import { usePairedSession } from '@/session';
@@ -30,13 +32,7 @@ export default function IdeaScreen() {
       <ResourceView resource={resource}>
         {({ research, ticket }) => (
           <>
-            {ticket === null ? (
-              <Notice tone="info" title="Nothing to approve">
-                There is no order for this idea.
-              </Notice>
-            ) : (
-              <TicketStatus ticket={ticket} />
-            )}
+            <Status research={research} ticket={ticket} />
             <PitchDetails research={research} />
             {ticket?.state === 'awaiting_decision' && (
               <>
@@ -54,5 +50,17 @@ export default function IdeaScreen() {
         )}
       </ResourceView>
     </Screen>
+  );
+}
+
+function Status({ research, ticket }: { research: PitchView; ticket: TicketView | null }) {
+  if (ticket !== null) return <TicketStatus ticket={ticket} />;
+  if (research.blocked_because.length > 0) {
+    return <BlockedNotice reasons={research.blocked_because} />;
+  }
+  return (
+    <Notice tone="info" title="Only the research is shown here">
+      If this idea has an order that is still open, it is on the Today screen.
+    </Notice>
   );
 }

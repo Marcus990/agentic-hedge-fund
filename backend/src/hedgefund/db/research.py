@@ -1,7 +1,8 @@
 """Storage for research runs, accepted records and rejected attempts."""
 
+import json
 import sqlite3
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from datetime import datetime
 from uuid import UUID
 
@@ -73,6 +74,21 @@ class ResearchRepository:
     def memo(self, run_id: UUID, symbol: str) -> SkepticMemo | None:
         bodies = self._bodies(run_id, "memo", symbol)
         return SkepticMemo.model_validate_json(bodies[0]) if bodies else None
+
+    def set_block(self, pitch_id: UUID, reasons: Sequence[str]) -> None:
+        """Remember why a pitch got no order, replacing any earlier answer."""
+        self._connection.execute(
+            "INSERT INTO pitch_blocks (pitch_id, reasons) VALUES (?, ?) "
+            "ON CONFLICT (pitch_id) DO UPDATE SET reasons = excluded.reasons",
+            (str(pitch_id), json.dumps(list(reasons))),
+        )
+
+    def block_reasons(self, pitch_id: UUID) -> tuple[str, ...]:
+        """Why a pitch got no order. Empty if it got one, or was never sized."""
+        row = self._connection.execute(
+            "SELECT reasons FROM pitch_blocks WHERE pitch_id = ?", (str(pitch_id),)
+        ).fetchone()
+        return () if row is None else tuple(json.loads(row["reasons"]))
 
     def rejections(self, run_id: UUID) -> tuple[RejectedAttempt, ...]:
         rows = self._connection.execute(

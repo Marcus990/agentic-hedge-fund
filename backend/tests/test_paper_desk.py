@@ -14,7 +14,7 @@ from hedgefund.domain.portfolio import AssetKind, OrderSide, OrderTicket
 from hedgefund.domain.records import ResearchRun
 from hedgefund.domain.research import EvidenceKind, Pitch
 from hedgefund.pipeline.desk import MarketView, PaperDesk, next_close
-from hedgefund.risk.results import RiskCode
+from hedgefund.risk.results import Outcome, RiskCode
 from trade_factories import make_evidence, make_pitch
 
 
@@ -90,8 +90,12 @@ def test_an_allowed_pitch_becomes_a_stored_ticket_until_the_close(account: Accou
 
 def test_a_blocked_pitch_leaves_no_ticket(account: Account, now: datetime) -> None:
     hype = make_evidence(EvidenceKind.CREATOR_ATTENTION, "fact-1")
-    sized = account.desk.propose(account.pitch(evidence=(hype,)))
+    pitch = account.pitch(evidence=(hype,))
+    sized = account.desk.propose(pitch)
     assert sized.ticket is None
+    blocks = tuple(block.reason for block in sized.report.with_outcome(Outcome.BLOCK))
+    assert blocks
+    assert account.desk.research.block_reasons(pitch.id) == blocks
     assert RiskCode.EVIDENCE in {result.code for result in sized.report.results}
     assert account.desk.tickets_since(now) == ()
 

@@ -6,7 +6,7 @@ import { EvidenceList } from './EvidenceList';
 
 /** The whole idea, with the case against it as prominent as the case for it. */
 export function PitchDetails({ research }: { research: PitchView }) {
-  const { pitch, skeptic_memo: memo } = research;
+  const { pitch, skeptic_memo: memo, sources } = research;
   const evidence = [...pitch.evidence, ...(memo?.evidence ?? [])];
   const pointing = (direction: 'supports' | 'opposes' | 'neutral') =>
     evidence.filter((item) => item.direction === direction);
@@ -19,7 +19,7 @@ export function PitchDetails({ research }: { research: PitchView }) {
         <AppText>{pitch.business}</AppText>
         <AppText>{pitch.variant_view}</AppText>
       </Card>
-      <EvidenceList title="Evidence for it" evidence={pointing('supports')} />
+      <EvidenceList title="Evidence for it" evidence={pointing('supports')} sources={sources} />
       <Card>
         <AppText variant="heading">The skeptic’s case</AppText>
         <AppText variant="small" tone="muted">
@@ -29,8 +29,12 @@ export function PitchDetails({ research }: { research: PitchView }) {
         <AppText variant="strong">The team’s answer</AppText>
         <AppText>{pitch.response_to_skeptic}</AppText>
       </Card>
-      <EvidenceList title="Evidence against it" evidence={pointing('opposes')} />
-      <EvidenceList title="Evidence that points neither way" evidence={pointing('neutral')} />
+      <EvidenceList title="Evidence against it" evidence={pointing('opposes')} sources={sources} />
+      <EvidenceList
+        title="Evidence that points neither way"
+        evidence={pointing('neutral')}
+        sources={sources}
+      />
       <Bullets title="What nobody knows yet" items={unknowns} />
       <Card>
         <AppText variant="heading">Size and plan</AppText>

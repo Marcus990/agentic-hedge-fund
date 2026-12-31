@@ -12,6 +12,22 @@ export const AGENTS: Record<AgentRole, string> = {
   performance_reviewer: 'Results reviewer',
 };
 
+const SOURCES: Record<string, string> = {
+  sec: 'Filing with the US regulator (SEC)',
+  massive: 'Market data (Massive)',
+  finra: 'Short sales (FINRA)',
+  alpha_vantage: 'Earnings calendar (Alpha Vantage)',
+  wikipedia: 'Wikipedia page views',
+  steam: 'Steam',
+  apple_charts: 'Apple charts',
+  creator: 'Post by a creator',
+};
+
+/** Shows the Mac's own name when the app does not know the source yet. */
+export function sourceLabel(name: string): string {
+  return SOURCES[name] ?? name;
+}
+
 /** Every setting that a person can change, by the name the Mac uses for it. */
 export const SETTINGS: Record<string, string> = {
   horizon_years: 'Years until you need the money',

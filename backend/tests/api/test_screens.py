@@ -15,6 +15,7 @@ from hedgefund.domain.research import (
     Direction,
     Evidence,
     EvidenceKind,
+    Fact,
     Pitch,
     Scorecard,
     SkepticMemo,
@@ -205,3 +206,31 @@ def test_an_order_stays_on_the_screen_while_it_is_open(
     backend.tickets.add(now - timedelta(days=3))
     [idea] = client.get("/v1/today").json()["ideas"]
     assert idea["ticket"]["order"]["id"] == str(friday.id)
+
+
+def test_an_idea_names_its_sources_and_why_it_was_stopped(
+    client: TestClient, backend: Backend, clock: FakeClock
+) -> None:
+    now = clock.now()
+    pitch = add_pitch(backend, now)
+    [cited] = pitch.evidence[0].fact_ids
+    fact = Fact(
+        id=cited,
+        symbol="ACME",
+        source="sec",
+        source_url="https://www.sec.gov/filing",
+        metric="revenue",
+        value=Decimal(5),
+        published_at=now,
+        retrieved_at=now,
+    )
+    with backend() as needs:
+        needs.facts.add_many([fact])
+    backend.research.blocks[pitch.id] = ("The sector limit is reached.",)
+
+    body = client.get(f"/v1/pitches/{pitch.id}").json()
+    assert body["blocked_because"] == ["The sector limit is reached."]
+    [source] = body["sources"]
+    assert (source["fact_id"], source["source"], source["url"]) == (cited, "sec", fact.source_url)
+    [idea] = client.get("/v1/today").json()["ideas"]
+    assert idea["blocked_because"] == ["The sector limit is reached."]

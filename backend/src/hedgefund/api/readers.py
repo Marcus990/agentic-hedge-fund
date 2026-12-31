@@ -30,6 +30,10 @@ class ResearchReader(Protocol):
 
     def research_for_pitch(self, pitch_id: UUID) -> PitchResearch | None: ...
 
+    def block_reasons(self, pitch_id: UUID) -> Sequence[str]:
+        """Why a pitch got no order. Empty if it got one."""
+        ...
+
 
 class OrderReader(Protocol):
     def portfolio_snapshot(self) -> PortfolioSnapshot | None: ...

@@ -32,7 +32,7 @@ export function TicketStatus({ ticket: { state, reasons, order } }: { ticket: Ti
     case 'submitted':
       return (
         <Notice tone="info" title="Sent">
-          The paper account has the order. It is only filled if the price reaches your limit.
+          The paper account has the order. See Portfolio for what you hold now.
         </Notice>
       );
     case 'rejected':

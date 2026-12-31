@@ -1,6 +1,6 @@
 import { act, screen, userEvent } from '@testing-library/react-native';
 import { renderRouter } from 'expo-router/testing-library';
-import { AppState } from 'react-native';
+import { AppState, Linking } from 'react-native';
 
 import { fakeServices } from '@/testing/fake-services';
 import { research, ticket, today } from '@/testing/fixtures';
@@ -12,11 +12,11 @@ jest.mock('@/services', () => ({
   },
 }));
 
-async function openToday(body: unknown = today) {
+async function openToday(body: unknown = today, details = research) {
   mockServices = fakeServices();
   mockServices.mac
     .on('GET /v1/today', { body })
-    .on(`GET /v1/pitches/${research.pitch.id}`, { body: research })
+    .on(`GET /v1/pitches/${research.pitch.id}`, { body: details })
     .on(`GET /v1/tickets/${ticket().order.id}`, { body: ticket() });
   await renderRouter('./src/app');
   return mockServices;
@@ -46,15 +46,19 @@ test('an idea shows both sides, the skeptic, the unknowns and its size', async (
 });
 
 test('an idea that the rules stopped has nothing to approve', async () => {
-  await openToday({ ...today, ideas: [{ pitch: research.pitch, ticket: null }] });
+  const reasons = ['The sector limit is reached.'];
+  const idea = { pitch: research.pitch, ticket: null, blocked_because: reasons };
+  await openToday({ ...today, ideas: [idea] }, { ...research, blocked_because: reasons });
   expect(await screen.findByText('Stopped by the safety rules')).toBeOnTheScreen();
+  expect(screen.getByText(/The sector limit is reached/)).toBeOnTheScreen();
   await userEvent.press(screen.getByRole('button', { name: 'Read the idea' }));
-  expect(await screen.findByText('Nothing to approve')).toBeOnTheScreen();
+  expect(await screen.findByText('The idea')).toBeOnTheScreen();
+  expect(screen.getAllByText(/The sector limit is reached/).length).toBeGreaterThan(0);
   expect(screen.queryByRole('button', { name: 'Review the order' })).toBeNull();
 });
 
 test('an order without a written idea can still be reviewed', async () => {
-  await openToday({ ...today, ideas: [{ pitch: null, ticket: ticket() }] });
+  await openToday({ ...today, ideas: [{ pitch: null, ticket: ticket(), blocked_because: [] }] });
   expect(await screen.findByRole('button', { name: 'Review the order' })).toBeOnTheScreen();
 });
 
@@ -98,3 +102,21 @@ async function returnToApp() {
     listeners.filter(([type]) => type === 'change').forEach(([, listener]) => listener('active'));
   });
 }
+
+test('evidence names its source and links to it', async () => {
+  const open = jest.spyOn(Linking, 'openURL').mockResolvedValue();
+  await openToday();
+  await userEvent.press(await screen.findByRole('button', { name: 'Read the idea' }));
+  expect(await screen.findByText(/Source: new_source/)).toBeOnTheScreen();
+  await userEvent.press(screen.getByRole('link', { name: /Filing with the US regulator/ }));
+  expect(open).toHaveBeenCalledWith('https://www.sec.gov/filing');
+});
+
+test('only web pages become links', async () => {
+  const [source] = research.sources;
+  const unsafe = { ...research, sources: [{ ...source!, url: 'tel:123' }] };
+  await openToday(today, unsafe);
+  await userEvent.press(await screen.findByRole('button', { name: 'Read the idea' }));
+  expect(await screen.findByText(/Filing with the US regulator/)).toBeOnTheScreen();
+  expect(screen.queryByRole('link')).toBeNull();
+});

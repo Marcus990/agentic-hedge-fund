@@ -92,10 +92,20 @@ export const research: PitchView = {
     missing_evidence: [],
     kill_criteria: ['Sales fall'],
   },
+  sources: [
+    {
+      fact_id: 'f1',
+      source: 'sec',
+      url: 'https://www.sec.gov/filing',
+      published_at: '2025-11-03T21:00:00Z',
+    },
+    { fact_id: 'f2', source: 'new_source', url: null, published_at: '2025-12-01T21:00:00Z' },
+  ],
+  blocked_because: [],
 };
 
 export const today = {
-  ideas: [{ pitch: research.pitch, ticket: ticket() }],
+  ideas: [{ pitch: research.pitch, ticket: ticket(), blocked_because: [] }],
   kill_switch_is_on: false,
 };
 

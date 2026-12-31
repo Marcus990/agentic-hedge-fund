@@ -192,6 +192,9 @@ class PaperDesk:
         )
         if sized.ticket is not None:
             self.orders.add_ticket(sized.ticket)
+        else:
+            blocks = sized.report.with_outcome(Outcome.BLOCK)
+            self.research.set_block(pitch.id, [block.reason for block in blocks])
         return sized
 
     def recheck(self, ticket: OrderTicket) -> RiskVerdict:
