@@ -1,0 +1,255 @@
+"""Storage for paper tickets and the ledger of fills and cash."""
+
+import sqlite3
+from collections.abc import Iterable, Mapping
+from datetime import datetime
+from decimal import Decimal
+from enum import StrEnum
+from typing import Annotated, Self
+from uuid import UUID, uuid4
+
+from pydantic import Field, model_validator
+
+from hedgefund.db.connection import transaction
+from hedgefund.domain.base import DomainModel, Money, Price, Symbol, UtcDatetime
+from hedgefund.domain.portfolio import (
+    AssetKind,
+    Holding,
+    OrderSide,
+    OrderTicket,
+    PortfolioSnapshot,
+)
+
+_TICKET_COLUMNS = tuple(OrderTicket.model_fields)
+
+
+class LedgerError(ValueError):
+    """The ledger refused an entry, and nothing was stored."""
+
+
+class ConflictingEntryError(LedgerError):
+    """A stored entry has the same id but different content."""
+
+
+class UnknownTicketError(LedgerError):
+    """There is no stored ticket with this id."""
+
+
+class InsufficientCashError(LedgerError):
+    """The entry would make cash negative."""
+
+
+class InsufficientSharesError(LedgerError):
+    """The entry would sell more shares than are held."""
+
+
+class Fill(DomainModel):
+    """One complete execution of one ticket."""
+
+    ticket_id: UUID
+    symbol: Symbol
+    side: OrderSide
+    quantity: Annotated[int, Field(gt=0)]
+    price: Price
+    fees: Money
+    filled_at: UtcDatetime
+
+    @property
+    def cash_change(self) -> Decimal:
+        notional = self.quantity * self.price
+        return (notional if self.side is OrderSide.SELL else -notional) - self.fees
+
+
+class CashReason(StrEnum):
+    DEPOSIT = "deposit"
+    WITHDRAWAL = "withdrawal"
+    DIVIDEND = "dividend"
+
+
+class CashMovement(DomainModel):
+    """Cash that moved for a reason other than a trade. Withdrawals are negative."""
+
+    id: UUID = Field(default_factory=uuid4)
+    reason: CashReason
+    amount: Annotated[Decimal, Field(allow_inf_nan=False)]
+    occurred_at: UtcDatetime
+
+    @model_validator(mode="after")
+    def _sign_matches_reason(self) -> Self:
+        if self.amount == 0 or (self.amount < 0) != (self.reason is CashReason.WITHDRAWAL):
+            raise ValueError("only withdrawals are negative, and no movement is zero")
+        return self
+
+
+class Position(DomainModel):
+    symbol: Symbol
+    quantity: Annotated[int, Field(gt=0)]
+    cost: Money
+    """What the shares still held cost, including the fees paid to buy them."""
+    opened_at: UtcDatetime
+
+    @property
+    def average_cost(self) -> Decimal:
+        return self.cost / self.quantity
+
+
+class Mark(DomainModel):
+    """Current facts needed to value a position."""
+
+    price: Price
+    kind: AssetKind
+    sector: str | None = None
+
+
+def replay(fills: Iterable[Fill]) -> dict[str, Position]:
+    """Rebuild open positions from fills in the order they happened."""
+    positions: dict[str, Position] = {}
+    for fill in fills:
+        held = positions.get(fill.symbol)
+        if fill.side is OrderSide.BUY:
+            positions[fill.symbol] = Position(
+                symbol=fill.symbol,
+                quantity=(held.quantity if held else 0) + fill.quantity,
+                cost=(held.cost if held else Decimal(0)) - fill.cash_change,
+                opened_at=held.opened_at if held else fill.filled_at,
+            )
+            continue
+        if held is None or fill.quantity > held.quantity:
+            raise InsufficientSharesError(f"cannot sell {fill.quantity} {fill.symbol}")
+        remaining = held.quantity - fill.quantity
+        if remaining == 0:
+            del positions[fill.symbol]
+        else:
+            cost = held.cost * remaining / held.quantity
+            positions[fill.symbol] = held.model_copy(update={"quantity": remaining, "cost": cost})
+    return positions
+
+
+class OrderRepository:
+    def __init__(self, connection: sqlite3.Connection) -> None:
+        self._connection = connection
+
+    def add_ticket(self, ticket: OrderTicket) -> None:
+        """Store a ticket. Storing the same one again is harmless."""
+        with transaction(self._connection):
+            existing = self.get_ticket(ticket.id)
+            if existing is None:
+                values = ticket.model_dump(mode="json")
+                placeholders = ", ".join("?" for _ in _TICKET_COLUMNS)
+                self._connection.execute(
+                    f"INSERT INTO order_tickets ({', '.join(_TICKET_COLUMNS)}) "  # noqa: S608
+                    f"VALUES ({placeholders})",
+                    tuple(values[column] for column in _TICKET_COLUMNS),
+                )
+            elif existing != ticket:
+                raise ConflictingEntryError(f"ticket {ticket.id} is already stored differently")
+
+    def get_ticket(self, ticket_id: UUID) -> OrderTicket | None:
+        row = self._connection.execute(
+            "SELECT * FROM order_tickets WHERE id = ?", (str(ticket_id),)
+        ).fetchone()
+        return None if row is None else OrderTicket.model_validate(dict(row))
+
+    def get_fill(self, ticket_id: UUID) -> Fill | None:
+        return next((fill for fill in self.fills() if fill.ticket_id == ticket_id), None)
+
+    def record_fill(
+        self, ticket_id: UUID, *, price: Decimal, fees: Decimal, filled_at: datetime
+    ) -> Fill:
+        """Fill a whole ticket once.
+
+        The checks and the insert share one transaction. If the ticket was already
+        filled, the original fill is returned and nothing changes.
+        """
+        with transaction(self._connection):
+            ticket = self.get_ticket(ticket_id)
+            if ticket is None:
+                raise UnknownTicketError(f"ticket {ticket_id} is not stored")
+            fills = self.fills()
+            for existing in fills:
+                if existing.ticket_id == ticket_id:
+                    return existing
+            fill = Fill(
+                ticket_id=ticket_id,
+                symbol=ticket.symbol,
+                side=ticket.side,
+                quantity=ticket.quantity,
+                price=price,
+                fees=fees,
+                filled_at=filled_at,
+            )
+            replay((*fills, fill))
+            self._require_cash(fill.cash_change)
+            values = fill.model_dump(mode="json")
+            self._connection.execute(
+                "INSERT INTO fills (ticket_id, price, fees, filled_at) VALUES (?, ?, ?, ?)",
+                (values["ticket_id"], values["price"], values["fees"], values["filled_at"]),
+            )
+        return fill
+
+    def add_cash(self, movement: CashMovement) -> None:
+        """Record a deposit, withdrawal or dividend. Repeating the same one is harmless."""
+        with transaction(self._connection):
+            row = self._connection.execute(
+                "SELECT * FROM cash_movements WHERE id = ?", (str(movement.id),)
+            ).fetchone()
+            if row is not None:
+                if CashMovement.model_validate(dict(row)) != movement:
+                    raise ConflictingEntryError(f"cash movement {movement.id} differs")
+                return
+            self._require_cash(movement.amount)
+            self._connection.execute(
+                "INSERT INTO cash_movements (id, reason, amount, occurred_at) "
+                "VALUES (:id, :reason, :amount, :occurred_at)",
+                movement.model_dump(mode="json"),
+            )
+
+    def fills(self) -> tuple[Fill, ...]:
+        """Every fill, in the order it was recorded."""
+        rows = self._connection.execute(
+            "SELECT ticket_id, symbol, side, quantity, price, fees, filled_at "
+            "FROM fills JOIN order_tickets ON order_tickets.id = fills.ticket_id "
+            "ORDER BY sequence"
+        )
+        return tuple(Fill.model_validate(dict(row)) for row in rows)
+
+    def trades_since(self, since: datetime) -> tuple[Fill, ...]:
+        """Executed trades at or after `since`, for the frequency rules."""
+        return tuple(fill for fill in self.fills() if fill.filled_at >= since)
+
+    def cash(self) -> Decimal:
+        rows = self._connection.execute("SELECT amount FROM cash_movements")
+        moved = sum((Decimal(row["amount"]) for row in rows), Decimal(0))
+        return moved + sum((fill.cash_change for fill in self.fills()), Decimal(0))
+
+    def positions(self) -> dict[str, Position]:
+        return replay(self.fills())
+
+    def snapshot(self, *, as_of: datetime, marks: Mapping[str, Mark]) -> PortfolioSnapshot:
+        """Value the account. Every open position needs a mark."""
+        with transaction(self._connection):  # cash and positions from the same moment
+            positions, cash = self.positions(), self.cash()
+        missing = sorted(positions.keys() - marks.keys())
+        if missing:
+            raise ValueError(f"no market data for {', '.join(missing)}")
+        return PortfolioSnapshot(
+            as_of=as_of,
+            cash=cash,
+            holdings=tuple(
+                Holding(
+                    symbol=symbol,
+                    kind=marks[symbol].kind,
+                    quantity=Decimal(position.quantity),
+                    average_cost=position.average_cost,
+                    market_price=marks[symbol].price,
+                    sector=marks[symbol].sector,
+                    opened_at=position.opened_at,
+                )
+                for symbol, position in sorted(positions.items())
+            ),
+        )
+
+    def _require_cash(self, change: Decimal) -> None:
+        available = self.cash()
+        if available + change < 0:
+            raise InsufficientCashError(f"US${-change:,.2f} needed, US${available:,.2f} available")
