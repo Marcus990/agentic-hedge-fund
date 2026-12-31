@@ -7,3 +7,4 @@ export { TextField } from './TextField';
 export { DetailRow } from './DetailRow';
 export { ResourceView } from './ResourceView';
 export { SessionNotice } from './SessionNotice';
+export { PrivacyShield } from './PrivacyShield';

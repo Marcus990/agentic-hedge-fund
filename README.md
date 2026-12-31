@@ -48,4 +48,6 @@ npm ci
 npm run check
 ```
 
+The runbook also explains [how to install it on an iPhone](docs/RUNBOOK.md#install-the-iphone-app).
+
 See [CONTRIBUTING.md](CONTRIBUTING.md) for how changes are made.

@@ -29,6 +29,8 @@ type SessionState =
 interface SessionContextValue {
   state: SessionState;
   faceIdIsAvailable: () => boolean;
+  /** True while Face ID may be on the screen. */
+  isAuthenticating: boolean;
   /** Asks for Face ID, then signs. */
   sign: KeyVault['sign'];
   pair: (input: PairingInput) => Promise<void>;
@@ -46,6 +48,7 @@ export function SessionProvider({
   children: ReactNode;
 }) {
   const [state, setState] = useState<SessionState>({ status: 'loading' });
+  const [isAuthenticating, setIsAuthenticating] = useState(false);
   const { fetch, vault, connections } = services;
 
   const open = useCallback(
@@ -71,12 +74,23 @@ export function SessionProvider({
     );
   }, [connections, open]);
 
+  const withFaceId = useCallback(async <T,>(action: () => Promise<T>): Promise<T> => {
+    setIsAuthenticating(true);
+    return action().finally(() => setIsAuthenticating(false));
+  }, []);
+  const sign = useCallback<KeyVault['sign']>(
+    (message, prompt) => withFaceId(() => vault.sign(message, prompt)),
+    [vault, withFaceId],
+  );
+
   const value = useMemo<SessionContextValue>(
     () => ({
       state,
       faceIdIsAvailable: () => vault.isAvailable(),
-      sign: (message, prompt) => vault.sign(message, prompt),
-      pair: async (input) => open(await pairPhone({ fetch, vault, connections }, input)),
+      isAuthenticating,
+      sign,
+      pair: async (input) =>
+        open(await withFaceId(() => pairPhone({ fetch, vault, connections }, input))),
       unpair: async () => {
         if (state.status !== 'paired') return;
         const macKnows =
@@ -95,7 +109,7 @@ export function SessionProvider({
         });
       },
     }),
-    [state, vault, fetch, connections, open],
+    [state, isAuthenticating, vault, fetch, connections, open, sign, withFaceId],
   );
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
