@@ -114,7 +114,11 @@ class TrendTarget:
 
 @dataclass(frozen=True, slots=True)
 class TrendResult:
-    """`facts` and `lead` are filled only for an unusual change."""
+    """`facts` and `lead` are filled only for an unusual change in a mapped product.
+
+    A fact without a symbol applies to every company, so an unmapped product
+    gets none. Otherwise its trend could be cited for an unrelated stock.
+    """
 
     target: TrendTarget
     outcome: Change | NotEnoughHistory
@@ -149,32 +153,33 @@ def assess(target: TrendTarget, history: Sequence[ItemDay], day: date) -> TrendR
     A fall still becomes facts, which matter if the company is already held.
     """
     outcome = detect_change(target.measure.values(history), day, target.measure.rules)
-    if isinstance(outcome, NotEnoughHistory) or not outcome.is_unusual:
+    product = target.product
+    if isinstance(outcome, NotEnoughHistory) or not outcome.is_unusual or product is None:
         return TrendResult(target, outcome)
-    lead = _lead(target.measure, outcome, target.product) if target.product else None
     return TrendResult(
         target,
         outcome,
-        facts=_facts(target, history, outcome),
-        lead=lead if outcome.is_rise else None,
+        facts=_facts(target, product, history, outcome),
+        lead=_lead(target.measure, outcome, product) if outcome.is_rise else None,
     )
 
 
-def _facts(target: TrendTarget, history: Sequence[ItemDay], change: Change) -> tuple[Fact, ...]:
+def _facts(
+    target: TrendTarget, product: Product, history: Sequence[ItemDay], change: Change
+) -> tuple[Fact, ...]:
     """The value and symbol are part of the id.
 
     If a gap is filled or a link is corrected later, the result becomes a new
     fact instead of conflicting with the old one.
     """
     measure = target.measure
-    symbol = target.product.symbol if target.product else None
-    subject = f"trend:{measure.source}:{target.series}:{target.item}:{symbol or 'unmapped'}"
+    subject = f"trend:{measure.source}:{target.series}:{target.item}:{product.symbol}"
     metric = measure.description.lower().replace(" ", "_")
     figures = (("7_day_average", change.recent), ("expected_average", change.expected))
     return tuple(
         Fact(
             id=f"{subject}:{name}:{change.as_of}:{value:f}",
-            symbol=symbol,
+            symbol=product.symbol,
             source=measure.source,
             source_url=measure.url.format(item=target.item),
             metric=f"{metric}_{name}",

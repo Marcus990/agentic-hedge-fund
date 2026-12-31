@@ -109,14 +109,15 @@ def test_uncertain_and_expired_links_never_name_a_stock(
 ) -> None:
     save_steam(repository, now, recent=3000)
     uncertain = find_one(repository, make_products("steam", confidence="0.5"), now)
-    assert uncertain.lead is None
-    assert {fact.symbol for fact in uncertain.facts} == {None}
+    assert isinstance(uncertain.outcome, Change)
+    assert uncertain.outcome.is_unusual
+    assert (uncertain.facts, uncertain.lead) == ((), None)
 
     later = datetime(2027, 1, 1, 14, tzinfo=now.tzinfo)
     save_steam(repository, later, recent=3000)
     expired = find_one(repository, make_products("steam"), later)
-    assert expired.lead is None
-    assert {fact.symbol for fact in expired.facts} == {None}
+    assert isinstance(expired.outcome, Change)
+    assert (expired.facts, expired.lead) == ((), None)
 
 
 def test_short_history_is_reported(repository: TrendRepository, now: datetime) -> None:
