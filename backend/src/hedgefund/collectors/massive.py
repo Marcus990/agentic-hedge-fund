@@ -1,0 +1,270 @@
+"""Whole-market daily prices and splits from Massive (formerly Polygon).
+
+Bars are requested with `adjusted=false`; `hedgefund.db.prices` explains why.
+The key travels in a header, never in a URL.
+"""
+
+import json
+import logging
+from collections.abc import Mapping
+from dataclasses import dataclass
+from datetime import UTC, date, datetime, time, timedelta
+from decimal import Decimal
+from typing import Protocol, TypeGuard
+from zoneinfo import ZoneInfo
+
+import httpx
+from pydantic import BaseModel, Field, SecretStr, TypeAdapter, ValidationError
+
+from hedgefund.clock import Clock
+from hedgefund.collectors.http import RateLimiter, SourceClient, SourceError
+from hedgefund.db.prices import PriceBar, PriceRepository, Split, weekdays
+from hedgefund.domain.base import Symbol
+
+BASE_URL = "https://api.massive.com"
+MARKET_TIME = ZoneInfo("America/New_York")
+# After-hours trading ends at 20:00, and the next session's early trading starts at 04:00.
+_FINAL_AT = time(4)
+
+_logger = logging.getLogger(__name__)
+_symbol = TypeAdapter(Symbol)
+
+
+def free_plan_limiter() -> RateLimiter:
+    """The free plan's 5 calls a minute. Share one limiter per key."""
+    return RateLimiter(5, 60)
+
+
+def last_final_day(now: datetime) -> date:
+    """The latest date whose trading, including after-hours, has ended."""
+    local = now.astimezone(MARKET_TIME)
+    return local.date() - timedelta(days=1 if local.time() >= _FINAL_AT else 2)
+
+
+class IncompleteDayError(SourceError):
+    """The source answered, but not with a whole and final trading day."""
+
+
+class MarketDataSource(Protocol):
+    def fetch_day(self, day: date) -> tuple[PriceBar, ...]:
+        """Return every usable bar, or none if the source has no data for the day."""
+        ...
+
+    def fetch_splits(self, since: date) -> tuple[Split, ...]:
+        """Return every split effective on or after `since`."""
+        ...
+
+
+class _BarRow(BaseModel):
+    open: Decimal = Field(alias="o")
+    high: Decimal = Field(alias="h")
+    low: Decimal = Field(alias="l")
+    close: Decimal = Field(alias="c")
+    volume: Decimal = Field(alias="v")
+    window_end_ms: int = Field(alias="t", gt=0, lt=10**14)
+
+
+class _DayPage(BaseModel):
+    status: str
+    adjusted: bool
+    count: int = Field(alias="resultsCount")
+    results: list[dict[str, object]] = []
+
+
+class _SplitRow(BaseModel):
+    id: str = Field(min_length=1)
+    ticker: str
+    execution_date: date
+    split_from: Decimal = Field(gt=0)
+    split_to: Decimal = Field(gt=0)
+
+
+class _SplitPage(BaseModel):
+    status: str
+    results: list[_SplitRow]
+    next_url: str | None = None
+
+
+class MassiveClient:
+    """Reads and validates Massive responses."""
+
+    def __init__(
+        self, source: SourceClient, api_key: SecretStr, *, max_rejected: Decimal = Decimal("0.01")
+    ) -> None:
+        self._source = source
+        self._api_key = api_key
+        self._max_rejected = max_rejected
+
+    def fetch_day(self, day: date) -> tuple[PriceBar, ...]:
+        """Return bars for common ticker formats, skipping preferred shares and the like.
+
+        A few malformed rows are dropped and logged, so those symbols have no
+        price that day. More than `max_rejected` of them fails the whole day.
+        """
+        response = self._get(
+            f"{BASE_URL}/v2/aggs/grouped/locale/us/market/stocks/{day}",
+            {"adjusted": "false", "include_otc": "false"},
+        )
+        page = _parse(response, _DayPage)
+        if page.adjusted:
+            raise SourceError(response.url, "prices are split-adjusted")
+        if page.status != "OK":
+            raise IncompleteDayError(response.url, f"status is {page.status!r}")
+        if page.count != len(page.results):
+            raise IncompleteDayError(
+                response.url, f"{len(page.results)} rows received, {page.count} promised"
+            )
+        bars: dict[str, PriceBar] = {}
+        rejected = 0
+        for row in page.results:
+            symbol = row.get("T")
+            if not _is_symbol(symbol):
+                continue
+            if symbol in bars:
+                raise SourceError(response.url, f"{symbol} appears twice")
+            try:
+                bars[symbol] = _to_bar(symbol, row, day)
+            except ValueError:
+                rejected += 1
+        if rejected > self._max_rejected * (len(bars) + rejected):
+            raise IncompleteDayError(response.url, f"{rejected} malformed rows")
+        if rejected:
+            _logger.warning("dropped %d malformed price rows for %s", rejected, day)
+        return tuple(bars.values())
+
+    def fetch_splits(self, since: date) -> tuple[Split, ...]:
+        """Return splits, reverse splits and stock dividends from every page.
+
+        One malformed row fails the call: a lost split would distort returns.
+        """
+        splits: list[Split] = []
+        url: str | None = f"{BASE_URL}/stocks/v1/splits"
+        params: dict[str, str | int] | None = {
+            "execution_date.gte": since.isoformat(),
+            "limit": 5000,
+            "sort": "execution_date.asc",
+        }
+        visited: set[str] = set()
+        while url is not None:
+            visited.add(url)
+            response = self._get(url, params)
+            page = _parse(response, _SplitPage)
+            if page.status != "OK":
+                raise SourceError(response.url, f"status is {page.status!r}")
+            splits += (
+                Split(row.id, row.ticker, row.execution_date, row.split_from, row.split_to)
+                for row in page.results
+                if _is_symbol(row.ticker)
+            )
+            url, params = page.next_url, None
+            # The next request carries the key, so it may only go to the same host.
+            if url is not None and (url in visited or not url.startswith(f"{BASE_URL}/")):
+                raise SourceError(response.url, "unexpected next page")
+        return tuple(splits)
+
+    def _get(self, url: str, params: Mapping[str, str | int] | None) -> httpx.Response:
+        headers = {"Authorization": f"Bearer {self._api_key.get_secret_value()}"}
+        return self._source.get(url, params=params, headers=headers)
+
+
+@dataclass(frozen=True)
+class BackfillReport:
+    stored: tuple[date, ...]
+    closed: tuple[date, ...]
+    pending: tuple[date, ...]
+    """Days without a trustworthy answer yet. The next run asks again."""
+
+
+class PriceBackfill:
+    """Fills gaps in stored prices. Safe to stop and run again at any time."""
+
+    def __init__(
+        self,
+        source: MarketDataSource,
+        prices: PriceRepository,
+        clock: Clock,
+        *,
+        min_symbols: int = 5000,
+        min_share_of_nearest_day: Decimal = Decimal("0.9"),
+    ) -> None:
+        self._source = source
+        self._prices = prices
+        self._clock = clock
+        self._min_symbols = min_symbols
+        self._min_share = min_share_of_nearest_day
+
+    def run(self, start: date) -> BackfillReport:
+        """Refresh splits, then collect each missing day from newest to oldest.
+
+        Always pass the start of the full history you need, because splits are
+        only known from `start` onward. Stored days cost no request.
+
+        Newest first means an empty day can be judged: it was a market holiday
+        only if a later day has data. Otherwise the data may just be late, so
+        the day stays pending. A source failure stops the run and keeps every
+        day already stored.
+        """
+        end = last_final_day(self._clock.now())
+        if start > end:
+            raise ValueError(f"start must not be after {end}, the last final day")
+        self._prices.replace_splits(
+            self._source.fetch_splits(start),
+            since=start,
+            through=end,
+            retrieved_at=self._clock.now(),
+        )
+        stored: list[date] = []
+        closed: list[date] = []
+        pending: list[date] = []
+        recorded = self._prices.recorded_days(start, end)
+        for day in reversed(weekdays(start, end)):
+            if day in recorded:
+                continue
+            try:
+                bars = self._source.fetch_day(day)
+            except IncompleteDayError as error:
+                _logger.warning("%s", error)
+                pending.append(day)
+                continue
+            if self._is_whole_market(day, len(bars)):
+                self._prices.record_open_day(day, bars, self._clock.now())
+                stored.append(day)
+            elif not bars and self._traded_after(day):
+                self._prices.record_closed_day(day, self._clock.now())
+                closed.append(day)
+            else:
+                _logger.warning("%s has only %d symbols, so it stays pending", day, len(bars))
+                pending.append(day)
+        return BackfillReport(tuple(stored), tuple(closed), tuple(pending))
+
+    def _is_whole_market(self, day: date, count: int) -> bool:
+        nearest = self._prices.nearest_bar_count(day) or 0
+        return count >= self._min_symbols and count >= self._min_share * nearest
+
+    def _traded_after(self, day: date) -> bool:
+        latest = self._prices.latest_open_day()
+        return latest is not None and latest > day
+
+
+def _parse[T: BaseModel](response: httpx.Response, model: type[T]) -> T:
+    """Validate JSON, reading numbers as `Decimal` so no digits are lost."""
+    try:
+        return model.model_validate(json.loads(response.text, parse_float=Decimal))
+    except ValueError as error:
+        raise SourceError(response.url, f"unexpected response ({type(error).__name__})") from None
+
+
+def _is_symbol(value: object) -> TypeGuard[str]:
+    try:
+        _symbol.validate_python(value)
+    except ValidationError:
+        return False
+    return True
+
+
+def _to_bar(symbol: str, row: Mapping[str, object], day: date) -> PriceBar:
+    parsed = _BarRow.model_validate(row)
+    traded = datetime.fromtimestamp(parsed.window_end_ms / 1000, UTC).astimezone(MARKET_TIME)
+    if traded.date() != day:
+        raise ValueError("the bar belongs to another day")
+    return PriceBar(symbol, parsed.open, parsed.high, parsed.low, parsed.close, parsed.volume)
