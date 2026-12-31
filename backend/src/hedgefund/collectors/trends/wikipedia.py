@@ -16,9 +16,8 @@ from hedgefund.db.trends import TrendReading, TrendSnapshot
 BASE_URL = (
     "https://wikimedia.org/api/rest_v1/metrics/pageviews/per-article/en.wikipedia/all-access/user"
 )
-# Wikimedia asks clients to identify themselves. The repository is a public
-# contact point, so no personal address is sent.
-USER_AGENT = "agentic-hedge-fund/0.1 (https://github.com/Marcus990/agentic-hedge-fund)"
+# Names the kind of client only. Requests must not identify the owner or project.
+USER_AGENT = "trend-research-client/0.1"
 
 
 def wikimedia_limiter() -> RateLimiter:

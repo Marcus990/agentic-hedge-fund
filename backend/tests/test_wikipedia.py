@@ -28,7 +28,7 @@ def test_each_reported_day_becomes_a_snapshot(now: datetime) -> None:
     assert snapshots[0].readings[0].label == "Acme Game"
 
 
-def test_request_covers_complete_days_and_identifies_the_project(now: datetime) -> None:
+def test_request_covers_complete_days_and_names_no_owner(now: datetime) -> None:
     seen: list[httpx.Request] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -39,9 +39,10 @@ def test_request_covers_complete_days_and_identifies_the_project(now: datetime) 
         "AC/DC?"
     )
     assert seen[0].url.raw_path.endswith(b"/user/AC%2FDC%3F/daily/20260102/20260104")
-    agent = seen[0].headers["User-Agent"]
-    assert "https://github.com/" in agent
-    assert "@" not in agent
+    # An exact name and version leaves no room for a URL, an email or a person.
+    assert seen[0].headers["User-Agent"] == "trend-research-client/0.1"
+    sent = f"{seen[0].url} {seen[0].headers}".lower()
+    assert not any(text in sent for text in ("@", "github", "hedge"))
 
 
 @pytest.mark.parametrize(
