@@ -14,7 +14,9 @@
     "lint": "eslint . --max-warnings 0",
     "typecheck": "tsc --noEmit",
     "test": "jest",
-    "check": "npm run format:check && npm run lint && npm run typecheck && npm test"
+    "check": "npm run api:check && npm run format:check && npm run lint && npm run typecheck && npm test",
+    "api:generate": "node scripts/generate-api.mjs",
+    "api:check": "node scripts/generate-api.mjs --check"
   },
   "dependencies": {
     "expo": "~58.1.5",
@@ -24,12 +26,14 @@
     "react": "19.3.0",
     "react-native": "0.88.2",
     "react-native-safe-area-context": "~5.11.1",
-    "react-native-screens": "~4.31.0"
+    "react-native-screens": "~4.31.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@react-native/jest-preset": "^0.88.2",
     "@testing-library/react-native": "^14.2.0",
     "@types/jest": "^30.0.0",
+    "@types/node": "^24.19.5",
     "@types/react": "~19.3.0",
     "eslint": "^9.0.0",
     "eslint-config-expo": "~58.0.4",
