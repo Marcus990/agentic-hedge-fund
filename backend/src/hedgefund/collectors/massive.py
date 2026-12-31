@@ -41,6 +41,11 @@ def last_final_day(now: datetime) -> date:
     return local.date() - timedelta(days=1 if local.time() >= _FINAL_AT else 2)
 
 
+def final_at(day: date) -> datetime:
+    """When a trading day's prices stop changing and may be used."""
+    return datetime.combine(day + timedelta(days=1), _FINAL_AT, MARKET_TIME).astimezone(UTC)
+
+
 class IncompleteDayError(SourceError):
     """The source answered, but not with a whole and final trading day."""
 
