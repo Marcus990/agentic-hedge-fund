@@ -1,12 +1,11 @@
 import { render, screen, userEvent } from '@testing-library/react-native';
 
-import WelcomeScreen from '@/app/index';
-
 import { Button } from '../Button';
 import { Notice } from '../Notice';
+import { Screen } from '../Screen';
 
 test('every screen frame says that this is paper trading', async () => {
-  await render(<WelcomeScreen />);
+  await render(<Screen title="Welcome">{null}</Screen>);
   expect(screen.getByText(/Paper trading/)).toBeOnTheScreen();
   expect(screen.getByRole('header', { name: 'Welcome' })).toBeOnTheScreen();
 });

@@ -53,7 +53,10 @@ test.each([
   ['device_revoked', 403],
 ])('%s means pairing again', async (code, status) => {
   const { fetch } = fakeFetch(status, { error: { code, message: 'x', fields: [] } });
-  expect((await failure(send(fetch, CONNECTION, REQUEST))).needsPairing).toBe(true);
+  const onPairingLost = jest.fn();
+  const error = await failure(send(fetch, { ...CONNECTION, onPairingLost }, REQUEST));
+  expect(error.needsPairing).toBe(true);
+  expect(onPairingLost).toHaveBeenCalledTimes(1);
 });
 
 test.each([
