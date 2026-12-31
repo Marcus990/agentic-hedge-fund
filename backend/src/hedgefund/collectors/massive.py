@@ -20,6 +20,7 @@ from hedgefund.collectors.http import RateLimiter, SourceClient, SourceError
 from hedgefund.db.listings import Listing
 from hedgefund.db.prices import PriceBar, PriceRepository, Split, weekdays
 from hedgefund.domain.base import Symbol
+from hedgefund.market_days import is_trading_day
 
 BASE_URL = "https://api.massive.com"
 # After-hours trading ends at 20:00, and the next session's early trading starts at 04:00.
@@ -255,8 +256,8 @@ class PriceBackfill:
         only known from `start` onward. Stored days cost no request.
 
         Newest first means an empty day can be judged: it was a market holiday
-        only if a later day has data. Otherwise the data may just be late, so
-        the day stays pending. A source failure stops the run and keeps every
+        only if the calendar says so or a later day has data. Otherwise the data may
+        just be late, so the day stays pending. A source failure stops the run and keeps every
         day already stored.
         """
         end = last_final_day(self._clock.now())
@@ -284,7 +285,7 @@ class PriceBackfill:
             if self._is_whole_market(day, len(bars)):
                 self._prices.record_open_day(day, bars, self._clock.now())
                 stored.append(day)
-            elif not bars and self._traded_after(day):
+            elif not bars and (not is_trading_day(day) or self._traded_after(day)):
                 self._prices.record_closed_day(day, self._clock.now())
                 closed.append(day)
             else:

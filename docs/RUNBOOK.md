@@ -155,7 +155,8 @@ Model spending stops before it passes US$3 a day or US$30 a month. Change either
   were for sale, so real results would be somewhat worse.
 - Stock splits change the number of shares held, but dividends, and the cash paid for part
   of a share, are not recorded.
-- US market holidays are not known. An order made on one simply waits until 16:00.
+- Market holidays and early closes are known. A closing announced at short notice, such as for
+  a storm, is not: an order then waits and expires unfilled.
 
 ## Backup
 

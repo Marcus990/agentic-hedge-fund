@@ -345,3 +345,11 @@ def test_the_newest_day_is_never_given_up(prices: PriceRepository) -> None:
     make_backfill(market, prices).run(MONDAY)
     report = make_backfill(market, prices, timedelta(hours=60)).run(MONDAY)
     assert FRIDAY in report.pending
+
+
+def test_a_holiday_is_final_even_before_the_next_session(prices: PriceRepository) -> None:
+    new_year = date(2026, 1, 1)
+    later = datetime(2026, 1, 2, 14, tzinfo=UTC) - SATURDAY_NOON
+    market = FakeMarket(d2026_01_01=0)
+    report = make_backfill(market, prices, later).run(new_year)
+    assert (report.closed, report.pending) == ((new_year,), ())
