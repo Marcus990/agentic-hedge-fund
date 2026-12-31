@@ -31,9 +31,11 @@ from hedgefund.db.daily_runs import (
 )
 from hedgefund.db.migrate import migrate
 from hedgefund.db.orders import CashMovement, CashReason, OrderRepository
+from hedgefund.pipeline.benchmark import Benchmark, describe, saved_cases
 from hedgefund.pipeline.collection import CollectionPlan
 from hedgefund.pipeline.daily import DailyWork, open_team
 from hedgefund.pipeline.desk import PaperDesk
+from hedgefund.pipeline.models import ModelShelf
 from hedgefund.pipeline.service import api_dependencies
 from hedgefund.pipeline.sources import MissingSettingError, open_sources
 
@@ -85,6 +87,8 @@ def main(
                 result = _log_call(connection, options, clock)
             case "status":
                 result = _show_run(DailyRunRepository(connection).latest())
+            case "benchmark":
+                result = _benchmark(connection, settings, clock, options)
             case "run":
                 result = _start_day(connection, settings, clock, actions, again=options.again)
             case _:
@@ -98,6 +102,11 @@ def _parser() -> argparse.ArgumentParser:
     commands = parser.add_subparsers(dest="command", required=True)
     run = commands.add_parser("run", help="collect data and research today's ideas")
     run.add_argument("--again", action="store_true", help="run even if today is already done")
+    benchmark = commands.add_parser(
+        "benchmark", help="compare models on companies that were already studied"
+    )
+    benchmark.add_argument("models", nargs="+", metavar="MODEL")
+    benchmark.add_argument("--companies", type=_count, default=3)
     commands.add_parser("status", help="show what the latest run did")
     commands.add_parser("serve", help="let paired phones connect")
     commands.add_parser("account", help="show the paper account")
@@ -136,6 +145,26 @@ def _start_day(
     except _CANNOT_START as error:
         print(f"The run did not start: {error}", file=sys.stderr)
         return 1
+
+
+def _benchmark(
+    connection: sqlite3.Connection, settings: Settings, clock: Clock, options: argparse.Namespace
+) -> int:
+    cases = saved_cases(connection, options.companies)
+    if not cases:
+        print("There is nothing to compare yet. Finish one daily run first.", file=sys.stderr)
+        return 1
+    try:
+        shelf = ModelShelf(connection, settings, clock)
+        models = {name: shelf.open(name) for name in options.models}
+    except ModelSetupError as error:
+        print(f"The benchmark did not start: {error}", file=sys.stderr)
+        return 1
+    print(f"Each model studies {', '.join(case.symbol for case in cases)}. This takes a while.\n")
+    scores = Benchmark(connection, clock).compare(models, cases)
+    print(describe(scores))
+    print("\nThis shows reliability, cost and speed, not which model picks better stocks.")
+    return 1 if any(score.stopped for score in scores) else 0
 
 
 def _show_run(run: DailyRun | None) -> int:
@@ -190,6 +219,12 @@ def _show_account(desk: PaperDesk) -> int:
         for reason in reviews.get(holding.symbol, ()):
             print(f"       Review: {reason}")
     return 0
+
+
+def _count(text: str) -> int:
+    if not text.isdecimal() or int(text) < 1:
+        raise argparse.ArgumentTypeError("enter a whole number of at least 1")
+    return int(text)
 
 
 def _dollars(text: str) -> Decimal:

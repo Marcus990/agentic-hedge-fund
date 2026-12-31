@@ -130,6 +130,20 @@ OpenAI-style chat API, including models that run on this Mac.
 Each provider sees the research it is sent, so read its data policy first. Every model has
 to pass the same checks. A Claude key is needed only while a Claude model is in use.
 
+### Compare models
+
+```bash
+uv run python -m hedgefund benchmark claude-sonnet-5-6 my-model --companies 3
+```
+
+Every model repeats the analysts' and the skeptic's work on companies that a daily run has
+already studied, from the same facts. Nothing is added to your research. The report shows
+how many answers passed the checks, what went wrong, and the cost and time per answer.
+
+- It spends from the same daily budget, so run it after the day's research.
+- A few companies show only large differences. Try more before you choose.
+- It cannot show which model picks better stocks. That takes months of finished ideas.
+
 ## Costs
 
 Model spending stops before it passes US$3 a day or US$30 a month. Change either in

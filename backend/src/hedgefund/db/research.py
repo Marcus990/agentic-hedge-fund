@@ -71,6 +71,17 @@ class ResearchRepository:
             [(str(run_id), symbol, finished_at.isoformat()) for symbol in symbols],
         )
 
+    def latest_studies(self, limit: int) -> tuple[tuple[ResearchRun, str], ...]:
+        """The companies studied most recently, newest first, once each."""
+        rows = self._connection.execute(
+            "SELECT run_id, symbol FROM studies ORDER BY finished_at DESC, symbol"
+        )
+        newest: dict[str, str] = {}
+        for row in rows:
+            newest.setdefault(row["symbol"], row["run_id"])
+        found = ((self.get_run(UUID(run_id)), symbol) for symbol, run_id in newest.items())
+        return tuple((run, symbol) for run, symbol in found if run is not None)[:limit]
+
     def memo(self, run_id: UUID, symbol: str) -> SkepticMemo | None:
         bodies = self._bodies(run_id, "memo", symbol)
         return SkepticMemo.model_validate_json(bodies[0]) if bodies else None
