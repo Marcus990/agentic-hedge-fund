@@ -32,6 +32,7 @@ describe('Portfolio', () => {
     unrealized_gain: '-15',
     weight: '0.333',
     opened_at: null,
+    review_reasons: ['It fell by more than 20%.'],
   };
   const portfolio = {
     as_of: new Date().toISOString(),
@@ -47,6 +48,8 @@ describe('Portfolio', () => {
     expect(await screen.findByLabelText('Total: US$90.10')).toBeOnTheScreen();
     expect(screen.getByLabelText('Since you bought it: Down US$15.00')).toBeOnTheScreen();
     expect(screen.getByLabelText('Part of the account: 33.3%')).toBeOnTheScreen();
+    expect(screen.getByText('Worth another look')).toBeOnTheScreen();
+    expect(screen.getByText(/fell by more than 20%/)).toBeOnTheScreen();
     expect(screen.getByText(/^As of /)).toBeOnTheScreen();
     expect(screen.queryByText('These figures are old')).toBeNull();
   });
@@ -73,7 +76,13 @@ describe('Team', () => {
     mockServices.mac.on('GET /v1/team', {
       body: {
         track_records: [
-          { name: 'team', finished_ideas: 2, average_return: '-0.031', index_return: '0.012' },
+          {
+            name: 'team',
+            finished_ideas: 2,
+            unscored_ideas: 1,
+            average_return: '-0.031',
+            index_return: '0.012',
+          },
         ],
         research: [research],
       },
@@ -81,6 +90,7 @@ describe('Team', () => {
     await open('/team');
     expect(await screen.findByText('The whole team')).toBeOnTheScreen();
     expect(screen.getByLabelText('Average result: −3.1%')).toBeOnTheScreen();
+    expect(screen.getByLabelText(/Finished without a price: 1/)).toBeOnTheScreen();
     expect(screen.getByText(/skill from luck/)).toBeOnTheScreen();
     expect(screen.getByText('Accounts analyst: 4 out of 5')).toBeOnTheScreen();
     expect(screen.getByText('Warning: One weak quarter')).toBeOnTheScreen();

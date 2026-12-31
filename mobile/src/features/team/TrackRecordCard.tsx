@@ -7,11 +7,19 @@ import { percent } from '@/format';
 const FEW_RESULTS = 50;
 
 export function TrackRecordCard({ record }: { record: TrackRecord }) {
-  const { finished_ideas: finished, average_return: ours, index_return: index } = record;
+  const { finished_ideas: finished, unscored_ideas: unscored } = record;
+  const { average_return: ours, index_return: index } = record;
   return (
     <Card>
       <AppText variant="heading">{nameOf(record.name)}</AppText>
       <DetailRow label="Finished ideas" value={String(finished)} />
+      {unscored > 0 && (
+        <DetailRow
+          label="Finished without a price"
+          value={String(unscored)}
+          explanation="Not part of the average. They can hide a large loss."
+        />
+      )}
       {ours !== null && <DetailRow label="Average result" value={percent(ours)} />}
       {index !== null && (
         <DetailRow
