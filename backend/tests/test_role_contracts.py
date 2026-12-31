@@ -10,12 +10,17 @@ from decimal import Decimal
 import pytest
 
 from hedgefund.agents.roles import ANALYSTS, SKEPTIC, RoleDefinition
+from hedgefund.collectors.alpha_vantage import date_change_fact, next_report_fact
 from hedgefund.collectors.sec.client import SecClient
 from hedgefund.collectors.sec.companies import Company
 from hedgefund.collectors.sec.events import read_report
 from hedgefund.collectors.sec.fundamentals import fundamental_facts, fundamentals_as_of
 from hedgefund.collectors.sec.insiders import ClusterRule, cluster_facts, find_clusters
 from hedgefund.collectors.sec.xbrl import Observation, Period
+from hedgefund.collectors.trends.signals import MEASURES, TrendMeasure
+from hedgefund.creators.attention import CrowdingWarning, call_fact, crowding_fact
+from hedgefund.db.calendar import DateChange, EarningsDate, NextReport
+from hedgefund.db.creators import CreatorCall, Stance
 from hedgefund.db.filings import Filing, FilingKind, InsiderOwner, InsiderPurchase, InsiderReport
 from hedgefund.db.prices import PriceSummary, SplitHistory
 from hedgefund.domain.research import HARD_EVIDENCE, AgentRole, EvidenceKind, Fact
@@ -112,3 +117,35 @@ def test_only_filings_count_as_hard_evidence(now: datetime, source: str) -> None
         retrieved_at=now,
     )
     assert not kinds(SKEPTIC, [fact], now) & HARD_EVIDENCE
+
+
+def test_a_moved_earnings_date_is_an_event_but_an_expected_one_is_context(now: datetime) -> None:
+    expected = EarningsDate(symbol=ACME.symbol, period_end=DAY, report_on=DAY, currency="USD")
+    upcoming = next_report_fact(NextReport(expected=expected, retrieved_at=now))
+    assert kinds(ROLES[AgentRole.CATALYST], [upcoming], now) == {None}
+    moved = DateChange(symbol=ACME.symbol, period_end=DAY, old=DAY, new=None, retrieved_at=now)
+    found = kinds(ROLES[AgentRole.CATALYST], [date_change_fact(moved)], now)
+    assert found == {EvidenceKind.MARKET_EVENT}
+
+
+def test_creator_facts_only_ever_show_attention(now: datetime) -> None:
+    call = CreatorCall(
+        creator="Someone",
+        symbol=ACME.symbol,
+        stance=Stance.BULLISH,
+        said_on=DAY,
+        link="https://example.com/video",
+        entered_by="owner",
+        logged_at=now,
+    )
+    warning = CrowdingWarning(
+        symbol=ACME.symbol, as_of=now, window_days=14, creators=("Someone",), sponsored_calls=0
+    )
+    found = kinds(ROLES[AgentRole.CREATOR_CROWD], [call_fact(call), crowding_fact(warning)], now)
+    assert found == {EvidenceKind.CREATOR_ATTENTION}
+
+
+@pytest.mark.parametrize("measure", MEASURES, ids=lambda measure: measure.source)
+def test_trend_scout_reads_every_trend_source(measure: TrendMeasure) -> None:
+    rules = ROLES[AgentRole.TREND_SCOUT].rules
+    assert any(rule.source == measure.source for rule in rules)

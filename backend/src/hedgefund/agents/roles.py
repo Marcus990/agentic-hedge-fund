@@ -113,7 +113,8 @@ ANALYSTS = (
         AgentRole.CATALYST,
         FactRule("sec", "sec.8k.*", EvidenceKind.MARKET_EVENT),
         FactRule("sec", "sec.report"),
-        FactRule("alpha_vantage", "*", EvidenceKind.MARKET_EVENT),
+        FactRule("alpha_vantage", "earnings.date_changed", EvidenceKind.MARKET_EVENT),
+        FactRule("alpha_vantage", "earnings.next_date"),
     ),
     _analyst(
         AgentRole.TREND_SCOUT,

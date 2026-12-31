@@ -1,0 +1,346 @@
+"""Collects the day's data and picks the few companies worth studying."""
+
+import logging
+import sqlite3
+from collections.abc import Collection, Iterable, Sequence
+from dataclasses import dataclass, field
+from datetime import timedelta
+from http import HTTPStatus
+
+from hedgefund.clock import Clock
+from hedgefund.collectors.alpha_vantage import (
+    collect_calendar,
+    date_change_fact,
+    next_report_fact,
+)
+from hedgefund.collectors.http import SourceError
+from hedgefund.collectors.massive import MARKET_TIME, PriceBackfill, last_final_day
+from hedgefund.collectors.sec.client import SecFormatError
+from hedgefund.collectors.sec.companies import (
+    Company,
+    CompanyDirectory,
+    fetch_company_directory,
+)
+from hedgefund.collectors.sec.events import EVENT_HANDLERS
+from hedgefund.collectors.sec.form4 import InsiderTradeReader
+from hedgefund.collectors.sec.fundamentals import fundamental_facts, fundamentals_as_of
+from hedgefund.collectors.sec.insiders import ClusterRule, cluster_facts, find_clusters
+from hedgefund.collectors.sec.scanner import FilingScanner
+from hedgefund.collectors.sec.securities import refresh_securities
+from hedgefund.collectors.sec.xbrl import fetch_observations
+from hedgefund.collectors.trends.signals import find_trends
+from hedgefund.collectors.trends.source import collect_trends
+from hedgefund.creators.attention import (
+    call_fact,
+    creator_lead,
+    crowding_fact,
+    crowding_warnings,
+)
+from hedgefund.db.calendar import EarningsCalendarRepository
+from hedgefund.db.company_figures import CompanyFiguresRepository
+from hedgefund.db.creators import CreatorCall, CreatorCallRepository
+from hedgefund.db.facts import FactRepository
+from hedgefund.db.filings import FilingKind, FilingRepository, InsiderReportRepository
+from hedgefund.db.listings import ListingRepository
+from hedgefund.db.prices import PriceRepository, PriceSummary
+from hedgefund.db.research import ResearchRepository
+from hedgefund.db.securities import SecurityRepository
+from hedgefund.db.trends import TrendRepository
+from hedgefund.domain.portfolio import AssetKind
+from hedgefund.domain.research import Fact
+from hedgefund.pipeline.company_figures import (
+    RefreshPlan,
+    refresh_figures,
+    stored_fundamentals,
+)
+from hedgefund.pipeline.desk import LISTING_AGE, SECTOR_AGE, MarketView
+from hedgefund.pipeline.run_log import Finished
+from hedgefund.pipeline.sources import Sources
+from hedgefund.screener.facts import price_facts
+from hedgefund.screener.models import Candidate, Lead, ScreenConfig
+from hedgefund.screener.screen import screen
+
+_log = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class CollectionPlan:
+    """How much one run collects. Judgements that balance cost against coverage."""
+
+    price_history: timedelta = timedelta(days=400)
+    """A little more than the 253 trading days that momentum needs."""
+    min_market_symbols: int = 5000
+    filing_lookback: timedelta = timedelta(days=45)
+    creator_lookback: timedelta = timedelta(days=14)
+    figures: RefreshPlan = field(default_factory=RefreshPlan)
+    screen: ScreenConfig = field(default_factory=ScreenConfig)
+    clusters: ClusterRule = field(default_factory=ClusterRule)
+    max_companies: int = 5
+    lead_places: int = 2
+    """Places kept for names that trends or creators brought up."""
+    study_again_after: timedelta = timedelta(days=21)
+
+
+class NothingToScreenError(RuntimeError):
+    """No stock has both a price and a known type."""
+
+
+@dataclass(frozen=True)
+class Trends:
+    facts: tuple[Fact, ...] = ()
+    leads: tuple[Lead, ...] = ()
+
+
+class Collector:
+    """Each method is one step of a run and says in a few words what it did."""
+
+    def __init__(
+        self, connection: sqlite3.Connection, clock: Clock, sources: Sources, plan: CollectionPlan
+    ) -> None:
+        self._clock = clock
+        self._sources = sources
+        self._plan = plan
+        self._prices = PriceRepository(connection)
+        self._listings = ListingRepository(connection, min_size=plan.min_market_symbols)
+        self._directory = MarketView.stored(connection, clock).directory
+        self._figures = CompanyFiguresRepository(connection)
+        self._securities = SecurityRepository(connection)
+        self._facts = FactRepository(connection)
+        self._insiders = InsiderReportRepository(connection)
+        self._trends = TrendRepository(connection)
+        self._calendar = EarningsCalendarRepository(connection)
+        self._creators = CreatorCallRepository(connection)
+        self._research = ResearchRepository(connection)
+        self._scanner = FilingScanner(
+            sources.sec,
+            FilingRepository(connection),
+            self._facts,
+            {**EVENT_HANDLERS, FilingKind.INSIDER_TRADE: InsiderTradeReader(self._insiders)},
+            clock,
+        )
+
+    # Market-wide data
+
+    def prices(self) -> Finished[None]:
+        backfill = PriceBackfill(
+            self._sources.market,
+            self._prices,
+            self._clock,
+            min_symbols=self._plan.min_market_symbols,
+        )
+        start = last_final_day(self._clock.now()) - self._plan.price_history
+        report = backfill.run(start)
+        return Finished(None, f"{len(report.stored)} new days, {len(report.pending)} not ready")
+
+    def listings(self) -> Finished[None]:
+        """Refresh the list well before it expires, so one failure does no harm."""
+        retrieved = self._listings.retrieved_at()
+        if retrieved is not None and self._clock.now() - retrieved < LISTING_AGE / 3:
+            return Finished(None, "still fresh")
+        found = self._sources.market.fetch_listings()
+        self._listings.replace(found, self._clock.now())
+        return Finished(None, f"{len(found)} securities")
+
+    def companies(self) -> Finished[CompanyDirectory]:
+        return Finished(fetch_company_directory(self._sources.sec), "list of SEC companies")
+
+    def stocks(self) -> Finished[tuple[PriceSummary, ...]]:
+        """Price summaries of plain shares, most traded first. Funds are not picks."""
+        day = self._prices.latest_open_day()
+        summaries = () if day is None else self._prices.summarize(day)
+        profiles = self._directory.profiles([summary.symbol for summary in summaries])
+        stocks = [
+            summary
+            for summary in summaries
+            if (profile := profiles.get(summary.symbol)) and profile.kind is AssetKind.STOCK
+        ]
+        if not stocks:
+            raise NothingToScreenError("no stock has both a price and a known type")
+        stocks.sort(key=lambda summary: summary.average_dollar_volume, reverse=True)
+        return Finished(tuple(stocks), f"{len(stocks)} stocks on {day}")
+
+    def figures(
+        self, stocks: Sequence[PriceSummary], companies: CompanyDirectory
+    ) -> Finished[None]:
+        config = self._plan.screen
+        tradable = [
+            stock.symbol
+            for stock in stocks
+            if stock.close >= config.min_price
+            and stock.average_dollar_volume >= config.min_average_dollar_volume
+        ]
+        report = refresh_figures(
+            self._sources.sec,
+            companies,
+            self._figures,
+            tradable,
+            self._clock,
+            plan=self._plan.figures,
+        )
+        return Finished(
+            None,
+            f"{report.refreshed} companies refreshed, {report.unusable} without usable "
+            f"figures, {report.waiting} waiting for a later run",
+        )
+
+    def trends(self) -> Finished[Trends]:
+        report = collect_trends(self._sources.trends, self._trends)
+        today = self._clock.now().date()
+        results = find_trends(self._trends, self._sources.products, today=today)
+        trends = Trends(
+            facts=tuple(fact for result in results for fact in result.facts),
+            leads=tuple(result.lead for result in results if result.lead is not None),
+        )
+        return Finished(
+            trends,
+            f"{report.stored} saved, {len(report.failures)} failed, {len(trends.leads)} leads",
+        )
+
+    def calendar(self) -> Finished[None]:
+        if self._sources.calendar is None:
+            return Finished(None, "skipped, because no key is set")
+        added = collect_calendar(self._sources.calendar, self._calendar, self._clock)
+        return Finished(None, "saved" if added else "already saved today")
+
+    # Choosing what to study
+
+    def shortlist(
+        self,
+        stocks: Sequence[PriceSummary],
+        companies: CompanyDirectory,
+        trend_leads: Iterable[Lead],
+        held: Collection[str],
+    ) -> Finished[tuple[Company, ...]]:
+        """Pick the best names not held and not studied recently."""
+        now = self._clock.now()
+        creator_leads = (creator_lead(call) for call in self._creator_calls())
+        result = screen(
+            stocks,
+            stored_fundamentals(self._figures),
+            known_by=now,
+            leads=[*trend_leads, *(lead for lead in creator_leads if lead is not None)],
+            config=self._plan.screen,
+        )
+        skip = self._research.symbols_studied_since(now - self._plan.study_again_after) | set(held)
+        fresh = [
+            (candidate, company)
+            for candidate in result.candidates
+            if candidate.symbol not in skip
+            and (company := companies.find(candidate.symbol)) is not None
+        ]
+        chosen = _choose(fresh, self._plan)
+        names = ", ".join(company.symbol for company in chosen) or "nothing new"
+        return Finished(chosen, f"{len(result.candidates)} ranked, studying {names}")
+
+    # Company research
+
+    def filings(self, chosen: Sequence[Company]) -> Finished[None]:
+        """Read recent filings, and the sector and listing of each company."""
+        refresh_securities(
+            self._sources.sec,
+            CompanyDirectory((item.symbol, item.cik, item.name) for item in chosen),
+            self._securities,
+            [item.symbol for item in chosen],
+            self._clock,
+            refresh_after=SECTOR_AGE / 3,
+        )
+        today = self._clock.now().astimezone(MARKET_TIME).date()
+        found = self._scanner.discover(chosen, today - self._plan.filing_lookback, today)
+        read = self._scanner.process()
+        return Finished(
+            None, f"{found.new_filings} new, {read.processed} read, {len(read.failed)} unreadable"
+        )
+
+    def fundamentals(self, chosen: Sequence[Company]) -> Finished[tuple[Fact, ...]]:
+        """Figures and insider buying. One unreadable company does not stop the others."""
+        facts: list[Fact] = []
+        for company in chosen:
+            now = self._clock.now()
+            clusters = find_clusters(
+                self._insiders.for_issuer(company.cik), self._plan.clusters, now
+            )
+            since = now.date() - self._plan.filing_lookback
+            for cluster in clusters:
+                if cluster.last_trade_on >= since:
+                    facts += cluster_facts(company, cluster, now)
+            try:
+                observations = fetch_observations(self._sources.sec, company)
+            except (SecFormatError, SourceError) as error:
+                if isinstance(error, SourceError) and error.status != HTTPStatus.NOT_FOUND:
+                    raise
+                _log.warning("no figures for %s: %s", company.symbol, error)
+                continue
+            facts += fundamental_facts(company, fundamentals_as_of(observations, now), now)
+        return Finished(tuple(facts), f"{len(facts)} figures")
+
+    def short_interest(self, chosen: Sequence[Company]) -> Finished[tuple[Fact, ...]]:
+        report = self._sources.short_interest.collect_latest([item.symbol for item in chosen])
+        return Finished(report.facts, f"settled {report.settlement}")
+
+    def earnings_dates(self, chosen: Sequence[Company]) -> Finished[tuple[Fact, ...]]:
+        if self._sources.calendar is None:
+            return Finished((), "skipped, because no key is set")
+        now, symbols = self._clock.now(), {item.symbol for item in chosen}
+        reports = [self._calendar.next_report(symbol, now) for symbol in sorted(symbols)]
+        facts = [next_report_fact(report) for report in reports if report is not None]
+        facts += [
+            date_change_fact(change)
+            for change in self._calendar.latest_changes(now)
+            if change.symbol in symbols
+        ]
+        return Finished(tuple(facts), f"{len(facts)} dates")
+
+    def attention(
+        self, chosen: Sequence[Company], stocks: Sequence[PriceSummary]
+    ) -> Finished[tuple[Fact, ...]]:
+        """Prices and creator calls, which give context and never count as evidence."""
+        now, symbols = self._clock.now(), {item.symbol for item in chosen}
+        calls = self._creator_calls()
+        facts = [
+            *price_facts([stock for stock in stocks if stock.symbol in symbols], retrieved_at=now),
+            *(call_fact(call) for call in calls if call.symbol in symbols),
+            *(
+                crowding_fact(warning)
+                for warning in crowding_warnings(calls, now)
+                if warning.symbol in symbols
+            ),
+        ]
+        return Finished(tuple(facts), f"{len(facts)} facts")
+
+    def file_away(
+        self, chosen: Sequence[Company], todays: Iterable[Fact]
+    ) -> Finished[dict[str, tuple[Fact, ...]]]:
+        """Store today's facts and return what is known about each company.
+
+        Only filed events are taken from earlier runs. An old price or player count
+        beside today's would only confuse the agents.
+        """
+        symbols = {company.symbol for company in chosen}
+        current = [fact for fact in todays if fact.symbol in symbols]
+        self._facts.add_many(current)
+        now = self._clock.now()
+        found: dict[str, tuple[Fact, ...]] = {}
+        for symbol in sorted(symbols):
+            events = [
+                fact
+                for fact in self._facts.for_symbol(symbol, known_by=now)
+                if fact.metric.startswith("sec.")
+                and now - fact.published_at <= self._plan.filing_lookback
+            ]
+            found[symbol] = (*events, *(fact for fact in current if fact.symbol == symbol))
+        return Finished(found, f"{sum(map(len, found.values()))} facts")
+
+    def _creator_calls(self) -> tuple[CreatorCall, ...]:
+        today = self._clock.now().date()
+        return self._creators.said_between(today - self._plan.creator_lookback, today)
+
+
+def _choose(
+    fresh: Sequence[tuple[Candidate, Company]], plan: CollectionPlan
+) -> tuple[Company, ...]:
+    """Keep places for the best leads, then fill up by rank."""
+    leads = [company for candidate, company in fresh if candidate.lead_reasons]
+    held_places = leads[: min(plan.lead_places, plan.max_companies)]
+    others = [company for _, company in fresh if company not in held_places]
+    chosen = {*held_places, *others[: plan.max_companies - len(held_places)]}
+    return tuple(company for _, company in fresh if company in chosen)
