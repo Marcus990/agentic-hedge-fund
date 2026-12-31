@@ -38,6 +38,8 @@ cp .env.example .env   # add your own keys; this file is never committed
 uv run pytest
 ```
 
+[The runbook](docs/RUNBOOK.md) explains setup, daily use and connecting the phone.
+
 The iPhone app needs Node 24 (or 22.13 and later):
 
 ```bash

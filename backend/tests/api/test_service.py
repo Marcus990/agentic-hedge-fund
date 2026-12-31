@@ -7,7 +7,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from hedgefund.config import Settings
-from hedgefund.pipeline.cli import main
+from hedgefund.pipeline.cli import Actions, main
 
 
 def test_serve_connects_a_paired_phone_to_the_account(
@@ -18,7 +18,7 @@ def test_serve_connects_a_paired_phone_to_the_account(
     main(["pair"], settings, clock)
     code = capsys.readouterr().out.split("Pairing code: ")[1].split()[0]
     configs: list[uvicorn.Config] = []
-    assert main(["serve"], settings, clock, serve=configs.append) == 0
+    assert main(["serve"], settings, clock, Actions(serve=configs.append)) == 0
     (config,) = configs
     assert config.host == "127.0.0.1"
     assert isinstance(config.app, FastAPI)
