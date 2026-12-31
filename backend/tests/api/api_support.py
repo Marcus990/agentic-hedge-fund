@@ -15,14 +15,14 @@ from cryptography.hazmat.primitives.hashes import SHA256
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 
 from hedgefund.api.dependencies import Dependencies
-from hedgefund.api.readers import TrackRecord
+from hedgefund.api.readers import AgentRecord, Results, TrackRecord
 from hedgefund.approvals.closing import SilentPosition
 from hedgefund.approvals.encoding import encode_base64url
 from hedgefund.approvals.execution import ExecutionReceipt, RiskVerdict
 from hedgefund.db.connection import connect
 from hedgefund.db.orders import PositionClosure
 from hedgefund.domain.portfolio import OrderSide, OrderTicket, PortfolioSnapshot
-from hedgefund.domain.research import Pitch, Scorecard, SkepticMemo
+from hedgefund.domain.research import AgentRole, Pitch, Scorecard, SkepticMemo
 
 API_DOCS = Path(__file__).parents[3] / "docs" / "API.md"
 P256_ORDER = 0xFFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632551
@@ -186,12 +186,21 @@ class FakePositions:
         self.closures.append(closure)
 
 
+NO_RESULTS = Results(finished_ideas=0)
+
+
 @dataclass
 class FakePerformance:
     records: tuple[TrackRecord, ...] = ()
+    agents: tuple[AgentRole, ...] = ()
 
     def track_records(self) -> tuple[TrackRecord, ...]:
         return self.records
+
+    def agent_records(self) -> tuple[AgentRecord, ...]:
+        return tuple(
+            AgentRecord(agent=agent, liked=NO_RESULTS, doubted=NO_RESULTS) for agent in self.agents
+        )
 
 
 @dataclass

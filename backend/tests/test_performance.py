@@ -2,16 +2,18 @@ import sqlite3
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 
-from hedgefund.api.readers import TrackRecord
+from agent_factories import make_scorecard
+from hedgefund.api.readers import Results, TrackRecord
 from hedgefund.db.dividends import Dividend, DividendRepository
 from hedgefund.db.orders import CashMovement, CashReason, OrderRepository
 from hedgefund.db.prices import PriceBar, PriceRepository
 from hedgefund.db.research import ResearchRepository
 from hedgefund.domain.portfolio import OrderSide, OrderTicket
 from hedgefund.domain.records import ResearchRun
-from hedgefund.domain.research import Pitch
+from hedgefund.domain.research import AgentRole, Pitch
 from hedgefund.pipeline.dividends import DividendBook
-from hedgefund.pipeline.performance import StoredPerformance
+from hedgefund.pipeline.performance import FORECASTERS, StoredPerformance
+from hedgefund.pipeline.scorer import StoredScorer
 from trade_factories import make_pitch
 
 TUESDAY, APRIL = date(2026, 1, 6), date(2026, 4, 6)
@@ -45,6 +47,13 @@ class History:
         self.research.add_pitch(run.id, pitch)
         return pitch
 
+    def opinion(self, symbol: str, score: int, *, agent: AgentRole, days: int = 0) -> None:
+        moment = self.now + timedelta(days=days)
+        run = ResearchRun(started_at=moment, cutoff=moment)
+        self.research.add_run(run)
+        card = make_scorecard(moment, symbol=symbol, score=score, agent=agent)
+        self.research.add_scorecard(run.id, card)
+
     def order(self, pitch: Pitch) -> OrderTicket:
         ticket = OrderTicket(
             pitch_id=pitch.id,
@@ -58,14 +67,19 @@ class History:
         self.orders.add_ticket(ticket)
         return ticket
 
-    def records(self) -> dict[str, TrackRecord]:
-        reader = StoredPerformance(
+    def reader(self) -> StoredPerformance:
+        return StoredPerformance(
             self.orders,
             self.research,
-            self.prices,
-            DividendBook(self.dividends, self.orders, self.prices),
-            index_symbol="INDX",
+            StoredScorer(
+                self.prices,
+                DividendBook(self.dividends, self.orders, self.prices),
+                index_symbol="INDX",
+            ),
         )
+
+    def records(self) -> dict[str, TrackRecord]:
+        reader = self.reader()
         return {record.name: record for record in reader.track_records()}
 
 
@@ -116,3 +130,46 @@ def test_results_include_dividends_after_tax(database: sqlite3.Connection, now: 
     assert before.average_return is not None
     assert after.average_return == before.average_return + Decimal("0.085")
     assert (before.index_return, after.index_return) == (0, Decimal("0.017"))
+
+
+def test_each_analyst_is_judged_by_what_it_liked_and_doubted(
+    database: sqlite3.Connection, now: datetime
+) -> None:
+    history = History(database, now)
+    accounts, scout = AgentRole.FUNDAMENTALS, AgentRole.CREATOR_CROWD
+    history.opinion("GOOD", 5, agent=accounts)
+    history.opinion("ALSO", 4, agent=accounts)
+    history.opinion("GONE", 4, agent=accounts)
+    history.opinion("CALM", 3, agent=accounts)
+    history.opinion("POOR", 1, agent=accounts)
+    history.opinion("GOOD", 1, agent=AgentRole.FILINGS)
+    history.opinion("GOOD", 5, agent=scout)
+    history.close(TUESDAY, INDX=100, GOOD=100, ALSO=100, GONE=100, CALM=100, POOR=100)
+    history.close(APRIL, INDX=110, GOOD=130, ALSO=110, CALM=500, POOR=80)
+
+    records = {record.agent: record for record in history.reader().agent_records()}
+    assert tuple(records) == FORECASTERS
+    assert scout not in records
+    rise = Decimal("0.1")
+    assert records[accounts].liked == Results(
+        finished_ideas=2, unscored_ideas=1, average_return=Decimal("0.2"), index_return=rise
+    )
+    assert records[accounts].doubted == Results(
+        finished_ideas=1, average_return=Decimal("-0.2"), index_return=rise
+    )
+    assert records[AgentRole.FILINGS].doubted.average_return == Decimal("0.3")
+    assert records[AgentRole.CATALYST].liked == Results(finished_ideas=0)
+
+
+def test_repeating_an_opinion_does_not_count_twice(
+    database: sqlite3.Connection, now: datetime
+) -> None:
+    history = History(database, now)
+    agent = AgentRole.FUNDAMENTALS
+    for days, score in ((0, 4), (21, 5), (42, 2), (92, 4)):
+        history.opinion("ACME", score, agent=agent, days=days)
+    start, months = now.date(), timedelta(days=1)
+    for day in (1, 22, 43, 93, 115, 136, 186):
+        history.close(start + day * months, INDX=100, ACME=100 + day)
+    [record] = [item for item in history.reader().agent_records() if item.agent is agent]
+    assert (record.liked.finished_ideas, record.doubted.finished_ideas) == (2, 1)

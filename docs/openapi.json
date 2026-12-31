@@ -1354,6 +1354,28 @@
         ],
         "title": "ActivityPage"
       },
+      "AgentRecord": {
+        "properties": {
+          "agent": {
+            "$ref": "#/components/schemas/AgentRole"
+          },
+          "liked": {
+            "$ref": "#/components/schemas/Results"
+          },
+          "doubted": {
+            "$ref": "#/components/schemas/Results"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "agent",
+          "liked",
+          "doubted"
+        ],
+        "title": "AgentRecord",
+        "description": "How stocks did after one analyst scored them, whether or not they became an idea.\n\nWithout fees, because an opinion buys nothing. A neutral score predicts nothing."
+      },
       "AgentRole": {
         "type": "string",
         "enum": [
@@ -2471,6 +2493,48 @@
         ],
         "title": "PreferencesProposal"
       },
+      "Results": {
+        "properties": {
+          "finished_ideas": {
+            "type": "integer",
+            "title": "Finished Ideas"
+          },
+          "unscored_ideas": {
+            "type": "integer",
+            "title": "Unscored Ideas",
+            "default": 0
+          },
+          "average_return": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Average Return"
+          },
+          "index_return": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Index Return"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "finished_ideas"
+        ],
+        "title": "Results",
+        "description": "Results of finished ideas. Returns stay empty until something has finished."
+      },
       "RiskLimits-Input": {
         "properties": {
           "max_pick_sleeve": {
@@ -2810,6 +2874,13 @@
             "type": "array",
             "title": "Track Records"
           },
+          "agent_records": {
+            "items": {
+              "$ref": "#/components/schemas/AgentRecord"
+            },
+            "type": "array",
+            "title": "Agent Records"
+          },
           "research": {
             "items": {
               "$ref": "#/components/schemas/PitchView"
@@ -2821,6 +2892,7 @@
         "type": "object",
         "required": [
           "track_records",
+          "agent_records",
           "research"
         ],
         "title": "TeamView"
@@ -2889,11 +2961,6 @@
       },
       "TrackRecord": {
         "properties": {
-          "name": {
-            "type": "string",
-            "minLength": 1,
-            "title": "Name"
-          },
           "finished_ideas": {
             "type": "integer",
             "title": "Finished Ideas"
@@ -2924,16 +2991,21 @@
               }
             ],
             "title": "Index Return"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Name"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
-          "name",
-          "finished_ideas"
+          "finished_ideas",
+          "name"
         ],
         "title": "TrackRecord",
-        "description": "Results of finished ideas. Returns stay empty until something has finished."
+        "description": "One group of ideas, after fees."
       },
       "TradeCounts": {
         "properties": {

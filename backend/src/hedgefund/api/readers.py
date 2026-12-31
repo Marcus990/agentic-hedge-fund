@@ -8,7 +8,7 @@ from uuid import UUID
 
 from hedgefund.domain.base import DomainModel, NonEmptyStr
 from hedgefund.domain.portfolio import OrderTicket, PortfolioSnapshot
-from hedgefund.domain.research import Pitch, Scorecard, SkepticMemo
+from hedgefund.domain.research import AgentRole, Pitch, Scorecard, SkepticMemo
 
 
 class PitchResearch(Protocol):
@@ -49,10 +49,9 @@ class OrderReader(Protocol):
     def trades_since(self, moment: datetime) -> Sized: ...
 
 
-class TrackRecord(DomainModel):
+class Results(DomainModel):
     """Results of finished ideas. Returns stay empty until something has finished."""
 
-    name: NonEmptyStr
     finished_ideas: int
     unscored_ideas: int = 0
     """Finished, but without a price, which can hide a large loss."""
@@ -60,7 +59,26 @@ class TrackRecord(DomainModel):
     index_return: Decimal | None = None
 
 
+class TrackRecord(Results):
+    """One group of ideas, after fees."""
+
+    name: NonEmptyStr
+
+
+class AgentRecord(DomainModel):
+    """How stocks did after one analyst scored them, whether or not they became an idea.
+
+    Without fees, because an opinion buys nothing. A neutral score predicts nothing.
+    """
+
+    agent: AgentRole
+    liked: Results
+    doubted: Results
+
+
 class PerformanceReader(Protocol):
     def track_records(self) -> Sequence[TrackRecord]:
-        """The whole team, each agent, and the comparisons they are judged against."""
+        """Every idea, and groups by what happened to it."""
         ...
+
+    def agent_records(self) -> Sequence[AgentRecord]: ...

@@ -238,10 +238,10 @@ class PaperDesk:
         return _receipt(ticket.id)
 
     def measured_symbols(self) -> frozenset[str]:
-        """Everything whose result counts: what was bought, every idea and the index."""
+        """Everything whose result counts: what was bought or studied, and the index."""
         bought = {fill.symbol for fill in self.orders.fills()}
-        ideas = {pitch.symbol for pitch in self.research.pitches()}
-        return frozenset(bought | ideas | {self._index_symbol})
+        studied = {card.symbol for card in self.research.all_scorecards()}
+        return frozenset(bought | studied | {self._index_symbol})
 
     def pay_dividends(self) -> tuple[Payment, ...]:
         """Add every dividend that is due to the cash, once. A later correction changes
