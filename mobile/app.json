@@ -26,6 +26,12 @@
         {
           "sitemap": false
         }
+      ],
+      [
+        "expo-secure-store",
+        {
+          "faceIDPermission": "Face ID confirms that it is you before an order is approved or a safeguard is changed."
+        }
       ]
     ]
   }

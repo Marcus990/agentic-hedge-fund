@@ -19,10 +19,15 @@
     "api:check": "node scripts/generate-api.mjs --check"
   },
   "dependencies": {
+    "@noble/curves": "^2.5.2",
+    "@noble/hashes": "^2.5.1",
+    "decimal.js": "^10.6.0",
     "expo": "~58.1.5",
     "expo-constants": "~58.0.16",
+    "expo-crypto": "~58.0.9",
     "expo-linking": "~58.0.18",
     "expo-router": "~58.1.2",
+    "expo-secure-store": "~58.0.4",
     "react": "19.3.0",
     "react-native": "0.88.2",
     "react-native-safe-area-context": "~5.11.1",
@@ -45,17 +50,5 @@
   },
   "overrides": {
     "react-dom": "$react"
-  },
-  "jest": {
-    "preset": "jest-expo",
-    "testMatch": [
-      "**/*.test.ts",
-      "**/*.test.tsx"
-    ],
-    "clearMocks": true,
-    "collectCoverageFrom": [
-      "src/**/*.{ts,tsx}",
-      "!src/**/__tests__/**"
-    ]
   }
 }
