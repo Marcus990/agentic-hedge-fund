@@ -125,6 +125,7 @@ export const HoldingView = z.object({
   unrealized_gain: z.string(),
   weight: z.string(),
   opened_at: z.union([z.iso.datetime(), z.null()]),
+  review_reasons: z.array(z.string()),
 });
 export type HoldingView = z.infer<typeof HoldingView>;
 
