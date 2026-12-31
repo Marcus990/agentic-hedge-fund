@@ -1,0 +1,131 @@
+"""Holdings, preferences, limits and paper orders."""
+
+import hashlib
+import json
+from decimal import Decimal
+from enum import StrEnum
+from typing import Annotated, Literal, Self
+from uuid import UUID, uuid4
+
+from pydantic import Field, model_validator
+
+from hedgefund.domain.base import (
+    DomainModel,
+    Fraction,
+    Money,
+    NonEmptyStr,
+    Price,
+    Symbol,
+    UtcDatetime,
+)
+
+
+class AssetKind(StrEnum):
+    STOCK = "stock"
+    ETF = "etf"
+
+
+class Holding(DomainModel):
+    symbol: Symbol
+    kind: AssetKind
+    quantity: Annotated[Decimal, Field(gt=0, allow_inf_nan=False)]
+    average_cost: Money
+    market_price: Money
+    sector: str | None = None
+    opened_at: UtcDatetime | None = None
+
+    @property
+    def market_value(self) -> Decimal:
+        return self.quantity * self.market_price
+
+
+class PortfolioSnapshot(DomainModel):
+    """Account state at one moment, in US dollars."""
+
+    as_of: UtcDatetime
+    cash: Money
+    holdings: tuple[Holding, ...] = ()
+
+    @model_validator(mode="after")
+    def _symbols_are_unique(self) -> Self:
+        symbols = [holding.symbol for holding in self.holdings]
+        if len(symbols) != len(set(symbols)):
+            raise ValueError("each symbol may appear only once")
+        return self
+
+    @property
+    def total_value(self) -> Decimal:
+        return self.cash + sum((h.market_value for h in self.holdings), Decimal(0))
+
+
+class RiskLimits(DomainModel):
+    """Hard limits. The defaults are the plan's cautious starting values."""
+
+    max_pick_sleeve: Fraction = Decimal("0.10")
+    max_position: Fraction = Decimal("0.05")
+    max_sector: Fraction = Decimal("0.10")
+    min_order_value: Money = Decimal(400)
+    warn_trades_per_week: Annotated[int, Field(ge=0)] = 3
+    max_trades_per_week: Annotated[int, Field(ge=0)] = 5
+    max_trades_per_year: Annotated[int, Field(ge=0)] = 24
+    warn_sell_within_days: Annotated[int, Field(ge=0)] = 90
+
+    @model_validator(mode="after")
+    def _warning_precedes_limit(self) -> Self:
+        if self.warn_trades_per_week > self.max_trades_per_week:
+            raise ValueError("the weekly warning must not exceed the weekly limit")
+        return self
+
+
+class Preferences(DomainModel):
+    """The personal layer. Research never sees these values."""
+
+    horizon_years: Annotated[int, Field(ge=0, le=80)] = 10
+    excluded_symbols: frozenset[Symbol] = frozenset()
+    excluded_sectors: frozenset[NonEmptyStr] = frozenset()
+    limits: RiskLimits = RiskLimits()
+
+
+class OrderSide(StrEnum):
+    BUY = "buy"
+    SELL = "sell"
+
+
+class OrderTicket(DomainModel):
+    """One exact order for a human to approve.
+
+    `mode` accepts only `"paper"`. Live trading would need a deliberate change
+    to this type, not a setting.
+    """
+
+    id: UUID = Field(default_factory=uuid4)
+    pitch_id: UUID | None = None
+    mode: Literal["paper"] = "paper"
+    symbol: Symbol
+    side: OrderSide
+    quantity: Annotated[int, Field(gt=0)]
+    limit_price: Price
+    created_at: UtcDatetime
+    expires_at: UtcDatetime
+
+    @model_validator(mode="after")
+    def _expires_after_creation(self) -> Self:
+        if self.expires_at <= self.created_at:
+            raise ValueError("a ticket must expire after it is created")
+        return self
+
+    @property
+    def notional(self) -> Decimal:
+        return self.quantity * self.limit_price
+
+    def is_expired(self, now: UtcDatetime) -> bool:
+        return now >= self.expires_at
+
+    def digest(self) -> str:
+        """Fingerprint of every field, so an approval cannot fit a changed order."""
+        fields = {
+            **self.model_dump(mode="json"),
+            "limit_price": f"{self.limit_price.normalize():f}",
+        }
+        canonical = json.dumps(fields, sort_keys=True, separators=(",", ":"))
+        return hashlib.sha256(canonical.encode()).hexdigest()
