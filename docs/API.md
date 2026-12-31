@@ -146,6 +146,33 @@ equality, and check signatures by verifying them. A backend test reads this bloc
 | 403 | `signature_invalid` | Check the encoding, or pair again if the key was reset |
 | 403 | `device_revoked` | Pair again |
 
+## Orders
+
+| Route | Signature | Purpose |
+|---|---|---|
+| `GET /v1/tickets/{id}` | no | The order and its state |
+| `POST /v1/tickets/{id}/challenge` | no | Start an approval |
+| `POST /v1/tickets/{id}/approve` | **yes** | Approve and try to send the paper order |
+| `POST /v1/tickets/{id}/skip` | no | Decline for good |
+
+| State | Meaning |
+|---|---|
+| `awaiting_decision` | Can be approved or skipped |
+| `expired`, `skipped` | Closed without an order |
+| `approved` | Approved, but the outcome is not known yet. The Mac keeps trying |
+| `submitted` | The paper broker has the order |
+| `rejected` | A risk rule, the broker or a safeguard stopped it. See `reasons` |
+
+If a request to approve fails or times out, **read the ticket before trying again**.
+The approval may have been stored. Other errors are `ticket_not_found` (404),
+`ticket_already_decided`, `ticket_expired` and `kill_switch_on` (409).
+
+After an approval is stored, the Mac checks the risk rules, device, kill switch,
+order contents and expiry again before it sends anything. If the Mac crashes, it
+picks up the approval later and first asks the broker whether it already has the
+order. That makes a second order impossible as long as the broker treats the ticket
+ID as unique.
+
 ## Kill switch
 
 | Route | Signature |

@@ -4,8 +4,10 @@ from collections.abc import Iterator
 from contextlib import closing, contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
+from uuid import UUID
 
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.asymmetric.utils import decode_dss_signature
@@ -14,7 +16,9 @@ from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 
 from hedgefund.api.dependencies import Dependencies
 from hedgefund.approvals.encoding import encode_base64url
+from hedgefund.approvals.execution import ExecutionReceipt, RiskVerdict
 from hedgefund.db.connection import connect
+from hedgefund.domain.portfolio import OrderSide, OrderTicket
 
 P256_ORDER = 0xFFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632551
 
@@ -62,13 +66,77 @@ class Phone:
 
 
 @dataclass
+class FakeTickets:
+    tickets: dict[UUID, OrderTicket] = field(default_factory=dict)
+
+    def add(self, now: datetime, **changes: Any) -> OrderTicket:
+        values: dict[str, Any] = {
+            "symbol": "ACME",
+            "side": OrderSide.BUY,
+            "quantity": 10,
+            "limit_price": Decimal("42.50"),
+            "created_at": now,
+            "expires_at": now + timedelta(minutes=15),
+        }
+        ticket = OrderTicket(**(values | changes))
+        self.tickets[ticket.id] = ticket
+        return ticket
+
+    def get_ticket(self, ticket_id: UUID) -> OrderTicket | None:
+        return self.tickets.get(ticket_id)
+
+
+@dataclass
+class FakeRisk:
+    verdict: RiskVerdict = field(default_factory=lambda: RiskVerdict(allowed=True))
+
+    def recheck(self, ticket: OrderTicket) -> RiskVerdict:  # noqa: ARG002
+        return self.verdict
+
+
+@dataclass
+class FakeBroker:
+    """Remembers orders across restarts. `failure` is raised once, before or after placing."""
+
+    orders: dict[UUID, OrderTicket] = field(default_factory=dict)
+    submissions: int = 0
+    failure: BaseException | None = None
+    fail_after_placing: bool = False
+
+    def find(self, ticket_id: UUID) -> ExecutionReceipt | None:
+        return self._receipt(ticket_id) if ticket_id in self.orders else None
+
+    def submit(self, ticket: OrderTicket) -> ExecutionReceipt:
+        self.submissions += 1
+        failure, self.failure = self.failure, None
+        if failure is not None and not self.fail_after_placing:
+            raise failure
+        self.orders.setdefault(ticket.id, ticket)
+        if failure is not None:
+            raise failure
+        return self._receipt(ticket.id)
+
+    def _receipt(self, ticket_id: UUID) -> ExecutionReceipt:
+        return ExecutionReceipt(reference=f"paper-{ticket_id}")
+
+
+@dataclass
 class Backend:
     """Opens a fresh connection per request, as the real composition must."""
 
     path: Path
     clock: FakeClock
+    tickets: FakeTickets = field(default_factory=FakeTickets)
+    risk: FakeRisk = field(default_factory=FakeRisk)
+    broker: FakeBroker = field(default_factory=FakeBroker)
 
     @contextmanager
     def __call__(self) -> Iterator[Dependencies]:
         with closing(connect(self.path)) as connection:
-            yield Dependencies(connection=connection, clock=self.clock)
+            yield Dependencies(
+                connection=connection,
+                clock=self.clock,
+                tickets=self.tickets,
+                risk=self.risk,
+                executor=self.broker,
+            )

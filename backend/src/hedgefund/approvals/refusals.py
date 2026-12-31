@@ -13,6 +13,10 @@ class Refusal(StrEnum):
     CHALLENGE_EXPIRED = "challenge_expired"
     CHALLENGE_MISMATCH = "challenge_mismatch"
     SIGNATURE_INVALID = "signature_invalid"
+    TICKET_NOT_FOUND = "ticket_not_found"
+    TICKET_ALREADY_DECIDED = "ticket_already_decided"
+    TICKET_EXPIRED = "ticket_expired"
+    KILL_SWITCH_ON = "kill_switch_on"
     KILL_SWITCH_ALREADY_OFF = "kill_switch_already_off"
 
 

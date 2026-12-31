@@ -1,4 +1,4 @@
-"""Storage for challenges and the activity log."""
+"""Storage for challenges, decisions, executions and the activity log."""
 
 import json
 import sqlite3
@@ -19,7 +19,39 @@ class StoredChallenge(DomainModel):
     consumed_at: UtcDatetime | None = None
 
 
+class Decision(StrEnum):
+    APPROVE = "approve"
+    SKIP = "skip"
+
+
+class TicketDecision(DomainModel):
+    ticket_id: UUID
+    decision: Decision
+    digest: str
+    device_id: UUID
+    nonce: str | None = None
+    decided_at: UtcDatetime
+
+
+class ExecutionStatus(StrEnum):
+    PENDING = "pending"
+    SUBMITTED = "submitted"
+    REJECTED = "rejected"
+
+
+class Execution(DomainModel):
+    ticket_id: UUID
+    status: ExecutionStatus
+    claimed_until: UtcDatetime | None = None
+    reference: str | None = None
+    reasons: tuple[str, ...] = ()
+
+
 class ActivityKind(StrEnum):
+    ORDER_APPROVED = "order_approved"
+    ORDER_SKIPPED = "order_skipped"
+    ORDER_SUBMITTED = "order_submitted"
+    ORDER_REJECTED = "order_rejected"
     KILL_SWITCH_ON = "kill_switch_on"
     KILL_SWITCH_OFF = "kill_switch_off"
 
@@ -74,6 +106,80 @@ class ApprovalRepository:
             "UPDATE signing_challenges SET consumed_at = ?, signature = ? WHERE nonce = ?",
             (consumed_at.isoformat(), signature, nonce),
         )
+
+    def add_decision(self, decision: TicketDecision) -> None:
+        """Record a decision and log it. An approval also becomes a pending execution."""
+        ticket_id, device_id = str(decision.ticket_id), str(decision.device_id)
+        self._connection.execute(
+            "INSERT INTO ticket_decisions"
+            " (ticket_id, decision, digest, device_id, nonce, decided_at)"
+            " VALUES (?, ?, ?, ?, ?, ?)",
+            (
+                ticket_id,
+                decision.decision.value,
+                decision.digest,
+                device_id,
+                decision.nonce,
+                decision.decided_at.isoformat(),
+            ),
+        )
+        kind = ActivityKind.ORDER_SKIPPED
+        if decision.decision is Decision.APPROVE:
+            kind = ActivityKind.ORDER_APPROVED
+            self._connection.execute(
+                "INSERT INTO executions (ticket_id, status) VALUES (?, ?)",
+                (ticket_id, ExecutionStatus.PENDING.value),
+            )
+        self.log(
+            kind, decision.decided_at, ticket_id=decision.ticket_id, device_id=decision.device_id
+        )
+
+    def decision(self, ticket_id: UUID) -> TicketDecision | None:
+        row = self._connection.execute(
+            "SELECT * FROM ticket_decisions WHERE ticket_id = ?", (str(ticket_id),)
+        ).fetchone()
+        return None if row is None else TicketDecision.model_validate(dict(row))
+
+    def execution(self, ticket_id: UUID) -> Execution | None:
+        row = self._connection.execute(
+            "SELECT * FROM executions WHERE ticket_id = ?", (str(ticket_id),)
+        ).fetchone()
+        if row is None:
+            return None
+        return Execution.model_validate({**dict(row), "reasons": json.loads(row["reasons"])})
+
+    def pending_ticket_ids(self) -> tuple[UUID, ...]:
+        rows = self._connection.execute("SELECT ticket_id FROM executions WHERE status = 'pending'")
+        return tuple(UUID(row["ticket_id"]) for row in rows)
+
+    def set_claim(self, ticket_id: UUID, until: UtcDatetime | None) -> None:
+        """Reserve a pending execution until a time, or give it back."""
+        self._connection.execute(
+            "UPDATE executions SET claimed_until = ? WHERE ticket_id = ?",
+            (None if until is None else until.isoformat(), str(ticket_id)),
+        )
+
+    def finish_execution(self, outcome: Execution, finished_at: UtcDatetime) -> None:
+        """Record and log an outcome.
+
+        A submitted order is a fact, so it replaces anything except itself. A
+        rejection only settles an execution that is still pending.
+        """
+        changed = self._connection.execute(
+            "UPDATE executions SET status = ?1, claimed_until = NULL, reference = ?2, reasons = ?3"
+            " WHERE ticket_id = ?4"
+            " AND (status = 'pending' OR (status = 'rejected' AND ?1 = 'submitted'))",
+            (
+                outcome.status.value,
+                outcome.reference,
+                json.dumps(outcome.reasons),
+                str(outcome.ticket_id),
+            ),
+        )
+        if changed.rowcount:
+            submitted = outcome.status is ExecutionStatus.SUBMITTED
+            kind = ActivityKind.ORDER_SUBMITTED if submitted else ActivityKind.ORDER_REJECTED
+            self.log(kind, finished_at, ticket_id=outcome.ticket_id, details=outcome.reasons)
 
     def log(
         self,
