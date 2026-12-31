@@ -100,12 +100,13 @@ class DailyWork:
         account = log.require("account", self._account)
         log.attempt("position reviews", lambda: self._review(account), None)
         companies = log.require("companies", collect.companies)
+        held = {holding.symbol for holding in account.holdings}
+        log.attempt("holdings", lambda: collect.sectors(sorted(held), companies), None)
         stocks = log.require("stocks", collect.stocks)
         log.attempt("company figures", lambda: collect.figures(stocks, companies), None)
         trends = log.attempt("trends", collect.trends, Trends())
         log.attempt("earnings calendar", collect.calendar, None)
 
-        held = {holding.symbol for holding in account.holdings}
         chosen = log.require(
             "shortlist", lambda: collect.shortlist(stocks, companies, trends.leads, held)
         )

@@ -102,13 +102,19 @@ class ExecutionService:
                 self._approvals.finish_execution(outcome, self._clock.now())
 
     def _claim(self, ticket_id: UUID) -> TicketDecision | None:
-        """Reserve the order. A crashed process loses its claim when the time runs out."""
+        """Reserve the order. A crashed process loses its claim when the time runs out.
+
+        Only one order is sent at a time. Otherwise two could each pass the risk rules
+        before either counts toward them. The recovery pass sends the one that waits.
+        """
         with transaction(self._connection):
             now = self._clock.now()
             execution = self._approvals.execution(ticket_id)
             if execution is None or execution.status is not ExecutionStatus.PENDING:
                 return None
             if execution.claimed_until is not None and now < execution.claimed_until:
+                return None
+            if self._approvals.another_is_claimed(ticket_id, now):
                 return None
             self._approvals.set_claim(ticket_id, now + CLAIM_LIFETIME)
             return self._approvals.decision(ticket_id)

@@ -17,6 +17,7 @@ from hedgefund.db.filings import Filing, FilingKind, FilingRepository
 
 _log = logging.getLogger(__name__)
 _SATURDAY = 5
+_NEW_QUARTER = timedelta(days=7)
 
 
 @dataclass(frozen=True)
@@ -69,7 +70,7 @@ class FilingScanner:
                 continue
             quarter = quarter_of(day)
             if quarter not in published:
-                published[quarter] = published_days(self._client, *quarter)
+                published[quarter] = self._published(quarter, until)
             if day not in published[quarter]:
                 without_index.append(day)
                 continue
@@ -77,6 +78,22 @@ class FilingScanner:
             followed = [(company.symbol, company.cik) for company in unsearched]
             new += self._filings.record_day(day, followed, found)
         return Discovery(new, tuple(without_index))
+
+    def _published(self, quarter: tuple[int, int], until: date) -> frozenset[date]:
+        """Around the start of a quarter, its folder may not exist yet.
+
+        The SEC may answer that with "forbidden", which also means a block. The quarter
+        before tells them apart: a blocked client cannot read that one either.
+        """
+        try:
+            return published_days(self._client, *quarter)
+        except SourceError as error:
+            before = quarter_of(until - _NEW_QUARTER)
+            if quarter == before or error.status != HTTPStatus.FORBIDDEN:
+                raise
+            if not published_days(self._client, *before):
+                raise
+            return frozenset()
 
     def process(self) -> Processing:
         """Read every pending filing that has a handler.

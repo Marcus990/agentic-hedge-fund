@@ -236,16 +236,22 @@ class Collector:
 
     # Company research
 
-    def filings(self, chosen: Sequence[Company]) -> Finished[None]:
-        """Read recent filings, and the sector and listing of each company."""
-        refresh_securities(
+    def sectors(self, symbols: Collection[str], companies: CompanyDirectory) -> Finished[None]:
+        """Refresh what each company is, before the earlier answer expires."""
+        report = refresh_securities(
             self._sources.sec,
-            CompanyDirectory((item.symbol, item.cik, item.name) for item in chosen),
+            companies,
             self._securities,
-            [item.symbol for item in chosen],
+            symbols,
             self._clock,
             refresh_after=SECTOR_AGE / 3,
         )
+        return Finished(None, f"{len(report.updated)} updated, {len(report.failed)} failed")
+
+    def filings(self, chosen: Sequence[Company]) -> Finished[None]:
+        """Read recent filings, and the sector and listing of each company."""
+        companies = CompanyDirectory((item.symbol, item.cik, item.name) for item in chosen)
+        self.sectors([item.symbol for item in chosen], companies)
         today = market_date(self._clock.now())
         found = self._scanner.discover(chosen, today - self._plan.filing_lookback, today)
         read = self._scanner.process()

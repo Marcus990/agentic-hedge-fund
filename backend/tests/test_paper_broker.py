@@ -190,13 +190,12 @@ def test_snapshot_is_dated_by_its_oldest_price(
     assert snapshot.holdings[0].sector == "Energy"
 
 
-def test_snapshot_needs_complete_market_data(
+def test_an_unknown_type_counts_as_a_stock_but_a_price_is_needed(
     broker: Broker, orders: OrderRepository, market: FakeMarket
 ) -> None:
     broker.submit(store_ticket(orders, market.time))
     market.kind = None
-    with pytest.raises(AccountDataError, match="ACME"):
-        broker.snapshot()
-    market.kind, market.price = AssetKind.STOCK, None
+    assert broker.snapshot().holdings[0].kind is AssetKind.STOCK
+    market.price = None
     with pytest.raises(AccountDataError, match="ACME"):
         broker.snapshot()

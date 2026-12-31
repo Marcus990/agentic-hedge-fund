@@ -197,6 +197,21 @@ class PriceRepository:
             volume=Decimal(row["volume"]),
         )
 
+    def last_close(self, symbol: str, through: date) -> tuple[date, Decimal] | None:
+        """The newest close, however old, on the share basis of `through`."""
+        row = self._connection.execute(
+            "SELECT day, close FROM price_bars WHERE symbol = ? AND day <= ? "
+            "ORDER BY day DESC LIMIT 1",
+            (symbol, *_iso(through)),
+        ).fetchone()
+        if row is None:
+            return None
+        day, price = date.fromisoformat(row["day"]), _from_scaled(row["close"])
+        for split in self.splits():
+            if split.symbol == symbol and day < split.execution_date <= through:
+                price *= split.split_from / split.split_to
+        return day, price
+
     def closes(self, symbol: str, start: date, end: date) -> dict[date, Decimal]:
         """Closing prices by day, all on the share basis of `end`."""
         since, splits = self._splits(start, end)

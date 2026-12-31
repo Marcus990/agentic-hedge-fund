@@ -51,6 +51,25 @@ class StoredQuotes:
         return found
 
 
+class LastKnownPrices:
+    """Values what is already held. Never use these prices to trade."""
+
+    def __init__(self, prices: PriceRepository, clock: Clock) -> None:
+        self._prices = prices
+        self._clock = clock
+
+    def quotes(self, symbols: Collection[str]) -> Mapping[str, Quote]:
+        """The newest close of each symbol, even if it stopped trading long ago."""
+        today = market_date(self._clock.now())
+        found: dict[str, Quote] = {}
+        for symbol in symbols:
+            last = self._prices.last_close(symbol, today)
+            if last is not None:
+                day, price = last
+                found[symbol] = Quote(symbol=symbol, price=price, as_of=closed_at(day))
+        return found
+
+
 class ListedSecurities:
     """Knows what kind of security each symbol is, but not its sector."""
 

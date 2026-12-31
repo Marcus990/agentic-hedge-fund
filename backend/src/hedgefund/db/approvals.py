@@ -2,6 +2,7 @@
 
 import json
 import sqlite3
+from datetime import datetime
 from enum import StrEnum
 from uuid import UUID
 
@@ -152,6 +153,15 @@ class ApprovalRepository:
     def pending_ticket_ids(self) -> tuple[UUID, ...]:
         rows = self._connection.execute("SELECT ticket_id FROM executions WHERE status = 'pending'")
         return tuple(UUID(row["ticket_id"]) for row in rows)
+
+    def another_is_claimed(self, ticket_id: UUID, now: UtcDatetime) -> bool:
+        """Whether some other order is being sent right now."""
+        rows = self._connection.execute(
+            "SELECT claimed_until FROM executions "
+            "WHERE status = 'pending' AND claimed_until IS NOT NULL AND ticket_id != ?",
+            (str(ticket_id),),
+        )
+        return any(datetime.fromisoformat(row["claimed_until"]) > now for row in rows)
 
     def set_claim(self, ticket_id: UUID, until: UtcDatetime | None) -> None:
         """Reserve a pending execution until a time, or give it back."""

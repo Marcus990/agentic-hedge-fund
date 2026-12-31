@@ -22,6 +22,7 @@ from hedgefund.domain.research import Pitch, Scorecard, SkepticMemo
 router = APIRouter()
 
 TODAY = timedelta(hours=24)
+LONGEST_OPEN = timedelta(days=5)
 _MAX_PAGE = 50
 _MAX_ROW_ID = 2**63 - 1
 
@@ -94,11 +95,17 @@ class TradeCounts(ResponseBody):
 
 @router.get("/today", tags=["today"])
 def today(needs: Needs) -> TodayView:
-    """Ideas from the last 24 hours, newest first, with the newest order for each pitch."""
-    since = needs.clock.now() - TODAY
+    """Ideas from the last 24 hours, newest first, with the newest order for each pitch.
+
+    An order that is still open is always shown, such as Friday evening's on a Sunday.
+    """
+    now = needs.clock.now()
+    since = now - TODAY
     ideas: list[tuple[UtcDatetime, Idea]] = []
     seen: set[UUID] = set()
-    for ticket in needs.orders.tickets_since(since):
+    for ticket in needs.orders.tickets_since(now - LONGEST_OPEN):
+        if ticket.created_at < since and ticket.is_expired(now):
+            continue
         if ticket.pitch_id in seen:
             continue
         pitch = None

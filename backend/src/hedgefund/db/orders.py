@@ -259,10 +259,15 @@ class OrderRepository:
         """What is held, with every split known by then applied."""
         return self._replay(self.fills(), as_of)
 
-    def snapshot(self, *, as_of: datetime, marks: Mapping[str, Mark]) -> PortfolioSnapshot:
-        """Value the account. Every open position needs a mark."""
+    def snapshot(
+        self, *, as_of: datetime, marks: Mapping[str, Mark], held_at: datetime | None = None
+    ) -> PortfolioSnapshot:
+        """Value the account. Every open position needs a mark.
+
+        `held_at` says when the shares are counted, if the prices are from earlier.
+        """
         with transaction(self._connection):  # cash and positions from the same moment
-            positions, cash = self.positions(as_of), self.cash()
+            positions, cash = self.positions(held_at or as_of), self.cash()
         missing = sorted(positions.keys() - marks.keys())
         if missing:
             raise ValueError(f"no market data for {', '.join(missing)}")

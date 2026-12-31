@@ -799,7 +799,7 @@
           "today"
         ],
         "summary": "Today",
-        "description": "Ideas from the last 24 hours, newest first, with the newest order for each pitch.",
+        "description": "Ideas from the last 24 hours, newest first, with the newest order for each pitch.\n\nAn order that is still open is always shown, such as Friday evening's on a Sunday.",
         "operationId": "today_v1_today_get",
         "responses": {
           "200": {
