@@ -35,7 +35,7 @@ class _Row(BaseModel):
 _ROWS = TypeAdapter(dict[str, _Row])
 
 
-def _key(symbol: str) -> str:
+def ticker_key(symbol: str) -> str:
     """Share classes are written BRK-B by the SEC and BRK.B by most price sources."""
     return symbol.upper().replace(".", "-")
 
@@ -47,7 +47,7 @@ class CompanyDirectory:
         self._companies: dict[str, tuple[int, str]] = {}
         ambiguous: set[str] = set()
         for ticker, cik, name in rows:
-            key = _key(ticker)
+            key = ticker_key(ticker)
             known = self._companies.setdefault(key, (cik, name))
             if known[0] != cik:
                 ambiguous.add(key)
@@ -56,7 +56,7 @@ class CompanyDirectory:
 
     def find(self, symbol: Symbol) -> Company | None:
         """Return the company under the caller's own spelling of the symbol."""
-        match = self._companies.get(_key(symbol))
+        match = self._companies.get(ticker_key(symbol))
         return None if match is None else Company(symbol=symbol, cik=match[0], name=match[1])
 
 
