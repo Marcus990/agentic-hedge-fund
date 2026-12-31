@@ -32,3 +32,42 @@ jobs:
       - run: uv run ruff check .
       - run: uv run mypy
       - run: uv run pytest --cov --cov-report=term-missing
+
+  mobile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      # A pull request is checked out as a merge, so its first parent is the base.
+      - id: changes
+        name: Look for changes that affect the app
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" = pull_request ] &&
+            git diff --quiet HEAD^1 HEAD -- . ../docs/API.md ../docs/openapi.json ../.github/workflows; then
+            echo "affected=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "affected=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.changes.outputs.affected == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: mobile/.nvmrc
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - if: steps.changes.outputs.affected == 'true'
+        env:
+          EXPO_NO_TELEMETRY: "1"
+        run: |
+          npm ci --no-audit --no-fund
+          npm run format:check
+          npm run lint
+          npm run typecheck
+          npm test -- --ci --coverage

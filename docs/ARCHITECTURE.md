@@ -27,6 +27,17 @@ Dependencies point down this list. `domain` imports nothing else from the app.
 | `db` | Connections, migrations and repositories |
 | `domain` | Shared immutable types and vocabulary |
 
+## Mobile app
+
+`mobile/` is an Expo app in strict TypeScript. It shows data and collects decisions.
+It holds no rules of its own, because the Mac checks everything again.
+
+| Folder in `mobile/src` | Responsibility |
+|---|---|
+| `app` | One file per screen, found by expo-router |
+| `components` | Shared building blocks, including the "Paper trading" label |
+| `theme` | Colours for light and dark mode, and spacing |
+
 ## Key decisions
 
 - [ADR 0001: Paper trading is enforced by the type system](adr/0001-paper-only.md)
