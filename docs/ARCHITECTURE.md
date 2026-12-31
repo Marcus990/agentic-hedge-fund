@@ -36,9 +36,13 @@ It holds no rules of its own, because the Mac checks everything again.
 |---|---|
 | `app` | One file per screen, found by expo-router |
 | `api` | One typed method per API route. Checks every answer, never retries, stores nothing |
+| `session` | Pairs the phone, keeps the token in the Keychain, notices when it is revoked |
 | `signing` | Checks a challenge, then signs it with the key behind Face ID |
 | `components` | Shared building blocks, including the "Paper trading" label |
 | `theme` | Colours for light and dark mode, and spacing |
+
+`services.ts` is the only file that connects the app to the phone and the network. Tests
+replace it.
 
 `api/schema.generated.ts` holds the types and the runtime checks. After a change to
 `docs/openapi.json`, run `npm run api:generate`. CI fails if the file is old.

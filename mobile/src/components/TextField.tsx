@@ -1,0 +1,47 @@
+import { StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
+
+import { radius, space, TOUCH_TARGET, useColors } from '@/theme';
+
+import { AppText } from './AppText';
+
+interface TextFieldProps extends Omit<TextInputProps, 'style'> {
+  label: string;
+  help?: string;
+}
+
+export function TextField({ label, help, ...input }: TextFieldProps) {
+  const colors = useColors();
+  return (
+    <View style={styles.field}>
+      <AppText variant="strong">{label}</AppText>
+      <TextInput
+        accessibilityLabel={label}
+        accessibilityHint={help}
+        placeholderTextColor={colors.muted}
+        autoCorrect={false}
+        style={[
+          styles.input,
+          { color: colors.text, backgroundColor: colors.surface, borderColor: colors.muted },
+        ]}
+        {...input}
+      />
+      {help !== undefined && (
+        <AppText variant="small" tone="muted">
+          {help}
+        </AppText>
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  field: { gap: space.xs },
+  input: {
+    minHeight: TOUCH_TARGET,
+    paddingHorizontal: space.md,
+    paddingVertical: space.sm,
+    fontSize: 16,
+    borderRadius: radius.control,
+    borderWidth: 1,
+  },
+});
