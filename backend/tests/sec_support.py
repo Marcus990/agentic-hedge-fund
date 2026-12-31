@@ -42,3 +42,25 @@ def edgar_client(edgar: FakeEdgar) -> Iterator[SecClient]:
     limiter = RateLimiter(1, 1, monotonic=lambda: 0.0, sleep=lambda _: None)
     with httpx.Client(transport=httpx.MockTransport(edgar)) as client:
         yield SecClient(SourceClient(client, limiter, sleep=lambda _: None))
+
+
+def index_page(*rows: str) -> str:
+    """A daily master index: free-text preamble, column names, a rule, then the rows."""
+    preamble = "Description:           Daily Index\nComments:              none\n \n \n"
+    return f"{preamble}CIK|Company Name|Form Type|Date Filed|File Name\n{'-' * 80}\n" + "".join(
+        f"{row}\n" for row in rows
+    )
+
+
+def index_row(form: str, number: int, *, cik: int = ACME.cik, filed: str = "20260105") -> str:
+    path = f"edgar/data/{cik}/{accession(number)}.txt"
+    return f"{cik}|ACME CORP|{form}|{filed}|{path}"
+
+
+def accession(number: int) -> str:
+    return f"0000001234-26-{number:06d}"
+
+
+def listing_page(*names: str) -> dict[str, object]:
+    items = [{"name": name, "type": "file", "size": "1 KB"} for name in names]
+    return {"directory": {"item": items, "name": "daily-index/2026/QTR1/", "parent-dir": "../"}}
