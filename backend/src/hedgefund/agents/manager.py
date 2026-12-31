@@ -56,9 +56,7 @@ class _Case:
         return {
             "symbol": self.candidate.symbol,
             "company_name": self.candidate.company_name,
-            "scorecards": [
-                card.model_dump(exclude=hidden | {"evidence"}) for card in self.scorecards
-            ],
+            "scorecards": views,
             "evidence": [
                 {"ref": ref, **item.model_dump(exclude={"fact_ids"})}
                 for ref, item in self.evidence.items()
