@@ -9,6 +9,7 @@ export const ActivityKind = z.enum([
   'kill_switch_on',
   'kill_switch_off',
   'preferences_changed',
+  'position_closed',
 ]);
 export type ActivityKind = z.infer<typeof ActivityKind>;
 
@@ -126,6 +127,7 @@ export const HoldingView = z.object({
   weight: z.string(),
   opened_at: z.union([z.iso.datetime(), z.null()]),
   review_reasons: z.array(z.string()),
+  stopped_trading: z.boolean(),
 });
 export type HoldingView = z.infer<typeof HoldingView>;
 
@@ -274,6 +276,40 @@ export const PortfolioView = z.object({
 });
 export type PortfolioView = z.infer<typeof PortfolioView>;
 
+export const PositionChange = z.object({
+  symbol: z.string().regex(new RegExp('^[A-Z][A-Z0-9]{0,5}([.-][A-Z]{1,2})?$')),
+  quantity: z.int(),
+  last_traded_on: z.iso.date(),
+  price_per_share: z.string(),
+});
+export type PositionChange = z.infer<typeof PositionChange>;
+
+export const PositionChallengeView = z.object({
+  purpose: z.string(),
+  nonce: z.string(),
+  subject: z.string(),
+  digest: z.string(),
+  decision: z.string(),
+  expires_at: z.iso.datetime(),
+  change: PositionChange,
+  proceeds: z.string(),
+});
+export type PositionChallengeView = z.infer<typeof PositionChallengeView>;
+
+export const SignedAnswer = z.object({ nonce: z.string(), signature: z.string() });
+export type SignedAnswer = z.infer<typeof SignedAnswer>;
+
+export const PositionClose = z.object({
+  price_per_share: z.union([z.number().min(0).max(1000000), z.string()]),
+  answer: SignedAnswer,
+});
+export type PositionClose = z.infer<typeof PositionClose>;
+
+export const PositionProposal = z.object({
+  price_per_share: z.union([z.number().min(0).max(1000000), z.string()]),
+});
+export type PositionProposal = z.infer<typeof PositionProposal>;
+
 export const RiskLimitsOutput = z.object({
   max_pick_sleeve: z.string(),
   max_position: z.string(),
@@ -325,9 +361,6 @@ export const PreferencesContentInput = z.object({
   limits: RiskLimitsInput,
 });
 export type PreferencesContentInput = z.infer<typeof PreferencesContentInput>;
-
-export const SignedAnswer = z.object({ nonce: z.string(), signature: z.string() });
-export type SignedAnswer = z.infer<typeof SignedAnswer>;
 
 export const PreferencesChange = z.object({
   preferences: PreferencesContentInput,

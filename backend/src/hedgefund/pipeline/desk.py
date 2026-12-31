@@ -13,6 +13,7 @@ from decimal import ROUND_DOWN, Decimal
 from typing import Self
 from uuid import UUID
 
+from hedgefund.approvals.closing import SilentPosition
 from hedgefund.approvals.execution import (
     ExecutionReceipt,
     OrderRejectedError,
@@ -37,7 +38,7 @@ from hedgefund.broker.stored import (
 from hedgefund.clock import MARKET_TIME, Clock
 from hedgefund.config import Settings
 from hedgefund.db.listings import ListingRepository
-from hedgefund.db.orders import OrderRepository
+from hedgefund.db.orders import OrderRepository, PositionClosure
 from hedgefund.db.preferences import PreferencesRepository
 from hedgefund.db.prices import PriceRepository
 from hedgefund.db.research import ResearchRepository
@@ -57,6 +58,9 @@ TRADE_HISTORY = timedelta(days=366)
 
 STORED_PRICE_AGE = timedelta(days=5)
 """Covers a long weekend, because stored prices are from the last market close."""
+
+SILENT_AFTER = timedelta(days=5)
+"""A stock without a price for this long has stopped trading. A short halt has not."""
 
 LISTING_AGE = timedelta(days=21)
 SECTOR_AGE = timedelta(days=45)
@@ -132,6 +136,7 @@ class PaperDesk:
         market = market or MarketView.stored(connection, clock)
         self.orders = OrderRepository(connection)
         self.research = ResearchRepository(connection)
+        self._prices = PriceRepository(connection)
         self._preferences = PreferencesRepository(connection)
         self._clock = clock
         self._market = market
@@ -142,7 +147,7 @@ class PaperDesk:
         self._monitor = PositionMonitor(
             self.orders,
             self.research,
-            PriceRepository(connection),
+            self._prices,
             market.directory,
             clock,
             policy=self._policy,
@@ -234,6 +239,22 @@ class PaperDesk:
                 raise
             raise OrderRejectedError(str(error)) from error
         return _receipt(ticket.id)
+
+    def holds(self, symbol: str) -> bool:
+        return symbol in self.orders.positions(self._clock.now())
+
+    def silent_position(self, symbol: str) -> SilentPosition | None:
+        """Measured against the newest stored market day, so a Mac that was off for a
+        while never makes every stock look dead."""
+        position = self.orders.positions(self._clock.now()).get(symbol)
+        newest = self._prices.latest_open_day()
+        last = None if newest is None else self._prices.last_close(symbol, newest)
+        if position is None or newest is None or last is None or newest - last[0] < SILENT_AFTER:
+            return None
+        return SilentPosition(symbol=symbol, quantity=position.quantity, last_traded_on=last[0])
+
+    def close_position(self, closure: PositionClosure) -> None:
+        self.orders.add_closure(closure)
 
     def portfolio_snapshot(self) -> PortfolioSnapshot | None:
         try:

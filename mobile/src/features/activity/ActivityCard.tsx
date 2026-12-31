@@ -11,6 +11,7 @@ const TITLES: Record<ActivityKind, string> = {
   kill_switch_on: 'Kill switch turned on',
   kill_switch_off: 'Kill switch turned off',
   preferences_changed: 'Settings changed',
+  position_closed: 'You closed a position that stopped trading',
 };
 
 export function ActivityCard({ item }: { item: ActivityItem }) {

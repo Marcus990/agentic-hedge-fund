@@ -12,6 +12,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from hedgefund.api.errors import ApiError
 from hedgefund.api.readers import OrderReader, PerformanceReader, ResearchReader
+from hedgefund.approvals.closing import ClosingService, PositionBook
 from hedgefund.approvals.execution import (
     ExecutionService,
     OrderExecutor,
@@ -40,6 +41,7 @@ class Dependencies:
     research: ResearchReader
     orders: OrderReader
     performance: PerformanceReader
+    positions: PositionBook
 
     @property
     def pairing(self) -> PairingService:
@@ -56,6 +58,10 @@ class Dependencies:
     @property
     def approvals(self) -> ApprovalService:
         return ApprovalService(self.connection, self.clock, self.tickets, self.executions)
+
+    @property
+    def closing(self) -> ClosingService:
+        return ClosingService(self.connection, self.clock, self.positions)
 
     @property
     def preferences(self) -> PreferencesService:

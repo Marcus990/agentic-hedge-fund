@@ -13,6 +13,8 @@ export function createClient(fetch: Fetch, connection: Connection) {
   const call = <T>(request: ApiRequest<T>) => send(fetch, connection, request);
   const ticketPath = (id: string) => `/v1/tickets/${encodeURIComponent(id)}`;
 
+  const positionPath = (symbol: string) => `/v1/positions/${encodeURIComponent(symbol)}/close`;
+
   return {
     health: () => call({ method: 'GET', path: '/v1/health', response: schema.Health }),
     pair: (body: schema.PairingRequest) =>
@@ -54,6 +56,21 @@ export function createClient(fetch: Fetch, connection: Connection) {
       }),
     turnKillSwitchOff: (body: schema.SignedAnswer) =>
       call({ method: 'POST', path: '/v1/kill-switch/off', body, response: schema.KillSwitchView }),
+
+    challengePositionClose: (symbol: string, price: string) =>
+      call({
+        method: 'POST',
+        path: `${positionPath(symbol)}/challenge`,
+        body: { price_per_share: price } satisfies schema.PositionProposal,
+        response: schema.PositionChallengeView,
+      }),
+    closePosition: (symbol: string, price: string, answer: schema.SignedAnswer) =>
+      call({
+        method: 'POST',
+        path: positionPath(symbol),
+        body: { price_per_share: price, answer } satisfies schema.PositionClose,
+        response: schema.PositionChange,
+      }),
 
     preferences: () =>
       call({ method: 'GET', path: '/v1/preferences', response: schema.PreferencesContentOutput }),

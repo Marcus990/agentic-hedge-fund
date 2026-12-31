@@ -1,5 +1,7 @@
+import { router } from 'expo-router';
+
 import type { HoldingView } from '@/api';
-import { AppText, Card, DetailRow, Notice } from '@/components';
+import { AppText, Button, Card, DetailRow, Notice } from '@/components';
 import { gain, money, percent, quantity } from '@/format';
 
 export function HoldingCard({ holding }: { holding: HoldingView }) {
@@ -27,6 +29,14 @@ export function HoldingCard({ holding }: { holding: HoldingView }) {
       <DetailRow label="Shares" value={quantity(holding.quantity)} />
       <DetailRow label="Average price paid" value={money(holding.average_cost)} />
       <DetailRow label="Price in this update" value={money(holding.market_price)} />
+      {holding.stopped_trading && (
+        <Button
+          label={`Close ${holding.symbol}…`}
+          kind="secondary"
+          hint="For a company that was bought or left the exchange. Asks for Face ID later"
+          onPress={() => router.push(`/position/${encodeURIComponent(holding.symbol)}`)}
+        />
+      )}
     </Card>
   );
 }

@@ -33,6 +33,7 @@ describe('Portfolio', () => {
     weight: '0.333',
     opened_at: null,
     review_reasons: ['It fell by more than 20%.'],
+    stopped_trading: false,
   };
   const portfolio = {
     as_of: new Date().toISOString(),
@@ -52,6 +53,17 @@ describe('Portfolio', () => {
     expect(screen.getByText(/fell by more than 20%/)).toBeOnTheScreen();
     expect(screen.getByText(/^As of /)).toBeOnTheScreen();
     expect(screen.queryByText('These figures are old')).toBeNull();
+  });
+
+  test('offers to close only what stopped trading', async () => {
+    const stopped = { ...holding, symbol: 'DEAD', stopped_trading: true };
+    mockServices.mac.on('GET /v1/portfolio', {
+      body: { ...portfolio, holdings: [holding, stopped] },
+    });
+    await open('/portfolio');
+    await userEvent.press(await screen.findByRole('button', { name: 'Close DEAD…' }));
+    expect(await screen.findByLabelText('Paid for each share, in US dollars')).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Close ACME…' })).toBeNull();
   });
 
   test('warns about old figures', async () => {

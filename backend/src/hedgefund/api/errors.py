@@ -73,6 +73,11 @@ REFUSALS: dict[Refusal, tuple[HTTPStatus, str]] = {
         "This order was already approved or skipped.",
     ),
     Refusal.TICKET_EXPIRED: (HTTPStatus.CONFLICT, "This order has expired."),
+    Refusal.POSITION_NOT_FOUND: (HTTPStatus.NOT_FOUND, "You do not hold this stock."),
+    Refusal.POSITION_STILL_TRADES: (
+        HTTPStatus.CONFLICT,
+        "This stock had a price in the last few days, so it cannot be closed this way.",
+    ),
     Refusal.KILL_SWITCH_ON: (
         HTTPStatus.CONFLICT,
         "The kill switch is on, so nothing can be approved.",

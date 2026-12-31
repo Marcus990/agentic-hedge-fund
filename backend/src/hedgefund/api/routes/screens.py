@@ -57,6 +57,8 @@ class HoldingView(ResponseBody):
     opened_at: UtcDatetime | None
     review_reasons: tuple[str, ...]
     """Why to look at this holding again. Usually empty, and never an instruction to sell."""
+    stopped_trading: bool
+    """No order can sell it, but the owner can close it at what the company paid."""
 
 
 class PortfolioView(ResponseBody):
@@ -158,7 +160,12 @@ def portfolio(needs: Needs) -> PortfolioView:
         total_value=total,
         unrealized_gain=sum(map(_gain, snapshot.holdings), Decimal(0)),
         holdings=tuple(
-            _holding_view(holding, total, reviews.get(holding.symbol, ()))
+            _holding_view(
+                holding,
+                total,
+                reviews.get(holding.symbol, ()),
+                stopped_trading=needs.positions.silent_position(holding.symbol) is not None,
+            )
             for holding in snapshot.holdings
         ),
     )
@@ -168,7 +175,9 @@ def _gain(holding: Holding) -> Decimal:
     return holding.quantity * (holding.market_price - holding.average_cost)
 
 
-def _holding_view(holding: Holding, total: Decimal, reasons: Sequence[str]) -> HoldingView:
+def _holding_view(
+    holding: Holding, total: Decimal, reasons: Sequence[str], *, stopped_trading: bool
+) -> HoldingView:
     weight = holding.market_value / total if total else Decimal(0)
     return HoldingView(
         **holding.model_dump(),
@@ -176,6 +185,7 @@ def _holding_view(holding: Holding, total: Decimal, reasons: Sequence[str]) -> H
         unrealized_gain=_gain(holding),
         weight=weight.quantize(Decimal("0.0001")),
         review_reasons=tuple(reasons),
+        stopped_trading=stopped_trading,
     )
 
 
