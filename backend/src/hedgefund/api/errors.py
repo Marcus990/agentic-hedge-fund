@@ -74,6 +74,19 @@ REFUSALS: dict[Refusal, tuple[HTTPStatus, str]] = {
     ),
     Refusal.TICKET_EXPIRED: (HTTPStatus.CONFLICT, "This order has expired."),
     Refusal.POSITION_NOT_FOUND: (HTTPStatus.NOT_FOUND, "You do not hold this stock."),
+    Refusal.NOT_ENOUGH_SHARES: (HTTPStatus.CONFLICT, "You hold fewer shares than that."),
+    Refusal.PRICE_UNAVAILABLE: (
+        HTTPStatus.CONFLICT,
+        "There is no current price, so no order can be made now. Try again after the next update.",
+    ),
+    Refusal.SALE_IN_PROGRESS: (
+        HTTPStatus.CONFLICT,
+        "You already approved a sale of this stock, and it is not finished yet.",
+    ),
+    Refusal.SALE_NOT_ALLOWED: (
+        HTTPStatus.CONFLICT,
+        "The rules stop this sale, usually because it would not even pay for its own fees.",
+    ),
     Refusal.POSITION_STILL_TRADES: (
         HTTPStatus.CONFLICT,
         "This stock had a price in the last few days, so it cannot be closed this way.",

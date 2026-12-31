@@ -32,6 +32,7 @@ def api_dependencies(settings: Settings, clock: Clock) -> DependencyProvider:
                 research=desk.research,
                 orders=desk,
                 positions=desk,
+                sales=desk,
                 performance=StoredPerformance(
                     desk.orders,
                     desk.research,

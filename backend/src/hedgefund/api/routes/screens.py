@@ -19,11 +19,11 @@ from hedgefund.db.facts import FactRepository
 from hedgefund.domain.base import UtcDatetime
 from hedgefund.domain.portfolio import AssetKind, Holding
 from hedgefund.domain.research import Pitch, Scorecard, SkepticMemo
+from hedgefund.market_days import LONGEST_OPEN
 
 router = APIRouter()
 
 TODAY = timedelta(hours=24)
-LONGEST_OPEN = timedelta(days=5)
 _MAX_PAGE = 50
 _MAX_ROW_ID = 2**63 - 1
 

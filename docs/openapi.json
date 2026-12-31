@@ -928,6 +928,74 @@
         ]
       }
     },
+    "/v1/positions/{symbol}/sell": {
+      "post": {
+        "tags": [
+          "portfolio"
+        ],
+        "summary": "Prepare Sale",
+        "description": "Write down a sell order. Nothing is sold until the owner approves it.",
+        "operationId": "prepare_sale_v1_positions__symbol__sell_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "symbol",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Symbol"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaleRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SaleView"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "default": {
+            "description": "Any other failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/today": {
       "get": {
         "tags": [
@@ -2673,6 +2741,41 @@
         "type": "object",
         "title": "RiskLimits",
         "description": "Hard limits. The defaults are the plan's cautious starting values."
+      },
+      "SaleRequest": {
+        "properties": {
+          "quantity": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Quantity"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "quantity"
+        ],
+        "title": "SaleRequest"
+      },
+      "SaleView": {
+        "properties": {
+          "ticket": {
+            "$ref": "#/components/schemas/TicketView"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ticket",
+          "warnings"
+        ],
+        "title": "SaleView"
       },
       "Scorecard": {
         "properties": {

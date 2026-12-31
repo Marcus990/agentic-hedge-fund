@@ -13,6 +13,9 @@ _MONDAY, _THURSDAY, _SATURDAY, _SUNDAY = 0, 3, 5, 6
 _DAY = timedelta(days=1)
 _CLOSE, _EARLY_CLOSE = time(16), time(13)
 
+LONGEST_OPEN = timedelta(days=5)
+"""An order stays open until the next close, at most over a long holiday weekend."""
+
 
 def is_trading_day(day: date) -> bool:
     return day.weekday() < _SATURDAY and day not in _holidays(day.year)

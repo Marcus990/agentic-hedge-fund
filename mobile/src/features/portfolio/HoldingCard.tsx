@@ -29,12 +29,19 @@ export function HoldingCard({ holding }: { holding: HoldingView }) {
       <DetailRow label="Shares" value={quantity(holding.quantity)} />
       <DetailRow label="Average price paid" value={money(holding.average_cost)} />
       <DetailRow label="Price in this update" value={money(holding.market_price)} />
-      {holding.stopped_trading && (
+      {holding.stopped_trading ? (
         <Button
           label={`Close ${holding.symbol}…`}
           kind="secondary"
           hint="For a company that was bought or left the exchange. Asks for Face ID later"
           onPress={() => router.push(`/position/${encodeURIComponent(holding.symbol)}`)}
+        />
+      ) : (
+        <Button
+          label={`Sell ${holding.symbol}…`}
+          kind="secondary"
+          hint="Asks how many shares. Nothing is sold until you approve it"
+          onPress={() => router.push(`/sell/${encodeURIComponent(holding.symbol)}`)}
         />
       )}
     </Card>

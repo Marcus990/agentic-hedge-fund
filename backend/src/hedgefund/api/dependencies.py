@@ -22,6 +22,7 @@ from hedgefund.approvals.execution import (
 from hedgefund.approvals.kill_switch import KillSwitch
 from hedgefund.approvals.pairing import PairingService
 from hedgefund.approvals.preferences import PreferencesService
+from hedgefund.approvals.selling import SalesDesk, SellingService
 from hedgefund.approvals.service import ApprovalService
 from hedgefund.clock import Clock
 from hedgefund.db.approvals import ApprovalRepository
@@ -42,6 +43,7 @@ class Dependencies:
     orders: OrderReader
     performance: PerformanceReader
     positions: PositionBook
+    sales: SalesDesk
 
     @property
     def pairing(self) -> PairingService:
@@ -62,6 +64,10 @@ class Dependencies:
     @property
     def closing(self) -> ClosingService:
         return ClosingService(self.connection, self.clock, self.positions)
+
+    @property
+    def selling(self) -> SellingService:
+        return SellingService(self.connection, self.clock, self.sales, self.approvals)
 
     @property
     def preferences(self) -> PreferencesService:

@@ -9,7 +9,7 @@ import sqlite3
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from decimal import ROUND_DOWN, Decimal
+from decimal import ROUND_DOWN, ROUND_UP, Decimal
 from typing import Self
 from uuid import UUID
 
@@ -19,6 +19,7 @@ from hedgefund.approvals.execution import (
     OrderRejectedError,
     RiskVerdict,
 )
+from hedgefund.approvals.selling import PlannedSale
 from hedgefund.broker.base import (
     AccountDataError,
     OrderRejected,
@@ -45,14 +46,14 @@ from hedgefund.db.preferences import PreferencesRepository
 from hedgefund.db.prices import PriceRepository
 from hedgefund.db.research import ResearchRepository
 from hedgefund.db.securities import SecurityRepository
-from hedgefund.domain.portfolio import OrderTicket, PortfolioSnapshot, Preferences
+from hedgefund.domain.portfolio import OrderSide, OrderTicket, PortfolioSnapshot, Preferences
 from hedgefund.domain.research import Pitch
 from hedgefund.market_days import next_close
 from hedgefund.pipeline.dividends import DividendBook, Payment
 from hedgefund.pipeline.monitor import PositionMonitor
 from hedgefund.risk.context import RiskPolicy, Trade, TradeContext
 from hedgefund.risk.engine import RiskEngine
-from hedgefund.risk.results import Outcome
+from hedgefund.risk.results import Outcome, RiskReport
 from hedgefund.risk.sizing import SizedPitch, size_pitch
 
 _log = logging.getLogger(__name__)
@@ -71,6 +72,9 @@ SECTOR_AGE = timedelta(days=45)
 
 LIMIT_ABOVE_PRICE = Decimal("0.01")
 """How far above the last price a buy may still fill."""
+
+LIMIT_BELOW_PRICE = Decimal("0.01")
+"""How far below the last price a sale may still fill."""
 
 _CENT = Decimal("0.01")
 _MAY_PASS = frozenset(
@@ -201,9 +205,46 @@ class PaperDesk:
 
     def recheck(self, ticket: OrderTicket) -> RiskVerdict:
         """Apply the rules to the account and prices as they are now."""
-        inputs = self._read(ticket.symbol)
+        report = self._judge(ticket, self._read(ticket.symbol))
+        if report.is_executable:
+            return RiskVerdict(allowed=True)
+        stopping = (*report.with_outcome(Outcome.BLOCK), *report.with_outcome(Outcome.RESIZE))
+        return RiskVerdict(allowed=False, reasons=tuple(result.reason for result in stopping))
+
+    def shares_held(self, symbol: str) -> int:
+        position = self.orders.positions(self._clock.now()).get(symbol)
+        return 0 if position is None else position.quantity
+
+    def plan_sale(self, symbol: str, quantity: int) -> PlannedSale | None:
+        """Work out a sell order until the market closes, without storing it."""
+        try:
+            inputs = self._read(symbol)
+        except AccountDataError:
+            _log.warning("no sale without a value for the account", exc_info=True)
+            return None
+        quote = inputs.quote
+        if quote is None or not quote.is_fresh(inputs.as_of, self._market.max_price_age):
+            return None
+        lowest = (quote.price * (1 - LIMIT_BELOW_PRICE)).quantize(_CENT, ROUND_UP)
+        ticket = OrderTicket(
+            symbol=symbol,
+            side=OrderSide.SELL,
+            quantity=quantity,
+            # Rounding must not ask for more than the price of a stock worth cents.
+            limit_price=min(lowest, quote.price),
+            created_at=inputs.as_of,
+            expires_at=next_close(inputs.as_of),
+        )
+        report = self._judge(ticket, inputs)
+        warnings = tuple(result.reason for result in report.with_outcome(Outcome.WARN))
+        return PlannedSale(ticket=ticket, warnings=warnings, is_allowed=report.is_executable)
+
+    def add_ticket(self, ticket: OrderTicket) -> None:
+        self.orders.add_ticket(ticket)
+
+    def _judge(self, ticket: OrderTicket, inputs: _Inputs) -> RiskReport:
         pitch = None if ticket.pitch_id is None else self.research.get_pitch(ticket.pitch_id)
-        report = self._engine.evaluate(
+        return self._engine.evaluate(
             TradeContext(
                 symbol=ticket.symbol,
                 side=ticket.side,
@@ -220,10 +261,6 @@ class PaperDesk:
                 quote=inputs.quote,
             )
         )
-        if report.is_executable:
-            return RiskVerdict(allowed=True)
-        stopping = (*report.with_outcome(Outcome.BLOCK), *report.with_outcome(Outcome.RESIZE))
-        return RiskVerdict(allowed=False, reasons=tuple(result.reason for result in stopping))
 
     def find(self, ticket_id: UUID) -> ExecutionReceipt | None:
         return None if self.orders.get_fill(ticket_id) is None else _receipt(ticket_id)
