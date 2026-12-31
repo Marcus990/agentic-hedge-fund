@@ -4,7 +4,7 @@ It never sells. It says which holdings the owner should look at again and why, a
 measures how far the picks are behind the index, which can pause new ones.
 """
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from decimal import Decimal
@@ -16,6 +16,7 @@ from hedgefund.db.prices import PriceHistoryError, PriceRepository
 from hedgefund.db.research import ResearchRepository
 from hedgefund.domain.portfolio import Holding, OrderSide, PortfolioSnapshot
 from hedgefund.market_days import closed_at
+from hedgefund.pipeline.dividends import DividendBook
 from hedgefund.risk.context import RiskPolicy
 
 LOSS_TO_REVIEW = Decimal("0.20")
@@ -68,12 +69,14 @@ class PositionMonitor:
         directory: SecurityDirectory,
         clock: Clock,
         *,
+        dividends: DividendBook,
         policy: RiskPolicy,
         index_symbol: str,
     ) -> None:
         self._orders = orders
         self._research = research
         self._prices = prices
+        self._dividends = dividends
         self._directory = directory
         self._clock = clock
         self._policy = policy
@@ -85,6 +88,7 @@ class PositionMonitor:
         if not fills:
             return Decimal(0)
         held = sum((item.market_value for item in self._picks(account)), Decimal(0))
+        held += self._received({fill.symbol for fill in fills})
         gap = compare_with_index(fills, held, self._index_since(fills[0].filled_at))
         return None if gap is None else gap.fraction
 
@@ -108,12 +112,24 @@ class PositionMonitor:
         if change <= -LOSS_TO_REVIEW:
             reasons.append(f"Down {-change:.0%} from what you paid.")
         current = [f for f in fills if holding.opened_at and f.filled_at >= holding.opened_at]
-        gap = compare_with_index(current, holding.market_value, index)
+        since = None if holding.opened_at is None else market_date(holding.opened_at)
+        value = holding.market_value + self._received({holding.symbol}, since)
+        gap = compare_with_index(current, value, index)
         if gap is None:
             reasons.append(f"It could not be compared with {self._index_symbol}.")
         elif gap.fraction <= -GAP_TO_REVIEW:
             reasons.append(f"{-gap.fraction:.0%} behind the same money in {self._index_symbol}.")
         return (*reasons, *self._planned_review(current))
+
+    def _received(self, symbols: Collection[str], since: date | None = None) -> Decimal:
+        """Dividends paid on these, after tax. The index grows by its own."""
+        paid = [
+            payment.amount
+            for payment in self._dividends.payments(market_date(self._clock.now()))
+            if payment.dividend.symbol in symbols
+            and (since is None or payment.dividend.ex_date > since)
+        ]
+        return sum(paid, Decimal(0))
 
     def _missing_price(self, symbol: str) -> tuple[str, ...]:
         newest = self._prices.latest_open_day()
@@ -158,6 +174,7 @@ class PositionMonitor:
             return {}
         start = market_date(first) - _BEFORE_FIRST_FILL
         try:
-            return self._prices.closes(self._index_symbol, start, end)
+            closes = self._prices.closes(self._index_symbol, start, end)
         except PriceHistoryError:
             return {}
+        return self._dividends.reinvested(self._index_symbol, closes)

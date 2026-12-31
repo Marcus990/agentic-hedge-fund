@@ -353,3 +353,24 @@ def test_a_holiday_is_final_even_before_the_next_session(prices: PriceRepository
     market = FakeMarket(d2026_01_01=0)
     report = make_backfill(market, prices, later).run(new_year)
     assert (report.closed, report.pending) == ((new_year,), ())
+
+
+def test_dividends_are_asked_for_by_symbol_and_only_in_dollars() -> None:
+    def item(name: str, **changes: object) -> dict[str, object]:
+        values = {"id": name, "ticker": "ACME", "ex_dividend_date": "2025-06-03"}
+        return values | {"cash_amount": 0.26, "currency": "USD"} | changes
+
+    rows = [item("a", pay_date="2025-06-10"), item("b", currency="CAD"), item("c", ticker="NOPE")]
+    requests: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        return httpx.Response(200, json={"status": "OK", "results": rows})
+
+    client = make_client(handler)
+    [found] = client.fetch_dividends(["OTHR", "ACME"], MONDAY)
+    assert (found.id, found.amount, found.pay_date) == ("a", Decimal("0.26"), date(2025, 6, 10))
+    assert requests[0].url.params["ticker.any_of"] == "ACME,OTHR"
+    assert requests[0].url.params["ex_dividend_date.gte"] == "2025-06-02"
+    client.fetch_dividends([f"A{chr(65 + n // 26)}{chr(65 + n % 26)}" for n in range(101)], MONDAY)
+    assert len(requests) == 3

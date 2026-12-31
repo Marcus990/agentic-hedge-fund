@@ -1,7 +1,7 @@
 """A whole daily run over synthetic sources. Only the network and the models are fake."""
 
 import sqlite3
-from collections.abc import Iterator, Mapping
+from collections.abc import Collection, Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta
@@ -21,6 +21,7 @@ from hedgefund.collectors.sec.xbrl import company_facts_url
 from hedgefund.collectors.trends.products import ProductMap
 from hedgefund.config import Settings
 from hedgefund.db.daily_runs import DailyRun
+from hedgefund.db.dividends import Dividend
 from hedgefund.db.listings import Listing
 from hedgefund.db.orders import CashMovement, CashReason
 from hedgefund.db.prices import PriceBar, Split
@@ -55,6 +56,8 @@ class FakeMarket:
     )
     days_fetched: list[date] = field(default_factory=list)
     splits_since: list[date] = field(default_factory=list)
+    dividends: tuple[Dividend, ...] = ()
+    dividends_wanted: list[frozenset[str]] = field(default_factory=list)
 
     def fetch_day(self, day: date) -> tuple[PriceBar, ...]:
         self.days_fetched.append(day)
@@ -67,6 +70,10 @@ class FakeMarket:
     def fetch_splits(self, since: date) -> tuple[Split, ...]:
         self.splits_since.append(since)
         return ()
+
+    def fetch_dividends(self, symbols: Collection[str], since: date) -> tuple[Dividend, ...]:
+        self.dividends_wanted.append(frozenset(symbols))
+        return tuple(item for item in self.dividends if item.ex_date >= since)
 
     def fetch_listings(self) -> tuple[Listing, ...]:
         return self.listings

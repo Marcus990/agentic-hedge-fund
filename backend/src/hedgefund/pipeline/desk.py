@@ -35,10 +35,12 @@ from hedgefund.broker.stored import (
     ListedSecurities,
     StoredQuotes,
 )
-from hedgefund.clock import Clock
+from hedgefund.clock import Clock, market_date
 from hedgefund.config import Settings
+from hedgefund.db.approvals import ActivityKind, ApprovalRepository
+from hedgefund.db.dividends import DividendRepository
 from hedgefund.db.listings import ListingRepository
-from hedgefund.db.orders import OrderRepository, PositionClosure
+from hedgefund.db.orders import CashMovement, CashReason, OrderRepository, PositionClosure
 from hedgefund.db.preferences import PreferencesRepository
 from hedgefund.db.prices import PriceRepository
 from hedgefund.db.research import ResearchRepository
@@ -46,6 +48,7 @@ from hedgefund.db.securities import SecurityRepository
 from hedgefund.domain.portfolio import OrderTicket, PortfolioSnapshot, Preferences
 from hedgefund.domain.research import Pitch
 from hedgefund.market_days import next_close
+from hedgefund.pipeline.dividends import DividendBook, Payment
 from hedgefund.pipeline.monitor import PositionMonitor
 from hedgefund.risk.context import RiskPolicy, Trade, TradeContext
 from hedgefund.risk.engine import RiskEngine
@@ -127,6 +130,9 @@ class PaperDesk:
         self.orders = OrderRepository(connection)
         self.research = ResearchRepository(connection)
         self._prices = PriceRepository(connection)
+        self._dividends = DividendBook(DividendRepository(connection), self.orders, self._prices)
+        self._activity = ApprovalRepository(connection)
+        self._index_symbol = settings.index_symbol
         self._preferences = PreferencesRepository(connection)
         self._clock = clock
         self._market = market
@@ -140,6 +146,7 @@ class PaperDesk:
             self._prices,
             market.directory,
             clock,
+            dividends=self._dividends,
             policy=self._policy,
             index_symbol=settings.index_symbol,
         )
@@ -229,6 +236,34 @@ class PaperDesk:
                 raise
             raise OrderRejectedError(str(error)) from error
         return _receipt(ticket.id)
+
+    def measured_symbols(self) -> frozenset[str]:
+        """Everything whose result counts: what was bought, every idea and the index."""
+        bought = {fill.symbol for fill in self.orders.fills()}
+        ideas = {pitch.symbol for pitch in self.research.pitches()}
+        return frozenset(bought | ideas | {self._index_symbol})
+
+    def pay_dividends(self) -> tuple[Payment, ...]:
+        """Add every dividend that is due to the cash, once. A later correction changes
+        nothing, because the ledger only grows."""
+        now = self._clock.now()
+        due = [
+            payment
+            for payment in self._dividends.payments(market_date(now))
+            if not self.orders.has_cash(payment.id)
+        ]
+        for payment in due:
+            self.orders.add_cash(
+                CashMovement(
+                    id=payment.id,
+                    reason=CashReason.DIVIDEND,
+                    amount=payment.amount,
+                    occurred_at=now,
+                )
+            )
+            details = (f"US${payment.amount} from {payment.dividend.symbol}, after US tax",)
+            self._activity.log(ActivityKind.DIVIDEND_PAID, now, details=details)
+        return tuple(due)
 
     def holds(self, symbol: str) -> bool:
         return symbol in self.orders.positions(self._clock.now())

@@ -10,6 +10,7 @@ from hedgefund.clock import market_date
 from hedgefund.db.orders import OrderRepository
 from hedgefund.db.prices import PriceHistoryError, PriceRepository
 from hedgefund.db.research import ResearchRepository
+from hedgefund.pipeline.dividends import DividendBook
 from hedgefund.scoring.ideas import (
     Decision,
     Idea,
@@ -37,7 +38,7 @@ type Score = IdeaScore | NotEnoughData
 class StoredPerformance:
     """Scores each pitch three months later against the index, after fees.
 
-    Dividends are not collected, so both sides are slightly too low.
+    Both sides include dividends after US tax.
     """
 
     def __init__(
@@ -45,12 +46,14 @@ class StoredPerformance:
         orders: OrderRepository,
         research: ResearchRepository,
         prices: PriceRepository,
+        dividends: DividendBook,
         *,
         index_symbol: str,
     ) -> None:
         self._orders = orders
         self._research = research
         self._prices = prices
+        self._dividends = dividends
         self._index_symbol = index_symbol
 
     def track_records(self) -> tuple[TrackRecord, ...]:
@@ -101,7 +104,11 @@ class StoredPerformance:
             closes = self._prices.closes(symbol, since, end)
         except PriceHistoryError:
             return ()
-        return tuple(PriceBar(day=day, close=close) for day, close in closes.items())
+        paid = self._dividends.per_share(symbol, closes)
+        return tuple(
+            PriceBar(day=day, close=close, dividend=paid.get(day, Decimal(0)))
+            for day, close in closes.items()
+        )
 
 
 def _record(name: str, results: list[Score]) -> TrackRecord:

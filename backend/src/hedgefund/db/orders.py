@@ -262,6 +262,12 @@ class OrderRepository:
                 movement.model_dump(mode="json"),
             )
 
+    def has_cash(self, movement_id: UUID) -> bool:
+        row = self._connection.execute(
+            "SELECT 1 FROM cash_movements WHERE id = ?", (str(movement_id),)
+        ).fetchone()
+        return row is not None
+
     def add_closure(self, closure: PositionClosure) -> None:
         """Record the end of a position. Call it inside a transaction."""
         self._replay((*self.fills(), _closing_fill(closure)), closure.closed_at)

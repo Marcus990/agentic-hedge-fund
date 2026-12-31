@@ -10,6 +10,7 @@ export const ActivityKind = z.enum([
   'kill_switch_off',
   'preferences_changed',
   'position_closed',
+  'dividend_paid',
 ]);
 export type ActivityKind = z.infer<typeof ActivityKind>;
 

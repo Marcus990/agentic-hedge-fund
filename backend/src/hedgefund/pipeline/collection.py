@@ -39,6 +39,7 @@ from hedgefund.creators.attention import (
 from hedgefund.db.calendar import EarningsCalendarRepository
 from hedgefund.db.company_figures import CompanyFiguresRepository
 from hedgefund.db.creators import CreatorCall, CreatorCallRepository
+from hedgefund.db.dividends import DividendRepository
 from hedgefund.db.facts import FactRepository
 from hedgefund.db.filings import FilingKind, FilingRepository, InsiderReportRepository
 from hedgefund.db.listings import ListingRepository
@@ -101,6 +102,7 @@ class Collector:
         self._sources = sources
         self._plan = plan
         self._prices = PriceRepository(connection)
+        self._dividends = DividendRepository(connection)
         self._listings = ListingRepository(connection, min_size=plan.min_market_symbols)
         self._directory = MarketView.stored(connection, clock).directory
         self._figures = CompanyFiguresRepository(connection)
@@ -133,6 +135,12 @@ class Collector:
         first = self._prices.earliest_day() or start
         report = backfill.run(min(start, first))
         return Finished(None, f"{len(report.stored)} new days, {len(report.pending)} not ready")
+
+    def dividends(self, symbols: Collection[str]) -> Finished[None]:
+        since = self._clock.now().date() - self._plan.price_history
+        found = self._sources.market.fetch_dividends(symbols, since)
+        self._dividends.replace(symbols, since, found)
+        return Finished(None, f"{len(found)} for {len(symbols)} symbols")
 
     def listings(self) -> Finished[None]:
         """Refresh the list well before it expires, so one failure does no harm."""

@@ -1,8 +1,9 @@
 """Opens every outside source a daily run reads, from the settings."""
 
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Collection, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
+from datetime import date
 from typing import Protocol
 
 import httpx
@@ -24,6 +25,7 @@ from hedgefund.collectors.trends.wikipedia import (
     wikimedia_limiter,
 )
 from hedgefund.config import Settings
+from hedgefund.db.dividends import Dividend
 from hedgefund.db.listings import Listing
 
 _TIMEOUT_SECONDS = 60
@@ -35,6 +37,8 @@ class MissingSettingError(RuntimeError):
 
 class MarketSource(MarketDataSource, Protocol):
     def fetch_listings(self) -> tuple[Listing, ...]: ...
+
+    def fetch_dividends(self, symbols: Collection[str], since: date) -> tuple[Dividend, ...]: ...
 
 
 @dataclass(frozen=True)

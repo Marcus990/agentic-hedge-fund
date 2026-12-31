@@ -84,6 +84,8 @@ class DailyWork:
         collect = self._collector
         log.require("prices", collect.prices)
         log.attempt("listings", collect.listings, None)
+        log.attempt("dividends", lambda: collect.dividends(self._desk.measured_symbols()), None)
+        log.attempt("dividend payments", self._pay_dividends, None)
         account = log.require("account", self._account)
         log.attempt("position reviews", lambda: self._review(account), None)
         companies = log.require("companies", collect.companies)
@@ -135,6 +137,11 @@ class DailyWork:
         if account.total_value <= 0:
             raise EmptyAccountError("the paper account is empty; add practice money first")
         return Finished(account, f"{len(account.holdings)} holdings")
+
+    def _pay_dividends(self) -> Finished[None]:
+        paid = self._desk.pay_dividends()
+        notes = [f"US${payment.amount} from {payment.dividend.symbol}" for payment in paid]
+        return Finished(None, "; ".join(notes) or "none due")
 
     def _review(self, account: PortfolioSnapshot) -> Finished[None]:
         reviews = self._desk.reviews(account)
