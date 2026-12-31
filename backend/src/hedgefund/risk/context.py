@@ -32,18 +32,23 @@ class Trade(Protocol):
     def filled_at(self) -> datetime: ...
 
 
+def canonical_symbol(symbol: str) -> str:
+    """One spelling for share classes, so BRK-B cannot slip past a rule on BRK.B."""
+    return symbol.replace("-", ".")
+
+
 class RiskPolicy(DomainModel):
     """Operator settings, separate from one person's preferences."""
 
     core_symbols: frozenset[Symbol] = frozenset()
-    """Broad index ETFs forming the core. Any other ETF is limited like a position."""
+    """Broad index ETFs forming the core. Any other ETF counts as a pick."""
     max_price_age: Annotated[timedelta, Field(ge=timedelta(0))] = timedelta(minutes=15)
     fees: FeeSchedule = FeeSchedule()
 
-
-def canonical_symbol(symbol: str) -> str:
-    """One spelling for share classes, so BRK-B cannot slip past a rule on BRK.B."""
-    return symbol.replace("-", ".")
+    def is_core(self, symbol: str, kind: AssetKind | None) -> bool:
+        """True for a configured broad index ETF that is confirmed to be an ETF."""
+        core = {canonical_symbol(item) for item in self.core_symbols}
+        return kind is AssetKind.ETF and canonical_symbol(symbol) in core
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -87,12 +92,8 @@ class TradeContext:
 
     @property
     def is_core(self) -> bool:
-        """True for a configured broad index ETF that is confirmed to be an ETF."""
-        return (
-            self.security is not None
-            and self.security.kind is AssetKind.ETF
-            and any(self._is_this_symbol(symbol) for symbol in self.policy.core_symbols)
-        )
+        kind = None if self.security is None else self.security.kind
+        return self.policy.is_core(self.symbol, kind)
 
     @property
     def is_known_etf(self) -> bool:
