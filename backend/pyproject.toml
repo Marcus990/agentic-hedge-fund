@@ -5,13 +5,17 @@ description = "Research agents, risk rules and API for a human-approved paper po
 requires-python = ">=3.13"
 dependencies = [
     "anthropic>=2.25,<3",
+    "cryptography>=44",
+    "fastapi>=0.115",
     "httpx>=0.28",
     "pydantic>=2.10",
     "pydantic-settings>=2.7",
+    "uvicorn>=0.32",
 ]
 
 [dependency-groups]
 dev = [
+    "httpx2>=2",
     "mypy>=1.14",
     "pytest>=8.3",
     "pytest-cov>=6.0",
