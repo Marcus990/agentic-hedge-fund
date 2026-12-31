@@ -4,6 +4,7 @@ version = "0.1.0"
 description = "Research agents, risk rules and API for a human-approved paper portfolio"
 requires-python = ">=3.13"
 dependencies = [
+    "anthropic>=2.25,<3",
     "cryptography>=44",
     "fastapi>=0.115",
     "httpx>=0.28",
@@ -20,6 +21,7 @@ dev = [
     "pytest-cov>=6.0",
     "ruff>=0.9",
 ]
+moomoo = ["moomoo-api>=10.2"]
 
 [build-system]
 requires = ["hatchling"]
