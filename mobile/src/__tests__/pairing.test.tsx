@@ -14,11 +14,11 @@ const DEVICE = '22222222-2222-4222-8222-222222222222';
 
 async function openApp(options?: Parameters<typeof fakeServices>[0]) {
   mockServices = fakeServices(options);
-  await renderRouter('./src/app');
+  await renderRouter('./src/app', { initialUrl: options?.isPaired === false ? '/' : '/settings' });
   return mockServices;
 }
 
-test('pairs, and then shows the connection', async () => {
+test('pairs, and then shows Today', async () => {
   const { mac } = await openApp({ isPaired: false });
   mac
     .on('GET /v1/health', { body: { status: 'ok' } })
@@ -27,7 +27,7 @@ test('pairs, and then shows the connection', async () => {
   await userEvent.type(screen.getByLabelText('Address of your Mac'), 'mac.example.ts.net');
   await userEvent.type(screen.getByLabelText('Pairing code'), 'ABCDE-FGHJK');
   await userEvent.press(screen.getByRole('button', { name: 'Pair this phone' }));
-  expect(await screen.findByText('https://mac.example.ts.net')).toBeOnTheScreen();
+  expect(await screen.findByRole('header', { name: 'Today' })).toBeOnTheScreen();
 });
 
 test('explains a failure and stays on the pairing screen', async () => {
