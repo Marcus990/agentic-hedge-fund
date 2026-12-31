@@ -22,6 +22,7 @@ Dependencies point down this list. `domain` imports nothing else from the app.
 | `screener` | Pure functions that rank and filter the market |
 | `risk` | Pure functions that pass, resize or block |
 | `broker` | Account data and paper fills behind one interface |
+| `scoring` | Pure functions that compare ideas with a benchmark |
 | `collectors` | One client per outside source, all producing facts |
 | `db` | Connections, migrations and repositories |
 | `domain` | Shared immutable types and vocabulary |
