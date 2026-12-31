@@ -186,6 +186,15 @@ class PriceRepository:
             volume=Decimal(row["volume"]),
         )
 
+    def has_split(self, symbol: str, *, after: date, through: date) -> bool:
+        """Whether a price from `after` is on a different share basis than `through`."""
+        row = self._connection.execute(
+            "SELECT 1 FROM stock_splits WHERE symbol = ? AND execution_date > ? "
+            "AND execution_date <= ? LIMIT 1",
+            (symbol, *_iso(after, through)),
+        ).fetchone()
+        return row is not None
+
     def replace_splits(
         self, splits: Iterable[Split], *, since: date, through: date, retrieved_at: datetime
     ) -> None:
