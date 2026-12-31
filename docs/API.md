@@ -13,6 +13,7 @@ expose it to the open internet. It handles paper orders only.
   floats. Times are ISO 8601 in UTC, ending in `Z`.
 - Every response has `Cache-Control: no-store`. Keep personal data out of the
   app's own HTTP cache too.
+- [openapi.json](openapi.json) describes every body. Generate the app's types from it.
 - base64url values follow RFC 4648 section 5 **without** `=` padding. Any other
   spelling is rejected.
 
@@ -186,6 +187,24 @@ ID as unique.
 
 While it is on, nothing can be approved, and approved orders that have not been sent
 are rejected for good. It cannot recall an order that the broker already has.
+
+## Screens
+
+| Route | Screen | Returns |
+|---|---|---|
+| `GET /v1/today` | Today | Ideas from the last 24 hours, each with a pitch, an order or both |
+| `GET /v1/pitches/{id}` | Today, Team | A pitch with the scorecards and skeptic memo behind it |
+| `GET /v1/portfolio` | Portfolio | The latest snapshot. Show `as_of`, because it may be old |
+| `GET /v1/team?limit=10` | Team | Track records, and research for the latest pitches |
+| `GET /v1/activity?limit=20` | Activity | Decisions, outcomes and changes, newest first |
+| `GET /v1/trade-counts` | Activity | Trades in the last 7 and 365 days |
+
+An idea with no `ticket` was stopped by the rules, so there is nothing to approve.
+`portfolio_unavailable` (503) means the Mac has no snapshot yet, not that the
+account is empty.
+
+For older activity, pass `next_cursor` back as `cursor` until it is `null`. New
+entries do not shift the pages.
 
 ## Preferences
 

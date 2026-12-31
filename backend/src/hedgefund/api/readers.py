@@ -1,0 +1,56 @@
+"""What the screens read from the packages that own research, orders and scoring."""
+
+from collections.abc import Sequence, Sized
+from datetime import datetime
+from decimal import Decimal
+from typing import Protocol
+from uuid import UUID
+
+from hedgefund.domain.base import DomainModel, NonEmptyStr
+from hedgefund.domain.portfolio import OrderTicket, PortfolioSnapshot
+from hedgefund.domain.research import Pitch, Scorecard, SkepticMemo
+
+
+class PitchResearch(Protocol):
+    """What the team found before the portfolio manager wrote a pitch."""
+
+    @property
+    def scorecards(self) -> Sequence[Scorecard]: ...
+
+    @property
+    def skeptic_memo(self) -> SkepticMemo | None: ...
+
+
+class ResearchReader(Protocol):
+    def get_pitch(self, pitch_id: UUID) -> Pitch | None: ...
+
+    def latest_pitches(self, limit: int) -> Sequence[Pitch]:
+        """Newest first."""
+        ...
+
+    def research_for_pitch(self, pitch_id: UUID) -> PitchResearch | None: ...
+
+
+class OrderReader(Protocol):
+    def portfolio_snapshot(self) -> PortfolioSnapshot | None: ...
+
+    def tickets_since(self, moment: datetime) -> Sequence[OrderTicket]:
+        """Tickets created at or after a moment, newest first."""
+        ...
+
+    def trades_since(self, moment: datetime) -> Sized: ...
+
+
+class TrackRecord(DomainModel):
+    """Results of finished ideas. Returns stay empty until something has finished."""
+
+    name: NonEmptyStr
+    finished_ideas: int
+    average_return: Decimal | None = None
+    index_return: Decimal | None = None
+
+
+class PerformanceReader(Protocol):
+    def track_records(self) -> Sequence[TrackRecord]:
+        """The whole team, each agent, and the comparisons they are judged against."""
+        ...

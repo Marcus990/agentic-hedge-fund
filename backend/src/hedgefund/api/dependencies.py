@@ -11,6 +11,7 @@ from fastapi import Depends, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from hedgefund.api.errors import ApiError
+from hedgefund.api.readers import OrderReader, PerformanceReader, ResearchReader
 from hedgefund.approvals.execution import (
     ExecutionService,
     OrderExecutor,
@@ -22,6 +23,7 @@ from hedgefund.approvals.pairing import PairingService
 from hedgefund.approvals.preferences import PreferencesService
 from hedgefund.approvals.service import ApprovalService
 from hedgefund.clock import Clock
+from hedgefund.db.approvals import ApprovalRepository
 from hedgefund.db.devices import Device
 
 
@@ -34,6 +36,9 @@ class Dependencies:
     tickets: TicketReader
     risk: RiskGate
     executor: OrderExecutor
+    research: ResearchReader
+    orders: OrderReader
+    performance: PerformanceReader
 
     @property
     def pairing(self) -> PairingService:
@@ -54,6 +59,10 @@ class Dependencies:
     @property
     def preferences(self) -> PreferencesService:
         return PreferencesService(self.connection, self.clock)
+
+    @property
+    def activity(self) -> ApprovalRepository:
+        return ApprovalRepository(self.connection)
 
 
 type DependencyProvider = Callable[[], AbstractContextManager[Dependencies]]

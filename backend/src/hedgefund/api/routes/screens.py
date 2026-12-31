@@ -1,0 +1,207 @@
+"""Read-only data for the Today, Portfolio, Team and Activity screens."""
+
+from datetime import timedelta
+from decimal import Decimal
+from http import HTTPStatus
+from typing import Annotated
+from uuid import UUID
+
+from fastapi import APIRouter, Query
+
+from hedgefund.api.dependencies import Dependencies, Needs
+from hedgefund.api.errors import ApiError
+from hedgefund.api.readers import TrackRecord
+from hedgefund.api.routes.approvals import TicketView
+from hedgefund.api.schemas import OrderView, PlainDecimal, ResponseBody
+from hedgefund.db.approvals import ActivityKind
+from hedgefund.domain.base import UtcDatetime
+from hedgefund.domain.portfolio import AssetKind, Holding
+from hedgefund.domain.research import Pitch, Scorecard, SkepticMemo
+
+router = APIRouter()
+
+TODAY = timedelta(hours=24)
+_MAX_PAGE = 50
+_MAX_ROW_ID = 2**63 - 1
+
+PageSize = Annotated[int, Query(ge=1, le=_MAX_PAGE)]
+
+
+class Idea(ResponseBody):
+    """A pitch, an order, or both. A pitch without an order was stopped by the rules."""
+
+    pitch: Pitch | None
+    ticket: TicketView | None
+
+
+class TodayView(ResponseBody):
+    ideas: tuple[Idea, ...]
+    kill_switch_is_on: bool
+
+
+class HoldingView(ResponseBody):
+    symbol: str
+    kind: AssetKind
+    sector: str | None
+    quantity: PlainDecimal
+    average_cost: PlainDecimal
+    market_price: PlainDecimal
+    market_value: PlainDecimal
+    unrealized_gain: PlainDecimal
+    weight: PlainDecimal
+    opened_at: UtcDatetime | None
+
+
+class PortfolioView(ResponseBody):
+    as_of: UtcDatetime
+    cash: PlainDecimal
+    total_value: PlainDecimal
+    unrealized_gain: PlainDecimal
+    holdings: tuple[HoldingView, ...]
+
+
+class PitchView(ResponseBody):
+    pitch: Pitch
+    scorecards: tuple[Scorecard, ...]
+    skeptic_memo: SkepticMemo | None
+
+
+class TeamView(ResponseBody):
+    track_records: tuple[TrackRecord, ...]
+    research: tuple[PitchView, ...]
+
+
+class ActivityItem(ResponseBody):
+    id: int
+    kind: ActivityKind
+    occurred_at: UtcDatetime
+    order: OrderView | None
+    details: tuple[str, ...]
+
+
+class ActivityPage(ResponseBody):
+    items: tuple[ActivityItem, ...]
+    next_cursor: int | None
+
+
+class TradeCounts(ResponseBody):
+    last_7_days: int
+    last_365_days: int
+
+
+@router.get("/today", tags=["today"])
+def today(needs: Needs) -> TodayView:
+    """Ideas from the last 24 hours, newest first, with the newest order for each pitch."""
+    since = needs.clock.now() - TODAY
+    ideas: list[tuple[UtcDatetime, Idea]] = []
+    seen: set[UUID] = set()
+    for ticket in needs.orders.tickets_since(since):
+        if ticket.pitch_id in seen:
+            continue
+        pitch = None
+        if ticket.pitch_id is not None:
+            seen.add(ticket.pitch_id)
+            pitch = needs.research.get_pitch(ticket.pitch_id)
+        view = TicketView.of(needs.approvals.status_of(ticket))
+        ideas.append((ticket.created_at, Idea(pitch=pitch, ticket=view)))
+    for pitch in needs.research.latest_pitches(_MAX_PAGE):
+        if pitch.created_at >= since and pitch.id not in seen:
+            ideas.append((pitch.created_at, Idea(pitch=pitch, ticket=None)))
+    ideas.sort(key=lambda dated: dated[0], reverse=True)
+    return TodayView(
+        ideas=tuple(idea for _, idea in ideas), kill_switch_is_on=needs.kill_switch.state().is_on
+    )
+
+
+@router.get("/portfolio", tags=["portfolio"])
+def portfolio(needs: Needs) -> PortfolioView:
+    """The latest account snapshot. Show `as_of`, because it may be old."""
+    snapshot = needs.orders.portfolio_snapshot()
+    if snapshot is None:
+        raise ApiError(
+            HTTPStatus.SERVICE_UNAVAILABLE,
+            "portfolio_unavailable",
+            "The Mac has no account data yet.",
+        )
+    total = snapshot.total_value
+    return PortfolioView(
+        as_of=snapshot.as_of,
+        cash=snapshot.cash,
+        total_value=total,
+        unrealized_gain=sum(map(_gain, snapshot.holdings), Decimal(0)),
+        holdings=tuple(_holding_view(holding, total) for holding in snapshot.holdings),
+    )
+
+
+def _gain(holding: Holding) -> Decimal:
+    return holding.quantity * (holding.market_price - holding.average_cost)
+
+
+def _holding_view(holding: Holding, total: Decimal) -> HoldingView:
+    weight = holding.market_value / total if total else Decimal(0)
+    return HoldingView(
+        **holding.model_dump(),
+        market_value=holding.market_value,
+        unrealized_gain=_gain(holding),
+        weight=weight.quantize(Decimal("0.0001")),
+    )
+
+
+def _pitch_view(needs: Dependencies, pitch: Pitch) -> PitchView:
+    research = needs.research.research_for_pitch(pitch.id)
+    return PitchView(
+        pitch=pitch,
+        scorecards=() if research is None else tuple(research.scorecards),
+        skeptic_memo=None if research is None else research.skeptic_memo,
+    )
+
+
+@router.get("/pitches/{pitch_id}", tags=["team"])
+def get_pitch(pitch_id: UUID, needs: Needs) -> PitchView:
+    pitch = needs.research.get_pitch(pitch_id)
+    if pitch is None:
+        raise ApiError(HTTPStatus.NOT_FOUND, "pitch_not_found", "This idea does not exist.")
+    return _pitch_view(needs, pitch)
+
+
+@router.get("/team", tags=["team"])
+def team(needs: Needs, limit: PageSize = 10) -> TeamView:
+    """Results so far, and what each agent found for the latest pitches."""
+    return TeamView(
+        track_records=tuple(needs.performance.track_records()),
+        research=tuple(_pitch_view(needs, pitch) for pitch in needs.research.latest_pitches(limit)),
+    )
+
+
+@router.get("/activity", tags=["activity"])
+def activity(
+    needs: Needs,
+    cursor: Annotated[int | None, Query(ge=1, le=_MAX_ROW_ID)] = None,
+    limit: PageSize = 20,
+) -> ActivityPage:
+    """What happened, newest first. Pass `next_cursor` back to read older entries."""
+    entries = needs.activity.page(before=cursor, limit=limit + 1)
+    items = []
+    for entry in entries[:limit]:
+        ticket = None if entry.ticket_id is None else needs.tickets.get_ticket(entry.ticket_id)
+        items.append(
+            ActivityItem(
+                id=entry.id,
+                kind=entry.kind,
+                occurred_at=entry.occurred_at,
+                order=None if ticket is None else OrderView.of(ticket),
+                details=entry.details,
+            )
+        )
+    return ActivityPage(
+        items=tuple(items), next_cursor=items[-1].id if len(entries) > limit else None
+    )
+
+
+@router.get("/trade-counts", tags=["activity"])
+def trade_counts(needs: Needs) -> TradeCounts:
+    now = needs.clock.now()
+    return TradeCounts(
+        last_7_days=len(needs.orders.trades_since(now - timedelta(days=7))),
+        last_365_days=len(needs.orders.trades_since(now - timedelta(days=365))),
+    )
