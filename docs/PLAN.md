@@ -166,7 +166,7 @@ These are ordinary code because they need to be exact and shouldn't be open to p
 6. **Decision:** the portfolio manager picks or passes.
 7. **Checks:** code verifies the numbers, then applies the risk and TFSA rules.
 8. **Notify:** your phone tells you the daily update is ready before the market opens.
-9. **Approve in the app:** you review the idea and confirm with Face ID. Approval covers one exact stock, quantity and limit price, and expires after about 15 minutes.
+9. **Approve in the app:** you review the idea and confirm with Face ID. Approval covers one exact stock, quantity and limit price, and the order stays open until the market closes that day. The Face ID request itself lasts two minutes, and every risk rule is checked again when you approve.
 10. **After:** the monitor watches it and the reviewer scores it.
 
 ### What every pitch must contain

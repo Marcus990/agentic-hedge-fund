@@ -36,7 +36,7 @@ Every error has the same shape. Branch on `code`, and show `message` to the user
    replaces any earlier code.
 
    ```bash
-   uv run python -m hedgefund.api.cli pair
+   uv run python -m hedgefund pair
    ```
 
 2. The app creates a P-256 key that needs Face ID for each use and never leaves

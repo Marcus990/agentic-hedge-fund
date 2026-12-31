@@ -1,4 +1,4 @@
-"""Commands to run on the Mac: `python -m hedgefund.api.cli pair`.
+"""Phone commands, reached through `python -m hedgefund pair`.
 
 Pairing starts here because access to the Mac is what proves who is asking, and
 revoking works here because a lost phone may be the only paired device.
