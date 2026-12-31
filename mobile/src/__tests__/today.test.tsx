@@ -68,6 +68,7 @@ test('keeps old data, marked as old, while the Mac cannot be reached', async () 
   await screen.findByText(/Acme Tools/);
   mac.on('GET /v1/today', new Error('offline'));
   await returnToApp();
+  expect(mac.requests).toEqual(['GET /v1/today', 'GET /v1/today']);
   expect(await screen.findByText(/Not up to date. Loaded/)).toBeOnTheScreen();
   expect(screen.getByText(/Acme Tools/)).toBeOnTheScreen();
   mac.on('GET /v1/today', { body: { ideas: [], kill_switch_is_on: false } });
@@ -86,7 +87,8 @@ test('a revoked phone is told what to do', async () => {
   mockServices = fakeServices();
   mockServices.mac.refuse('GET /v1/today', 401, 'unauthorized');
   await renderRouter('./src/app');
-  expect(await screen.findByText(/Open Settings, unpair this phone/)).toBeOnTheScreen();
+  // Every tab says it, because the person may be on any of them.
+  expect(await screen.findAllByText(/Open Settings, unpair this phone/)).not.toHaveLength(0);
 });
 
 /** What iOS reports when the app comes back to the front. */
