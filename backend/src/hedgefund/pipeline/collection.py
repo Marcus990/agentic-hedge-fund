@@ -5,7 +5,6 @@ import sqlite3
 from collections.abc import Collection, Iterable, Sequence
 from dataclasses import dataclass, field
 from datetime import timedelta
-from http import HTTPStatus
 
 from hedgefund.clock import Clock, market_date
 from hedgefund.collectors.alpha_vantage import (
@@ -22,6 +21,7 @@ from hedgefund.collectors.sec.companies import (
     fetch_company_directory,
 )
 from hedgefund.collectors.sec.events import EVENT_HANDLERS
+from hedgefund.collectors.sec.failures import PageFailures
 from hedgefund.collectors.sec.form4 import InsiderTradeReader
 from hedgefund.collectors.sec.fundamentals import fundamental_facts, fundamentals_as_of
 from hedgefund.collectors.sec.insiders import ClusterRule, cluster_facts, find_clusters
@@ -262,6 +262,7 @@ class Collector:
     def fundamentals(self, chosen: Sequence[Company]) -> Finished[tuple[Fact, ...]]:
         """Figures and insider buying. One unreadable company does not stop the others."""
         facts: list[Fact] = []
+        failures = PageFailures()
         for company in chosen:
             now = self._clock.now()
             clusters = find_clusters(
@@ -274,10 +275,10 @@ class Collector:
             try:
                 observations = fetch_observations(self._sources.sec, company)
             except (SecFormatError, SourceError) as error:
-                if isinstance(error, SourceError) and error.status != HTTPStatus.NOT_FOUND:
-                    raise
+                failures.skip_or_raise(error)
                 _log.warning("no figures for %s: %s", company.symbol, error)
                 continue
+            failures.page_was_read()
             facts += fundamental_facts(company, fundamentals_as_of(observations, now), now)
         return Finished(tuple(facts), f"{len(facts)} figures")
 

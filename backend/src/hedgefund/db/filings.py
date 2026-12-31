@@ -107,11 +107,12 @@ class FilingRepository:
         return added
 
     def pending(self, kinds: Iterable[FilingKind]) -> tuple[Filing, ...]:
-        """Unprocessed filings of these kinds, oldest first, including earlier failures."""
+        """Unprocessed filings of these kinds: new ones first, then those that failed least."""
         wanted = frozenset(kinds)
         rows = self._connection.execute(
             f"SELECT {', '.join(_COLUMNS)} FROM sec_filings "  # noqa: S608
-            "WHERE processed_at IS NULL ORDER BY public_on, accession_number, symbol"
+            "WHERE processed_at IS NULL "
+            "ORDER BY failed_attempts, public_on, accession_number, symbol"
         )
         filings = (Filing.model_validate(dict(row)) for row in rows)
         return tuple(filing for filing in filings if filing.kind in wanted)
@@ -122,6 +123,11 @@ class FilingRepository:
     def mark_failed(self, filing: Filing, error: str) -> None:
         """Record why a filing could not be read. It stays pending and is tried again."""
         self._update(filing, processed_at=None, last_error=error)
+        self._connection.execute(
+            "UPDATE sec_filings SET failed_attempts = failed_attempts + 1 "
+            "WHERE accession_number = ? AND symbol = ?",
+            (filing.accession_number, filing.symbol),
+        )
 
     def failures(self) -> tuple[tuple[Filing, str], ...]:
         """Filings whose last attempt failed, with the reason."""

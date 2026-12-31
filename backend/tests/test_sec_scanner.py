@@ -239,3 +239,19 @@ def test_a_new_quarter_may_be_forbidden_if_the_last_one_is_readable(
     later = date(2026, 1, 9)
     with pytest.raises(SourceError, match="403"):
         harness.discover(since=later, until=later)
+
+
+def test_a_filing_the_sec_cannot_serve_never_holds_up_the_others(
+    database: sqlite3.Connection,
+) -> None:
+    rows = [index_row("SC 13D", n) for n in range(1, 5)]
+    harness = Harness(database, {index_url(MONDAY): index_page(*rows, index_row("10-Q", 9))})
+    harness.discover()
+    for filing in harness.filings.pending([FilingKind.ACTIVIST_STAKE]):
+        harness.edgar.pages[document_url(filing)] = httpx.Response(500)
+    with pytest.raises(SourceError, match="500"):
+        harness.process()  # Three in a row look like an outage.
+    later = harness.process()  # The next run starts with what it has not tried.
+    assert (later.processed, len(later.failed)) == (1, 4)
+    assert harness.texts() == {"10-Q filed"}
+    assert len(harness.process().failed) == 4

@@ -216,3 +216,8 @@ def test_a_block_stops_the_refresh(harness: Harness) -> None:
     harness.edgar.pages[URL] = httpx.Response(403)
     with pytest.raises(SourceError, match="403"):
         harness.refresh("ACME")
+
+
+def test_a_profile_the_sec_cannot_serve_does_not_stop_others(harness: Harness) -> None:
+    harness.edgar.pages[submissions_url(99)] = httpx.Response(500)
+    assert harness.refresh("WDG", "ACME") == Refresh(("ACME",), (), ("WDG",))
