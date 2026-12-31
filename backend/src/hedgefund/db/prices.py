@@ -123,6 +123,14 @@ class PriceSummary:
     splits: SplitHistory
 
 
+_ONE_SYMBOL = """
+    SELECT price_bars.day, price_bars.close FROM price_days
+    CROSS JOIN price_bars ON price_bars.day = price_days.day AND price_bars.symbol = ?
+"""
+"""Bars are sorted by day, then symbol. Going day by day finds one symbol directly,
+instead of reading the whole market. CROSS JOIN makes SQLite keep that order."""
+
+
 class PriceRepository:
     def __init__(self, connection: sqlite3.Connection) -> None:
         self._connection = connection
@@ -200,32 +208,31 @@ class PriceRepository:
     def last_close(self, symbol: str, through: date) -> tuple[date, Decimal] | None:
         """The newest close, however old, on the share basis of `through`."""
         row = self._connection.execute(
-            "SELECT day, close FROM price_bars WHERE symbol = ? AND day <= ? "
-            "ORDER BY day DESC LIMIT 1",
+            f"{_ONE_SYMBOL} WHERE price_days.day <= ? ORDER BY price_days.day DESC LIMIT 1",
             (symbol, *_iso(through)),
         ).fetchone()
         if row is None:
             return None
         day, price = date.fromisoformat(row["day"]), _from_scaled(row["close"])
-        for split in self.splits():
-            if split.symbol == symbol and day < split.execution_date <= through:
+        for split in self._splits_of(symbol):
+            if day < split.execution_date <= through:
                 price *= split.split_from / split.split_to
         return day, price
 
     def closes(self, symbol: str, start: date, end: date) -> dict[date, Decimal]:
         """Closing prices by day, all on the share basis of `end`."""
-        since, splits = self._splits(start, end)
-        history = SplitHistory(since, end, splits.get(symbol, ()))
+        since = self._split_coverage(start, end)
+        splits = tuple(s for s in self._splits_of(symbol) if s.execution_date <= end)
+        history = SplitHistory(since, end, splits)
         rows = self._connection.execute(
-            "SELECT day, close FROM price_bars WHERE symbol = ? AND day BETWEEN ? AND ? "
-            "ORDER BY day",
+            f"{_ONE_SYMBOL} WHERE price_days.day BETWEEN ? AND ? ORDER BY price_days.day",
             (symbol, *_iso(start, end)),
         )
         found = {}
         for row in rows:
             day = date.fromisoformat(row["day"])
             factor = history.share_factor(day)
-            assert factor is not None  # noqa: S101 - `_splits` covers the whole range
+            assert factor is not None  # noqa: S101 - the coverage was checked
             found[day] = _from_scaled(row["close"]) / factor
         return found
 
@@ -257,6 +264,12 @@ class PriceRepository:
     def splits(self) -> tuple[Split, ...]:
         """Every known split, including announced ones that have not happened yet."""
         rows = self._connection.execute("SELECT * FROM stock_splits ORDER BY execution_date, id")
+        return tuple(_split(row) for row in rows)
+
+    def _splits_of(self, symbol: str) -> tuple[Split, ...]:
+        rows = self._connection.execute(
+            "SELECT * FROM stock_splits WHERE symbol = ? ORDER BY execution_date, id", (symbol,)
+        )
         return tuple(_split(row) for row in rows)
 
     def earliest_day(self) -> date | None:
@@ -338,13 +351,18 @@ class PriceRepository:
             raise PriceHistoryError(f"{len(missing)} days not collected, first {min(missing)}")
         return days
 
-    def _splits(self, start: date, as_of: date) -> tuple[date, Mapping[str, tuple[Split, ...]]]:
+    def _split_coverage(self, start: date, as_of: date) -> date:
+        """The first day with known splits, once the whole range is proven to be known."""
         coverage = self._connection.execute("SELECT since, through FROM split_coverage").fetchone()
         if coverage is None:
             raise PriceHistoryError("splits have not been collected")
         since, through = (date.fromisoformat(coverage[key]) for key in ("since", "through"))
         if since > start or through < as_of:
             raise PriceHistoryError(f"splits cover {since} to {through}, need {start} to {as_of}")
+        return since
+
+    def _splits(self, start: date, as_of: date) -> tuple[date, Mapping[str, tuple[Split, ...]]]:
+        since = self._split_coverage(start, as_of)
         found: defaultdict[str, tuple[Split, ...]] = defaultdict(tuple)
         for split in self.splits():
             if split.execution_date <= as_of:
