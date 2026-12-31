@@ -9,7 +9,7 @@ from pydantic import BaseModel
 
 from hedgefund.api.dependencies import DependencyProvider, current_device
 from hedgefund.api.errors import PRIVATE_HEADERS, ErrorResponse, install_error_handlers
-from hedgefund.api.routes import devices
+from hedgefund.api.routes import devices, kill_switch
 
 _ERRORS: dict[int | str, dict[str, Any]] = {
     HTTPStatus.UNPROCESSABLE_ENTITY.value: {"model": ErrorResponse},
@@ -52,6 +52,7 @@ def create_app(dependencies: DependencyProvider) -> FastAPI:
 
     protected = APIRouter(prefix="/v1", responses=_ERRORS, dependencies=[Depends(current_device)])
     protected.include_router(devices.protected)
+    protected.include_router(kill_switch.router)
 
     app.include_router(public)
     app.include_router(protected)
