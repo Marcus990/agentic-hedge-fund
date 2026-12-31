@@ -96,6 +96,7 @@ describe('Team', () => {
             index_return: '0.012',
           },
         ],
+        agent_records: [],
         research: [research],
       },
     });
@@ -108,10 +109,46 @@ describe('Team', () => {
     expect(screen.getByText('Warning: One weak quarter')).toBeOnTheScreen();
   });
 
+  test('compares the stocks each analyst liked with the ones it doubted', async () => {
+    const none = {
+      finished_ideas: 0,
+      unscored_ideas: 0,
+      average_return: null,
+      index_return: null,
+    };
+    const liked = {
+      finished_ideas: 3,
+      unscored_ideas: 1,
+      average_return: '0.05',
+      index_return: '0.02',
+    };
+    mockServices.mac.on('GET /v1/team', {
+      body: {
+        track_records: [],
+        agent_records: [
+          { agent: 'fundamentals', liked, doubted: none },
+          { agent: 'filings', liked: none, doubted: none },
+        ],
+        research: [],
+      },
+    });
+    await open('/team');
+    expect(await screen.findByText('Accounts analyst')).toBeOnTheScreen();
+    expect(screen.getByText('Stocks it liked')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Average result: 5%')).toBeOnTheScreen();
+    expect(screen.getByLabelText(/Finished without a price: 1/)).toBeOnTheScreen();
+    expect(screen.getByText(/skill from luck/)).toBeOnTheScreen();
+    expect(screen.queryByText('Stocks it doubted')).toBeNull();
+    expect(screen.queryByText('Filings analyst')).toBeNull();
+  });
+
   test('a new team has no results and no research', async () => {
-    mockServices.mac.on('GET /v1/team', { body: { track_records: [], research: [] } });
+    mockServices.mac.on('GET /v1/team', {
+      body: { track_records: [], agent_records: [], research: [] },
+    });
     await open('/team');
     expect(await screen.findByText(/No idea has finished yet/)).toBeOnTheScreen();
+    expect(screen.getByText(/No opinion has finished yet/)).toBeOnTheScreen();
     expect(screen.getByText(/has not brought an idea yet/)).toBeOnTheScreen();
   });
 });

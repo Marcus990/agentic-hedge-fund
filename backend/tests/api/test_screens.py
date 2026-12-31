@@ -142,7 +142,11 @@ def test_team_shows_findings_and_results(
     backend.research.findings[newer.id] = FakePitchResearch((scorecard,), memo)
     backend.performance.records = (TrackRecord(name="team", finished_ideas=0),)
 
+    backend.performance.agents = (AgentRole.FILINGS,)
+
     body = client.get("/v1/team").json()
+    [record] = body["agent_records"]
+    assert (record["agent"], record["liked"]["finished_ideas"]) == ("filings", 0)
     assert body["track_records"][0]["average_return"] is None
     assert [item["pitch"]["id"] for item in body["research"]] == [str(newer.id), str(older.id)]
     assert body["research"][0]["scorecards"][0]["confidence"] == "0.7"

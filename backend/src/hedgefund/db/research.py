@@ -58,6 +58,13 @@ class ResearchRepository:
             for body in self._bodies(run_id, "scorecard", symbol)
         )
 
+    def all_scorecards(self) -> tuple[Scorecard, ...]:
+        """Every accepted scorecard, oldest first."""
+        rows = self._connection.execute(
+            "SELECT body FROM research_records WHERE kind = 'scorecard' ORDER BY created_at, rowid"
+        )
+        return tuple(Scorecard.model_validate_json(row["body"]) for row in rows)
+
     def symbols_studied_since(self, moment: datetime) -> frozenset[str]:
         """Stocks whose research was finished since `moment`."""
         rows = self._connection.execute("SELECT symbol, finished_at FROM studies")

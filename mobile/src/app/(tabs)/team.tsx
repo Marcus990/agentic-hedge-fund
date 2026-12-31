@@ -1,4 +1,5 @@
 import { AppText, Card, ResourceView, Screen, SessionNotice } from '@/components';
+import { AgentRecords } from '@/features/team/AgentRecords';
 import { ResearchCard } from '@/features/team/ResearchCard';
 import { TrackRecordCard } from '@/features/team/TrackRecordCard';
 import { useResource } from '@/hooks/use-resource';
@@ -11,7 +12,7 @@ export default function TeamScreen() {
     <Screen title="Team" isRefreshing={resource.isRefreshing} onRefresh={resource.refresh}>
       <SessionNotice />
       <ResourceView resource={resource}>
-        {({ track_records: records, research }) => (
+        {({ track_records: records, agent_records: agents, research }) => (
           <>
             <AppText variant="heading">Results so far</AppText>
             {records.length === 0 && (
@@ -24,6 +25,8 @@ export default function TeamScreen() {
             {records.map((record) => (
               <TrackRecordCard key={record.name} record={record} />
             ))}
+            <AppText variant="heading">How each analyst does</AppText>
+            <AgentRecords records={agents} />
             <AppText variant="heading">Latest research</AppText>
             {research.length === 0 && (
               <Card>

@@ -11,7 +11,7 @@ from fastapi import APIRouter, Query
 
 from hedgefund.api.dependencies import Dependencies, Needs
 from hedgefund.api.errors import ApiError
-from hedgefund.api.readers import TrackRecord
+from hedgefund.api.readers import AgentRecord, TrackRecord
 from hedgefund.api.routes.approvals import TicketView
 from hedgefund.api.schemas import OrderView, PlainDecimal, ResponseBody
 from hedgefund.db.approvals import ActivityKind
@@ -89,6 +89,7 @@ class PitchView(ResponseBody):
 
 class TeamView(ResponseBody):
     track_records: tuple[TrackRecord, ...]
+    agent_records: tuple[AgentRecord, ...]
     research: tuple[PitchView, ...]
 
 
@@ -232,6 +233,7 @@ def team(needs: Needs, limit: PageSize = 10) -> TeamView:
     """Results so far, and what each agent found for the latest pitches."""
     return TeamView(
         track_records=tuple(needs.performance.track_records()),
+        agent_records=tuple(needs.performance.agent_records()),
         research=tuple(_pitch_view(needs, pitch) for pitch in needs.research.latest_pitches(limit)),
     )
 

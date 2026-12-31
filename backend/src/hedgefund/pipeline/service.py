@@ -12,6 +12,7 @@ from hedgefund.db.prices import PriceRepository
 from hedgefund.pipeline.desk import PaperDesk
 from hedgefund.pipeline.dividends import DividendBook
 from hedgefund.pipeline.performance import StoredPerformance
+from hedgefund.pipeline.scorer import StoredScorer
 
 
 def api_dependencies(settings: Settings, clock: Clock) -> DependencyProvider:
@@ -34,9 +35,11 @@ def api_dependencies(settings: Settings, clock: Clock) -> DependencyProvider:
                 performance=StoredPerformance(
                     desk.orders,
                     desk.research,
-                    prices,
-                    DividendBook(DividendRepository(connection), desk.orders, prices),
-                    index_symbol=settings.index_symbol,
+                    StoredScorer(
+                        prices,
+                        DividendBook(DividendRepository(connection), desk.orders, prices),
+                        index_symbol=settings.index_symbol,
+                    ),
                 ),
             )
 

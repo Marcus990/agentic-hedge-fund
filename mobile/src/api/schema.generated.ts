@@ -58,6 +58,17 @@ export const AgentRole = z.enum([
 ]);
 export type AgentRole = z.infer<typeof AgentRole>;
 
+export const Results = z.object({
+  finished_ideas: z.int(),
+  unscored_ideas: z.int(),
+  average_return: z.union([z.string(), z.null()]),
+  index_return: z.union([z.string(), z.null()]),
+});
+export type Results = z.infer<typeof Results>;
+
+export const AgentRecord = z.object({ agent: AgentRole, liked: Results, doubted: Results });
+export type AgentRecord = z.infer<typeof AgentRecord>;
+
 export const AssetKind = z.enum(['stock', 'etf']);
 export type AssetKind = z.infer<typeof AssetKind>;
 
@@ -373,16 +384,17 @@ export const PreferencesProposal = z.object({ preferences: PreferencesContentInp
 export type PreferencesProposal = z.infer<typeof PreferencesProposal>;
 
 export const TrackRecord = z.object({
-  name: z.string().min(1),
   finished_ideas: z.int(),
   unscored_ideas: z.int(),
   average_return: z.union([z.string(), z.null()]),
   index_return: z.union([z.string(), z.null()]),
+  name: z.string().min(1),
 });
 export type TrackRecord = z.infer<typeof TrackRecord>;
 
 export const TeamView = z.object({
   track_records: z.array(TrackRecord),
+  agent_records: z.array(AgentRecord),
   research: z.array(PitchView),
 });
 export type TeamView = z.infer<typeof TeamView>;
