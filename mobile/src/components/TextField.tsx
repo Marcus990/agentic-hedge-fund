@@ -7,24 +7,34 @@ import { AppText } from './AppText';
 interface TextFieldProps extends Omit<TextInputProps, 'style'> {
   label: string;
   help?: string;
+  error?: string | undefined;
 }
 
-export function TextField({ label, help, ...input }: TextFieldProps) {
+export function TextField({ label, help, error, ...input }: TextFieldProps) {
   const colors = useColors();
   return (
     <View style={styles.field}>
       <AppText variant="strong">{label}</AppText>
       <TextInput
         accessibilityLabel={label}
-        accessibilityHint={help}
+        accessibilityHint={error ?? help}
         placeholderTextColor={colors.muted}
         autoCorrect={false}
         style={[
           styles.input,
-          { color: colors.text, backgroundColor: colors.surface, borderColor: colors.muted },
+          {
+            color: colors.text,
+            backgroundColor: colors.surface,
+            borderColor: error === undefined ? colors.muted : colors.danger,
+          },
         ]}
         {...input}
       />
+      {error !== undefined && (
+        <AppText variant="small" tone="danger">
+          {error}
+        </AppText>
+      )}
       {help !== undefined && (
         <AppText variant="small" tone="muted">
           {help}

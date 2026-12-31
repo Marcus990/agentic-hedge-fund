@@ -50,12 +50,41 @@ Log a call soon after it is made, and add `--sponsor` if they disclosed one. A c
 brings a stock to the team's attention. It is never evidence for buying, and the creator is
 scored on what happens next. A logged call cannot be changed.
 
+## Install the iPhone app
+
+The app is not in the App Store, so your Mac builds it. You need:
+
+- Xcode 26.4 or later, which may ask for a newer macOS first
+- Node 24
+- [CocoaPods](https://guides.cocoapods.org/using/getting-started.html)
+- plenty of free disk space, because Xcode and the build files take many gigabytes
+- an iPhone with Face ID and a passcode, and an Apple account
+
+Then:
+
+1. In Xcode, add your Apple account in the settings under Accounts.
+2. Connect the iPhone with a cable, tap Trust, and turn on Developer Mode under
+   Settings > Privacy & Security.
+3. In `mobile/`, run `npm ci`, then `npx expo run:ios --device --configuration Release`.
+   Choose your iPhone, and your own team if you are asked.
+4. If the iPhone refuses to open the app, trust your account under
+   Settings > General > VPN & Device Management.
+
+If Apple says that the app identifier is taken, change `bundleIdentifier` in
+`mobile/app.json` on your Mac only. The build creates `mobile/ios/`, which holds your
+team ID. Git ignores it. Commit neither.
+
+With a free Apple account the app stops opening after seven days. Run step 3 again.
+Expo Go does not work, because it cannot use Face ID for the approval key.
+
 ## Connect the phone
 
 1. `uv run python -m hedgefund serve` listens on this Mac only.
 2. Put it behind private HTTPS with [Tailscale Serve](https://tailscale.com/kb/1312/serve):
    `tailscale serve 8787`. Never use Tailscale Funnel or a router port, which are public.
-3. `uv run python -m hedgefund pair` shows a code for the app.
+3. Install Tailscale on the iPhone too, with the same Tailscale account.
+4. `uv run python -m hedgefund pair` shows a code. Enter it in the app, with the
+   `https://` address that Tailscale Serve printed.
 
 `devices` lists paired phones and `revoke DEVICE_ID` blocks a lost one.
 

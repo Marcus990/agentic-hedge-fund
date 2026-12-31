@@ -1,5 +1,6 @@
 import { Stack } from 'expo-router';
 
+import { PrivacyShield } from '@/components';
 import { services } from '@/services';
 import { SessionProvider, useSession } from '@/session';
 import { useColors } from '@/theme';
@@ -11,6 +12,7 @@ export default function RootLayout() {
   return (
     <SessionProvider services={services}>
       <Navigator />
+      <PrivacyShield />
     </SessionProvider>
   );
 }
@@ -34,6 +36,7 @@ function Navigator() {
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="idea/[id]" options={DETAIL} />
         <Stack.Screen name="order/[id]" options={DETAIL} />
+        <Stack.Screen name="preferences" options={DETAIL} />
       </Stack.Protected>
       <Stack.Protected guard={!isPaired}>
         <Stack.Screen name="pair" />

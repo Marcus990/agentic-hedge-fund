@@ -1,35 +1,26 @@
-import { AppText, Button, Card, Notice, Screen } from '@/components';
-import { useAction } from '@/hooks/use-action';
-import { useFaceIdIsAvailable } from '@/hooks/use-face-id';
-import { usePairedSession, useSession } from '@/session';
+import { router } from 'expo-router';
+
+import { AppText, Button, Card, Screen, SessionNotice } from '@/components';
+import { ConnectionCard } from '@/features/settings/ConnectionCard';
+import { DevicesCard } from '@/features/settings/DevicesCard';
+import { KillSwitchCard } from '@/features/settings/KillSwitchCard';
 
 export default function SettingsScreen() {
-  const { unpair } = useSession();
-  const { baseUrl, isRevoked } = usePairedSession();
-  const faceIdIsAvailable = useFaceIdIsAvailable();
-  const { run, isBusy, error } = useAction(unpair);
   return (
     <Screen title="Settings">
-      {isRevoked && (
-        <Notice tone="caution" title="This phone is no longer paired">
-          Your Mac does not accept it any more. Unpair it here, then pair it again.
-        </Notice>
-      )}
-      {!faceIdIsAvailable && (
-        <Notice tone="caution" title="Approvals are off">
-          Face ID is not available. Set it up in the Settings app and allow it for this app.
-        </Notice>
-      )}
+      <SessionNotice />
+      <KillSwitchCard />
       <Card>
-        <AppText variant="heading">Paired</AppText>
-        <AppText selectable>{baseUrl}</AppText>
-        <Button label="Unpair this phone" kind="secondary" busy={isBusy} onPress={run} />
+        <AppText variant="heading">Preferences and limits</AppText>
+        <AppText>How much risk is allowed, how often to trade, and what to leave out.</AppText>
+        <Button
+          label="Open preferences"
+          kind="secondary"
+          onPress={() => router.push('/preferences')}
+        />
       </Card>
-      {error !== null && (
-        <Notice tone="danger" title="This phone was not unpaired">
-          {error}
-        </Notice>
-      )}
+      <DevicesCard />
+      <ConnectionCard />
     </Screen>
   );
 }

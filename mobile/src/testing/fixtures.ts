@@ -1,4 +1,4 @@
-import type { OrderView, PitchView, TicketView } from '@/api';
+import type { OrderView, PitchView, PreferencesContentOutput, TicketView } from '@/api';
 import { contentDigest } from '@/signing/digest';
 
 const TICKET_ID = '6f1c2b1e-8f0a-4c8e-9b57-0d5c1f2a3b4c';
@@ -97,4 +97,20 @@ export const research: PitchView = {
 export const today = {
   ideas: [{ pitch: research.pitch, ticket: ticket() }],
   kill_switch_is_on: false,
+};
+
+export const preferences: PreferencesContentOutput = {
+  horizon_years: 10,
+  excluded_symbols: ['ACME'],
+  excluded_sectors: [],
+  limits: {
+    max_pick_sleeve: '0.1',
+    max_position: '0.05',
+    max_sector: '0.1',
+    min_order_value: '400',
+    warn_trades_per_week: 3,
+    max_trades_per_week: 5,
+    max_trades_per_year: 24,
+    warn_sell_within_days: 90,
+  },
 };
