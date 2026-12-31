@@ -18,6 +18,7 @@ dev = [
     "ruff>=0.9",
     "types-defusedxml>=0.7",
 ]
+moomoo = ["moomoo-api>=10.2"]
 
 [build-system]
 requires = ["hatchling"]
