@@ -160,16 +160,22 @@ def position_size(trade: TradeContext) -> RuleResult:
 
 
 def pick_sleeve(trade: TradeContext) -> RuleResult:
+    """Limit everything outside the index core, so themed ETFs cannot bypass the sleeve."""
     code = RiskCode.PICK_SLEEVE_LIMIT
-    if not trade.is_buy or trade.is_known_etf:
-        return _pass(code, "The pick limit applies only when buying individual stocks.")
+    if not trade.is_buy or trade.is_core:
+        return _pass(code, "The pick limit applies only when buying outside the index core.")
     limit = pick_sleeve_limit(trade.preferences)
     if limit == 0:
-        return _block(code, "Your settings or time horizon allow no individual stocks.")
+        return _block(code, "Your settings or time horizon allow no picks outside the index core.")
     existing = sum(
-        (h.market_value for h in trade.portfolio.holdings if h.kind is AssetKind.STOCK), Decimal(0)
+        (
+            holding.market_value
+            for holding in trade.portfolio.holdings
+            if not trade.policy.is_core(holding.symbol, holding.kind)
+        ),
+        Decimal(0),
     )
-    return _fit_weight(trade, code, "Individual stocks", existing, limit)
+    return _fit_weight(trade, code, "Holdings outside the index core", existing, limit)
 
 
 def sector_size(trade: TradeContext) -> RuleResult:
