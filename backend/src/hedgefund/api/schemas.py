@@ -1,13 +1,24 @@
 """Building blocks shared by request and response bodies."""
 
+from decimal import Decimal
 from typing import Annotated, Self
 
-from pydantic import AfterValidator, BaseModel, ConfigDict
+from pydantic import AfterValidator, BaseModel, ConfigDict, PlainSerializer
 
 from hedgefund.approvals.challenges import NONCE_BYTES, Challenge
 from hedgefund.approvals.encoding import decode_base64url
 from hedgefund.approvals.signing import SIGNATURE_BYTES
-from hedgefund.domain.base import UtcDatetime
+from hedgefund.domain.base import Price, UtcDatetime
+from hedgefund.domain.portfolio import OrderTicket
+
+
+def plain_decimal(value: Decimal) -> str:
+    """Write a decimal without an exponent or trailing zeros, as ticket digests do."""
+    return f"{value.normalize():f}"
+
+
+_AsText = PlainSerializer(plain_decimal, return_type=str)
+PlainDecimal = Annotated[Decimal, _AsText]
 
 
 class RequestBody(BaseModel):
@@ -59,3 +70,15 @@ class ChallengeView(ResponseBody):
                 **content,
             }
         )
+
+
+class OrderView(OrderTicket):
+    """A ticket written exactly as its digest reads it, so the phone can check it."""
+
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+
+    limit_price: Annotated[Price, _AsText]
+
+    @classmethod
+    def of(cls, ticket: OrderTicket) -> Self:
+        return cls.model_validate(ticket.model_dump())

@@ -63,6 +63,16 @@ REFUSALS: dict[Refusal, tuple[HTTPStatus, str]] = {
         "The details changed since you saw them. Review them again.",
     ),
     Refusal.SIGNATURE_INVALID: (HTTPStatus.FORBIDDEN, "The signature does not match."),
+    Refusal.TICKET_NOT_FOUND: (HTTPStatus.NOT_FOUND, "This order does not exist."),
+    Refusal.TICKET_ALREADY_DECIDED: (
+        HTTPStatus.CONFLICT,
+        "This order was already approved or skipped.",
+    ),
+    Refusal.TICKET_EXPIRED: (HTTPStatus.CONFLICT, "This order has expired."),
+    Refusal.KILL_SWITCH_ON: (
+        HTTPStatus.CONFLICT,
+        "The kill switch is on, so nothing can be approved.",
+    ),
     Refusal.KILL_SWITCH_ALREADY_OFF: (HTTPStatus.CONFLICT, "The kill switch is already off."),
 }
 
