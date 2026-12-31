@@ -6,7 +6,7 @@ for the owner's approval in the app.
 
 import sqlite3
 from collections import Counter
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from contextlib import suppress
 from dataclasses import dataclass
 
@@ -19,13 +19,14 @@ from hedgefund.agents.roles import ANALYSTS
 from hedgefund.agents.session import Accepted, AgentSession, Outcome, Rejected
 from hedgefund.agents.skeptic import run_skeptic
 from hedgefund.agents.spending import SpendingGuard
+from hedgefund.broker.base import AccountDataError
 from hedgefund.clock import Clock
 from hedgefund.collectors.sec.companies import Company
 from hedgefund.config import Settings
 from hedgefund.db.daily_runs import DailyRun, DailyRunRepository
 from hedgefund.db.model_calls import ModelCallRepository
 from hedgefund.domain.portfolio import PortfolioSnapshot
-from hedgefund.domain.records import ResearchRun
+from hedgefund.domain.records import RejectionReason, ResearchRun
 from hedgefund.domain.research import Fact, Pitch
 from hedgefund.pipeline.collection import CollectionPlan, Collector, Trends
 from hedgefund.pipeline.desk import PaperDesk
@@ -34,6 +35,10 @@ from hedgefund.pipeline.sources import Sources
 from hedgefund.risk.results import Outcome as RiskOutcome
 
 _NO_FACTS: tuple[Fact, ...] = ()
+
+
+class NoAnswerError(RuntimeError):
+    """The model did not give a usable answer, so the work has to be done again."""
 
 
 class EmptyAccountError(RuntimeError):
@@ -122,8 +127,20 @@ class DailyWork:
         log.require("analysts", lambda: self._study(run, chosen, facts))
         log.require("skeptic", lambda: self._challenge(run, chosen, facts))
         decision = log.require("portfolio manager", lambda: self._decide(run, chosen, facts))
+        unsized: frozenset[str] = frozenset()
         if decision.pitches:
-            log.require("tickets", lambda: self._propose(decision.pitches))
+            unsized = log.require("tickets", lambda: self._propose(decision.pitches))
+        self._finish_studies(run, {company.symbol for company in chosen} - unsized)
+
+    def _finish_studies(self, run: ResearchRun, symbols: Collection[str]) -> None:
+        """Remember what need not be studied again soon. Unanswered questions still do."""
+        unanswered = {
+            attempt.symbol
+            for attempt in self._desk.research.rejections(run.id)
+            if attempt.reason is RejectionReason.MODEL_UNAVAILABLE
+        }
+        finished = sorted(set(symbols) - unanswered)
+        self._desk.research.finish_studies(run.id, finished, self._clock.now())
 
     def _account(self) -> Finished[PortfolioSnapshot]:
         account = self._desk.snapshot()
@@ -167,31 +184,53 @@ class DailyWork:
             portfolio=self._desk.snapshot(),
             limits=self._desk.preferences.limits,
         )
+        lost = [attempt for attempt in decision.rejected if attempt.symbol is None]
+        if lost:
+            raise NoAnswerError(f"no usable answer: {' '.join(lost[0].problems)}")
         ideas = ", ".join(pitch.symbol for pitch in decision.pitches) or "no ideas"
         return Finished(decision, f"{ideas}, {len(decision.rejected)} rejected by checks")
 
-    def _propose(self, pitches: Sequence[Pitch]) -> Finished[None]:
-        notes = []
+    def _propose(self, pitches: Sequence[Pitch]) -> Finished[frozenset[str]]:
+        """Size each pitch by itself. Returns the ones that could not be sized today."""
+        notes, unsized = [], set()
         for pitch in pitches:
-            sized = self._desk.propose(pitch)
+            try:
+                sized = self._desk.propose(pitch)
+            except AccountDataError as error:
+                unsized.add(pitch.symbol)
+                notes.append(f"{pitch.symbol}: not sized, {error}")
+                continue
             if sized.ticket is not None:
                 notes.append(f"{pitch.symbol}: {sized.ticket.quantity} shares await approval")
             else:
                 blocks = sized.report.with_outcome(RiskOutcome.BLOCK)
                 notes.append(f"{pitch.symbol}: {' '.join(block.reason for block in blocks)}")
-        return Finished(None, "; ".join(notes))
+        return Finished(frozenset(unsized), "; ".join(notes))
 
     def _session(self, model: LanguageModel) -> AgentSession:
         return AgentSession(model, self._desk.research, self._clock)
 
 
 def _tally[Record](outcomes: Sequence[Outcome[Record]]) -> str:
+    """Counts in words, or an error if the model never answered anything."""
+    unanswered = [outcome for outcome in outcomes if _is_unanswered(outcome)]
+    if unanswered and not any(isinstance(outcome, Accepted) for outcome in outcomes):
+        raise NoAnswerError(f"{len(unanswered)} questions got no answer from the model")
     counts = Counter(
         "accepted"
         if isinstance(outcome, Accepted)
+        else "unanswered"
+        if _is_unanswered(outcome)
         else "rejected by checks"
         if isinstance(outcome, Rejected)
         else "without data"
         for outcome in outcomes
     )
     return ", ".join(f"{count} {name}" for name, count in counts.items())
+
+
+def _is_unanswered(outcome: object) -> bool:
+    return (
+        isinstance(outcome, Rejected)
+        and outcome.attempt.reason is RejectionReason.MODEL_UNAVAILABLE
+    )

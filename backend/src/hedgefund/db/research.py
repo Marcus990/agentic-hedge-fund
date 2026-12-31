@@ -1,6 +1,7 @@
 """Storage for research runs, accepted records and rejected attempts."""
 
 import sqlite3
+from collections.abc import Iterable
 from datetime import datetime
 from uuid import UUID
 
@@ -57,12 +58,16 @@ class ResearchRepository:
         )
 
     def symbols_studied_since(self, moment: datetime) -> frozenset[str]:
-        """Stocks with at least one accepted scorecard since `moment`."""
-        rows = self._connection.execute(
-            "SELECT symbol, created_at FROM research_records WHERE kind = 'scorecard'"
-        )
+        """Stocks whose research was finished since `moment`."""
+        rows = self._connection.execute("SELECT symbol, finished_at FROM studies")
         return frozenset(
-            row["symbol"] for row in rows if datetime.fromisoformat(row["created_at"]) >= moment
+            row["symbol"] for row in rows if datetime.fromisoformat(row["finished_at"]) >= moment
+        )
+
+    def finish_studies(self, run_id: UUID, symbols: Iterable[str], finished_at: datetime) -> None:
+        self._connection.executemany(
+            "INSERT INTO studies (run_id, symbol, finished_at) VALUES (?, ?, ?)",
+            [(str(run_id), symbol, finished_at.isoformat()) for symbol in symbols],
         )
 
     def memo(self, run_id: UUID, symbol: str) -> SkepticMemo | None:

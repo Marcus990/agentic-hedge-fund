@@ -227,6 +227,9 @@ class BackfillReport:
     """Days without a trustworthy answer yet. The next run asks again."""
 
 
+GIVE_UP_AFTER = timedelta(days=3)
+
+
 class PriceBackfill:
     """Fills gaps in stored prices. Safe to stop and run again at any time."""
 
@@ -276,7 +279,7 @@ class PriceBackfill:
                 bars = self._source.fetch_day(day)
             except IncompleteDayError as error:
                 _logger.warning("%s", error)
-                pending.append(day)
+                (closed if self._give_up_on(day) else pending).append(day)
                 continue
             if self._is_whole_market(day, len(bars)):
                 self._prices.record_open_day(day, bars, self._clock.now())
@@ -285,9 +288,22 @@ class PriceBackfill:
                 self._prices.record_closed_day(day, self._clock.now())
                 closed.append(day)
             else:
-                _logger.warning("%s has only %d symbols, so it stays pending", day, len(bars))
-                pending.append(day)
+                _logger.warning("%s has only %d symbols, not the whole market", day, len(bars))
+                (closed if self._give_up_on(day) else pending).append(day)
         return BackfillReport(tuple(stored), tuple(closed), tuple(pending))
+
+    def _give_up_on(self, day: date) -> bool:
+        """Leave out a day that stayed partial for `GIVE_UP_AFTER`.
+
+        One permanent hole at the source must not stop research until the day is a
+        year old. Leaving it out shifts long averages by one day.
+        """
+        now = self._clock.now()
+        first_seen = self._prices.note_gap(day, now)
+        if now - first_seen < GIVE_UP_AFTER or not self._traded_after(day):
+            return False
+        self._prices.record_closed_day(day, now)
+        return True
 
     def _is_whole_market(self, day: date, count: int) -> bool:
         nearest = self._prices.nearest_bar_count(day) or 0

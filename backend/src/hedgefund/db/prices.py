@@ -149,6 +149,17 @@ class PriceRepository:
         with transaction(self._connection):
             self._insert_day(day, "closed", 0, retrieved_at)
 
+    def note_gap(self, day: date, seen_at: datetime) -> datetime:
+        """Remember that the source had no complete answer. Returns when that began."""
+        self._connection.execute(
+            "INSERT INTO price_gaps (day, first_seen) VALUES (?, ?) ON CONFLICT DO NOTHING",
+            (day.isoformat(), seen_at.isoformat()),
+        )
+        row = self._connection.execute(
+            "SELECT first_seen FROM price_gaps WHERE day = ?", _iso(day)
+        ).fetchone()
+        return datetime.fromisoformat(row["first_seen"])
+
     def recorded_days(self, start: date, end: date) -> frozenset[date]:
         """Days in the range whose outcome, open or closed, is final."""
         rows = self._connection.execute(

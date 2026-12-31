@@ -1,4 +1,6 @@
 import sqlite3
+import subprocess
+import sys
 from datetime import datetime, timedelta
 
 import pytest
@@ -61,3 +63,29 @@ def test_two_runs_cannot_overlap_but_a_crashed_one_is_forgotten(
 
 def test_there_may_be_no_run_yet(runs: DailyRunRepository) -> None:
     assert runs.latest() is None
+
+
+def test_a_stopped_run_can_start_again_at_once(runs: DailyRunRepository, now: datetime) -> None:
+    log = RunLog(runs, FixedClock(now))
+
+    def interrupt() -> Finished[int]:
+        raise KeyboardInterrupt
+
+    with pytest.raises(KeyboardInterrupt):
+        log.require("prices", interrupt)
+    stopped = runs.latest()
+    assert stopped is not None
+    assert (stopped.status, stopped.steps[0].detail) == (
+        RunStatus.FAILED,
+        "stopped before it finished",
+    )
+    RunLog(runs, FixedClock(now))
+
+
+def test_a_run_whose_process_is_gone_does_not_block_the_next(
+    runs: DailyRunRepository, now: datetime
+) -> None:
+    finished = subprocess.Popen([sys.executable, "-c", ""])
+    finished.wait()
+    runs.start(now, abandoned_after=ABANDONED_AFTER, process_id=finished.pid)
+    RunLog(runs, FixedClock(now))
