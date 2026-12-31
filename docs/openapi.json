@@ -2565,6 +2565,11 @@
             "type": "integer",
             "title": "Finished Ideas"
           },
+          "unscored_ideas": {
+            "type": "integer",
+            "title": "Unscored Ideas",
+            "default": 0
+          },
           "average_return": {
             "anyOf": [
               {

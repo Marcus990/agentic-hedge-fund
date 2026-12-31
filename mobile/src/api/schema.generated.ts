@@ -330,6 +330,7 @@ export type PreferencesProposal = z.infer<typeof PreferencesProposal>;
 export const TrackRecord = z.object({
   name: z.string().min(1),
   finished_ideas: z.int(),
+  unscored_ideas: z.int(),
   average_return: z.union([z.string(), z.null()]),
   index_return: z.union([z.string(), z.null()]),
 });

@@ -40,6 +40,16 @@ sources publish only the present moment. Orders wait for approval until 16:00 in
 | `incomplete` | An optional source was missing. The ideas are still usable |
 | `failed` | A required step failed, so no new order was made. Fix the cause and run again |
 
+## Creators you follow
+
+```bash
+uv run python -m hedgefund creator-call "Creator name" ACME bullish https://link.to/the/video
+```
+
+Log a call soon after it is made, and add `--sponsor` if they disclosed one. A call only
+brings a stock to the team's attention. It is never evidence for buying, and the creator is
+scored on what happens next. A logged call cannot be changed.
+
 ## Connect the phone
 
 1. `uv run python -m hedgefund serve` listens on this Mac only.

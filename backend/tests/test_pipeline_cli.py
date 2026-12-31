@@ -123,3 +123,14 @@ def test_a_missing_setting_is_named_before_anything_is_requested(
     assert missing in capsys.readouterr().err
     assert main(["status"], settings, FixedClock(now)) == 0
     assert "no run yet" in capsys.readouterr().out
+
+
+def test_a_creator_call_is_logged_once(
+    settings: Settings, now: datetime, capsys: pytest.CaptureFixture[str]
+) -> None:
+    command = ["creator-call", "Someone", "acme", "bullish", "https://example.com/video"]
+    for expected in ("Logged.", "already logged"):
+        assert main(command, settings, FixedClock(now)) == 0
+        assert expected in capsys.readouterr().out
+    assert main([*command, "--said-on", "2026-02-01"], settings, FixedClock(now)) == 1
+    assert "before it was made" in capsys.readouterr().err

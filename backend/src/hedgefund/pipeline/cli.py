@@ -6,9 +6,11 @@ import sys
 from collections.abc import Callable, Sequence
 from contextlib import closing
 from dataclasses import dataclass
+from datetime import date
 from decimal import Decimal, InvalidOperation
 
 import uvicorn
+from pydantic import ValidationError
 
 from hedgefund.agents.model import ModelSetupError
 from hedgefund.api import cli as api_cli
@@ -19,6 +21,7 @@ from hedgefund.clock import Clock, market_date
 from hedgefund.collectors.sec.client import SecConfigurationError
 from hedgefund.config import Settings
 from hedgefund.db.connection import connect
+from hedgefund.db.creators import CreatorCall, CreatorCallRepository, Stance
 from hedgefund.db.daily_runs import (
     DailyRun,
     DailyRunRepository,
@@ -75,15 +78,19 @@ def main(
         match options.command:
             case "deposit":
                 _deposit(connection, options.amount, clock)
-                return _show_account(PaperDesk(connection, clock, settings))
+                result = _show_account(PaperDesk(connection, clock, settings))
             case "account":
-                return _show_account(PaperDesk(connection, clock, settings))
+                result = _show_account(PaperDesk(connection, clock, settings))
+            case "creator-call":
+                result = _log_call(connection, options, clock)
             case "status":
-                return _show_run(DailyRunRepository(connection).latest())
+                result = _show_run(DailyRunRepository(connection).latest())
             case "run":
-                return _start_day(connection, settings, clock, actions, again=options.again)
-    actions.serve(server_config(create_app(api_dependencies(settings, clock))))
-    return 0
+                result = _start_day(connection, settings, clock, actions, again=options.again)
+            case _:
+                actions.serve(server_config(create_app(api_dependencies(settings, clock))))
+                result = 0
+    return result
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -96,6 +103,13 @@ def _parser() -> argparse.ArgumentParser:
     commands.add_parser("account", help="show the paper account")
     deposit = commands.add_parser("deposit", help="add practice money, in US dollars")
     deposit.add_argument("amount", type=_dollars)
+    call = commands.add_parser("creator-call", help="log what a creator said about a stock")
+    call.add_argument("creator")
+    call.add_argument("symbol", type=str.upper)
+    call.add_argument("stance", choices=[stance.value for stance in Stance])
+    call.add_argument("link", help="where they said it")
+    call.add_argument("--said-on", type=date.fromisoformat, help="YYYY-MM-DD, today if left out")
+    call.add_argument("--sponsor", help="any sponsorship they disclosed")
     commands.add_parser("pair", help="show a one-time code for a new phone")
     commands.add_parser("devices", help="list paired phones")
     commands.add_parser("revoke", help="block a phone")
@@ -133,6 +147,29 @@ def _show_run(run: DailyRun | None) -> int:
         mark = "ok    " if step.status is StepStatus.DONE else "FAILED"
         print(f"  {mark} {step.name}: {step.detail}")
     return 1 if run.status is RunStatus.FAILED else 0
+
+
+def _log_call(connection: sqlite3.Connection, options: argparse.Namespace, clock: Clock) -> int:
+    """Calls are never evidence. They measure attention and score the creator."""
+    now = clock.now()
+    try:
+        call = CreatorCall(
+            creator=options.creator,
+            symbol=options.symbol,
+            stance=options.stance,
+            said_on=options.said_on or now.date(),
+            link=options.link,
+            entered_by="owner",
+            sponsorship=options.sponsor,
+            logged_at=now,
+        )
+    except ValidationError as error:
+        problems = "; ".join(problem["msg"] for problem in error.errors())
+        print(f"Not logged: {problems}", file=sys.stderr)
+        return 1
+    added = CreatorCallRepository(connection).add(call)
+    print("Logged." if added else "This call was already logged.")
+    return 0
 
 
 def _deposit(connection: sqlite3.Connection, amount: Decimal, clock: Clock) -> None:
