@@ -56,6 +56,7 @@ class ActivityKind(StrEnum):
     KILL_SWITCH_ON = "kill_switch_on"
     KILL_SWITCH_OFF = "kill_switch_off"
     PREFERENCES_CHANGED = "preferences_changed"
+    POSITION_CLOSED = "position_closed"
 
 
 class Activity(DomainModel):

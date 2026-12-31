@@ -3,6 +3,7 @@ import { Decimal } from 'decimal.js';
 import type {
   KillSwitchChallengeView,
   OrderChallengeView,
+  PositionChallengeView,
   PreferencesChallengeView,
   PreferencesContentOutput,
 } from '@/api';
@@ -12,7 +13,8 @@ import { messageToSign, UnsafeChallengeError } from './challenge';
 /** `notional` is outside the digest, so it is recalculated from the values that are inside. */
 export function orderApprovalMessage(challenge: OrderChallengeView, ticketId: string): Uint8Array {
   const { order, notional } = challenge;
-  if (order.id !== ticketId || !isSameNumber(notional, orderValue(order))) {
+  const total = valueOf(order.quantity, order.limit_price);
+  if (order.id !== ticketId || !isSameNumber(notional, total)) {
     throw new UnsafeChallengeError();
   }
   return messageToSign(
@@ -47,9 +49,27 @@ export function preferencesMessage(
   );
 }
 
-function orderValue(order: { quantity: number; limit_price: string }): string {
-  if (!isDecimal(order.limit_price)) throw new UnsafeChallengeError();
-  return new Decimal(order.limit_price).times(order.quantity).toFixed();
+/** `proceeds` is outside the digest. The price must be the one that the owner typed. */
+export function positionCloseMessage(
+  challenge: PositionChallengeView,
+  symbol: string,
+  price: string,
+): Uint8Array {
+  const { change, proceeds } = challenge;
+  const isAsked = change.symbol === symbol && isSameNumber(change.price_per_share, price);
+  if (!isAsked || !isSameNumber(proceeds, valueOf(change.quantity, change.price_per_share))) {
+    throw new UnsafeChallengeError();
+  }
+  return messageToSign(
+    challenge,
+    { purpose: 'position-close', subject: symbol, decision: 'close' },
+    change,
+  );
+}
+
+function valueOf(quantity: number, price: string): string {
+  if (!isDecimal(price)) throw new UnsafeChallengeError();
+  return new Decimal(price).times(quantity).toFixed();
 }
 
 /** Equal apart from how decimals are written and how lists are ordered. */

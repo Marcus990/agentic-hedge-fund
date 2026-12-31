@@ -5,7 +5,8 @@ Only the network, the models and the phone's hardware are fake.
 
 from contextlib import closing
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
+from decimal import Decimal
 from http import HTTPStatus
 from pathlib import Path
 from typing import Any
@@ -18,6 +19,7 @@ from hedgefund.api.app import create_app
 from hedgefund.config import Settings
 from hedgefund.db.connection import connect
 from hedgefund.db.migrate import migrate
+from hedgefund.db.prices import PriceBar, PriceRepository
 from hedgefund.pipeline.cli import main
 from hedgefund.pipeline.service import api_dependencies
 from pipeline_support import DailyHarness
@@ -134,3 +136,30 @@ def test_the_kill_switch_stops_an_order_that_was_ready_to_sign(fund: Fund) -> No
     stopped = owner.post(f"/tickets/{ticket_id}/approve", owner.phone.answer(challenge))
     assert stopped.status_code == HTTPStatus.CONFLICT
     assert owner.get("/portfolio")["holdings"] == []
+
+
+def test_a_company_that_was_bought_out_leaves_the_account(fund: Fund) -> None:
+    owner = fund.pair()
+    owner.approve(owner.get("/today")["ideas"][0]["ticket"]["order"]["id"])
+    [holding] = owner.get("/portfolio")["holdings"]
+    assert holding["stopped_trading"] is False
+    path, paid = "/positions/ACME/close", {"price_per_share": "100"}
+    assert owner.post(f"{path}/challenge", paid).json()["error"]["code"] == "position_still_trades"
+
+    with closing(connect(fund.settings.database_path)) as connection:
+        prices = PriceRepository(connection)
+        newest = prices.latest_open_day()
+        assert newest is not None
+        fund.clock.advance(days=8)
+        one = Decimal(1)
+        other = PriceBar("OTHR", one, one, one, one, one)
+        prices.record_open_day(newest + timedelta(days=7), [other], fund.clock.now())
+    cash = Decimal(owner.get("/portfolio")["cash"])
+    assert owner.get("/portfolio")["holdings"][0]["stopped_trading"] is True
+    answer = owner.phone.answer(owner.post(f"{path}/challenge", paid).json())
+    assert owner.post(path, {**paid, "answer": answer}).is_success
+
+    account = owner.get("/portfolio")
+    assert (account["holdings"], Decimal(account["cash"])) == ([], cash + 4900)
+    assert owner.get("/trade-counts")["last_7_days"] == 0
+    assert owner.get("/trade-counts")["last_365_days"] == 1  # the purchase alone

@@ -16,9 +16,11 @@ from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 
 from hedgefund.api.dependencies import Dependencies
 from hedgefund.api.readers import TrackRecord
+from hedgefund.approvals.closing import SilentPosition
 from hedgefund.approvals.encoding import encode_base64url
 from hedgefund.approvals.execution import ExecutionReceipt, RiskVerdict
 from hedgefund.db.connection import connect
+from hedgefund.db.orders import PositionClosure
 from hedgefund.domain.portfolio import OrderSide, OrderTicket, PortfolioSnapshot
 from hedgefund.domain.research import Pitch, Scorecard, SkepticMemo
 
@@ -170,6 +172,21 @@ class FakeOrders:
 
 
 @dataclass
+class FakePositions:
+    silent: dict[str, SilentPosition] = field(default_factory=dict)
+    closures: list[PositionClosure] = field(default_factory=list)
+
+    def holds(self, symbol: str) -> bool:
+        return symbol == "HELD"
+
+    def silent_position(self, symbol: str) -> SilentPosition | None:
+        return self.silent.get(symbol)
+
+    def close_position(self, closure: PositionClosure) -> None:
+        self.closures.append(closure)
+
+
+@dataclass
 class FakePerformance:
     records: tuple[TrackRecord, ...] = ()
 
@@ -188,6 +205,7 @@ class Backend:
     broker: FakeBroker = field(default_factory=FakeBroker)
     research: FakeResearch = field(default_factory=FakeResearch)
     performance: FakePerformance = field(default_factory=FakePerformance)
+    positions: FakePositions = field(default_factory=FakePositions)
 
     def __post_init__(self) -> None:
         self.orders = FakeOrders(self.tickets)
@@ -204,4 +222,5 @@ class Backend:
                 research=self.research,
                 orders=self.orders,
                 performance=self.performance,
+                positions=self.positions,
             )

@@ -47,13 +47,14 @@ class InsufficientSharesError(LedgerError):
 
 
 class Fill(DomainModel):
-    """One complete execution of one ticket."""
+    """Shares that were bought or sold at once: a ticket's execution, or a closure."""
 
     ticket_id: UUID
+    """For a closure, its own id. There is no ticket with it."""
     symbol: Symbol
     side: OrderSide
     quantity: Annotated[int, Field(gt=0)]
-    price: Price
+    price: Money
     fees: Money
     filled_at: UtcDatetime
 
@@ -61,6 +62,18 @@ class Fill(DomainModel):
     def cash_change(self) -> Decimal:
         notional = self.quantity * self.price
         return (notional if self.side is OrderSide.SELL else -notional) - self.fees
+
+
+class PositionClosure(DomainModel):
+    """Shares that ended without a sale. The price is zero if nothing was paid."""
+
+    id: UUID = Field(default_factory=uuid4)
+    symbol: Symbol
+    quantity: Annotated[int, Field(gt=0)]
+    price: Money
+    closed_at: UtcDatetime
+    nonce: str
+    """Links to the signature that allowed it."""
 
 
 class CashReason(StrEnum):
@@ -102,6 +115,18 @@ class Mark(DomainModel):
     price: Price
     kind: AssetKind
     sector: str | None = None
+
+
+def _closing_fill(closure: PositionClosure) -> Fill:
+    return Fill(
+        ticket_id=closure.id,
+        symbol=closure.symbol,
+        side=OrderSide.SELL,
+        quantity=closure.quantity,
+        price=closure.price,
+        fees=Decimal(0),
+        filled_at=closure.closed_at,
+    )
 
 
 def replay(fills: Iterable[Fill], splits: Iterable[Split], *, through: date) -> dict[str, Position]:
@@ -237,8 +262,22 @@ class OrderRepository:
                 movement.model_dump(mode="json"),
             )
 
+    def add_closure(self, closure: PositionClosure) -> None:
+        """Record the end of a position. Call it inside a transaction."""
+        self._replay((*self.fills(), _closing_fill(closure)), closure.closed_at)
+        self._connection.execute(
+            "INSERT INTO position_closures (id, symbol, quantity, price, closed_at, nonce) "
+            "VALUES (:id, :symbol, :quantity, :price, :closed_at, :nonce)",
+            closure.model_dump(mode="json"),
+        )
+
     def fills(self) -> tuple[Fill, ...]:
-        """Every fill, in the order it was recorded."""
+        """Everything that changed a position, in the order it happened."""
+        rows = self._connection.execute("SELECT * FROM position_closures ORDER BY rowid")
+        closures = [_closing_fill(PositionClosure.model_validate(dict(row))) for row in rows]
+        return tuple(sorted((*self._trades(), *closures), key=lambda fill: fill.filled_at))
+
+    def _trades(self) -> tuple[Fill, ...]:
         rows = self._connection.execute(
             "SELECT ticket_id, symbol, side, quantity, price, fees, filled_at "
             "FROM fills JOIN order_tickets ON order_tickets.id = fills.ticket_id "
@@ -247,8 +286,8 @@ class OrderRepository:
         return tuple(Fill.model_validate(dict(row)) for row in rows)
 
     def trades_since(self, since: datetime) -> tuple[Fill, ...]:
-        """Executed trades at or after `since`, for the frequency rules."""
-        return tuple(fill for fill in self.fills() if fill.filled_at >= since)
+        """Executed orders at or after `since`, for the frequency rules."""
+        return tuple(fill for fill in self._trades() if fill.filled_at >= since)
 
     def cash(self) -> Decimal:
         rows = self._connection.execute("SELECT amount FROM cash_movements")

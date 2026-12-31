@@ -23,6 +23,7 @@ class Purpose(StrEnum):
     ORDER_APPROVAL = "order-approval"
     KILL_SWITCH_OFF = "kill-switch-off"
     PREFERENCES_CHANGE = "preferences-change"
+    POSITION_CLOSE = "position-close"
 
 
 @dataclass(frozen=True)

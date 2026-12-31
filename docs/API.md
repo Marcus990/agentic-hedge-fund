@@ -103,6 +103,7 @@ Copy the last five values exactly from the challenge. The app should check that
 |---|---|---|---|---|
 | Approve an order | `order-approval` | ticket ID, lowercase | `approve` | `order` |
 | Turn off the kill switch | `kill-switch-off` | `change_id` as text | `turn-off` | `change` |
+| Close a position that stopped trading | `position-close` | stock symbol | `close` | `change` |
 | Allow more risk | `preferences-change` | `preferences` | `apply` | `preferences` |
 
 `digest` is the lowercase hex SHA-256 of the content as canonical JSON: the values
@@ -175,6 +176,28 @@ order contents and expiry again before it sends anything. If the Mac crashes, it
 picks up the approval later and first asks the broker whether it already has the
 order. That makes a second order impossible as long as the broker treats the ticket
 ID as unique.
+
+## Positions that stopped trading
+
+| Route | Signature |
+|---|---|
+| `POST /v1/positions/{symbol}/close/challenge` | no |
+| `POST /v1/positions/{symbol}/close` | **yes** |
+
+A company can be bought, go bankrupt or leave the exchange. No order can sell its shares
+then, so the owner closes the position at what was paid for each share, or `"0"`. This
+changes only the paper account. A holding with `stopped_trading` can be closed, which
+means that it had no price for five days while the market had others.
+
+```
+POST /v1/positions/ACME/close/challenge
+{"price_per_share": "42.5"}
+POST /v1/positions/ACME/close
+{"price_per_share": "42.5", "answer": {"nonce": "…", "signature": "…"}}
+```
+
+Errors are `position_not_found` (404), `position_still_trades` and `kill_switch_on` (409).
+If the answer is lost, read the portfolio before trying again.
 
 ## Kill switch
 

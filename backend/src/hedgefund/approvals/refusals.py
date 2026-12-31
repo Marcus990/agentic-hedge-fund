@@ -17,6 +17,8 @@ class Refusal(StrEnum):
     TICKET_NOT_FOUND = "ticket_not_found"
     TICKET_ALREADY_DECIDED = "ticket_already_decided"
     TICKET_EXPIRED = "ticket_expired"
+    POSITION_NOT_FOUND = "position_not_found"
+    POSITION_STILL_TRADES = "position_still_trades"
     KILL_SWITCH_ON = "kill_switch_on"
     KILL_SWITCH_ALREADY_OFF = "kill_switch_already_off"
 
