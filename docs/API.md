@@ -1,0 +1,231 @@
+# API
+
+The service the iPhone app talks to. It runs on the Mac, listens on `127.0.0.1`
+and is meant to sit behind a private HTTPS proxy such as Tailscale Serve. Never
+expose it to the open internet. It handles paper orders only.
+
+## Conventions
+
+- Every path starts with `/v1`. Bodies are JSON, and unknown fields are rejected.
+- Every route needs `Authorization: Bearer <token>`, except `GET /v1/health` and
+  `POST /v1/pairing`.
+- Decimals are strings, such as `"42.5"`. Read them with a decimal library, never as
+  floats. Times are ISO 8601 in UTC, ending in `Z`.
+- Every response has `Cache-Control: no-store`. Keep personal data out of the
+  app's own HTTP cache too.
+- [openapi.json](openapi.json) describes every body. Generate the app's types from it.
+- base64url values follow RFC 4648 section 5 **without** `=` padding. Any other
+  spelling is rejected.
+
+Every error has the same shape. Branch on `code`, and show `message` to the user.
+`fields` is filled only for `invalid_request`.
+
+```json
+{"error": {"code": "pairing_code_invalid", "message": "…", "fields": []}}
+```
+
+| Status | Code | Meaning |
+|---|---|---|
+| 401 | `unauthorized` | Missing, unknown or revoked token: pair again |
+| 422 | `invalid_request` | Malformed request |
+| 500 | `internal_error` | Unexpected failure on the Mac |
+
+## Pairing
+
+1. On the Mac, run this in `backend/`. The code works once, for five minutes, and
+   replaces any earlier code.
+
+   ```bash
+   uv run python -m hedgefund.api.cli pair
+   ```
+
+2. The app creates a P-256 key that needs Face ID for each use and never leaves
+   the phone, then sends its public half:
+
+   ```
+   POST /v1/pairing
+   {"code": "ABCDE-FGHJK", "device_name": "My iPhone", "public_key": "BGsX0fLh…"}
+   → 201 {"device_id": "…", "token": "…"}
+   ```
+
+   `public_key` is the **uncompressed SEC1 point**: byte `0x04`, then X and Y as 32
+   big-endian bytes each. That is 65 bytes, or 87 base64url characters. CryptoKit
+   calls it `x963Representation`.
+
+3. Store the token in the Keychain for this device only. It is shown once, and the
+   Mac keeps only its hash.
+
+| Status | Code | Meaning |
+|---|---|---|
+| 403 | `pairing_code_invalid` | Wrong, used, replaced or expired code |
+| 429 | `pairing_locked` | Five wrong guesses: create a new code on the Mac |
+
+`GET /v1/devices` lists devices and `DELETE /v1/devices/{id}` revokes one. If the
+only phone is lost, use the Mac:
+
+```bash
+uv run python -m hedgefund.api.cli devices
+uv run python -m hedgefund.api.cli revoke <device-id>
+```
+
+## Signed actions
+
+Anything that could lose money or weaken a safeguard needs a fresh signature from
+the key behind Face ID. All of them work the same way:
+
+1. **Ask for a challenge.** The response holds the content to show, plus `purpose`,
+   `nonce`, `subject`, `digest`, `decision` and `expires_at`.
+2. **Show the content from that response**, never a copy loaded earlier. Recompute
+   `digest` from it, and stop if it differs.
+3. **Sign** the message below after Face ID.
+4. **Send** `{"nonce": "…", "signature": "…"}`.
+
+A challenge belongs to one device, works once and lasts two minutes, or until the
+order expires if that is sooner. Asking again replaces the earlier challenge.
+
+### Message, version 1
+
+Six lines of UTF-8 joined by a single `\n` (byte `0x0A`), with no newline at the end:
+
+```
+agentic-hedge-fund/signed-action/v1
+<purpose>
+<nonce>
+<subject>
+<digest>
+<decision>
+```
+
+Copy the last five values exactly from the challenge. The app should check that
+`purpose`, `subject` and `decision` are the ones it expects:
+
+| Action | `purpose` | `subject` | `decision` | Content behind `digest` |
+|---|---|---|---|---|
+| Approve an order | `order-approval` | ticket ID, lowercase | `approve` | `order` |
+| Turn off the kill switch | `kill-switch-off` | `change_id` as text | `turn-off` | `change` |
+| Allow more risk | `preferences-change` | `preferences` | `apply` | `preferences` |
+
+`digest` is the lowercase hex SHA-256 of the content as canonical JSON: the values
+exactly as received, keys sorted, no spaces, UTF-8 without `\u` escapes. In
+JavaScript, that is `JSON.stringify` on an object whose keys were added in sorted
+order.
+
+### Signature
+
+- ECDSA on P-256 with SHA-256. The signing call hashes the message, so do not hash
+  it first.
+- Encode it as **r then s**, 32 big-endian bytes each: 64 bytes, or 86 base64url
+  characters. CryptoKit calls this `rawRepresentation`. Security framework calls
+  return DER, which must be converted.
+- **Use the lower s.** If s is greater than n/2, send n − s instead, where n is
+  `FFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632551`. Apple's
+  APIs return a high s about half the time, and the server refuses it.
+
+### Test vectors
+
+The key is the public example from RFC 6979, appendix A.2.5. Never use it for a
+real device. Signing may be randomized, so check `message` and `public_key` for
+equality, and check signatures by verifying them. A backend test reads this block.
+
+```json test-vectors
+{
+  "private_key_hex": "c9afa9d845ba75166b5c215767b1d6934e50c3db36e89b127b8a622b120f6721",
+  "public_key": "BGD-1LolWp0xyWHrdMY1bWjASbiSO2H6bOZpYi5g8p-2eQP-EAi4vJmkGunpVii8ZPLxsgwtfp9Rd6PClNRGIpk",
+  "canonical_order": "{\"created_at\":\"2026-01-05T14:00:00Z\",\"expires_at\":\"2026-01-05T14:15:00Z\",\"id\":\"6f1c2b1e-8f0a-4c8e-9b57-0d5c1f2a3b4c\",\"limit_price\":\"42.5\",\"mode\":\"paper\",\"pitch_id\":null,\"quantity\":10,\"side\":\"buy\",\"symbol\":\"ACME\"}",
+  "message": "agentic-hedge-fund/signed-action/v1\norder-approval\nAAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8\n6f1c2b1e-8f0a-4c8e-9b57-0d5c1f2a3b4c\ne930434f3b4acf367a948b790c283bb410cf21837a637dc1e70962beb9d02a30\napprove",
+  "message_sha256": "92bdb728959f73edab4989d3961dfdf333a8826d35960f6c7461134c13127d86",
+  "valid_signature": "gw0kjNn_--0VcMp2tJ9RKKifGD61Mq5jGE0NzryJUJsH-FmRREzJqp7VRY4hwoaNVZjv8Kh9li1klauXJLzwBA",
+  "rejected_high_s_signature": "gw0kjNn_--0VcMp2tJ9RKKifGD61Mq5jGE0NzryJUJv4B6Ztu7M2VmEqunHePXlyZ04KvP6aCFePJB8r16Y1TQ"
+}
+```
+
+### Errors
+
+| Status | Code | What the app should do |
+|---|---|---|
+| 403 | `challenge_not_found`, `challenge_expired` | Ask for a new challenge |
+| 409 | `challenge_mismatch` | The content changed: show the new content |
+| 409 | `challenge_used` | Reload the state |
+| 403 | `signature_invalid` | Check the encoding, or pair again if the key was reset |
+| 403 | `device_revoked` | Pair again |
+
+## Orders
+
+| Route | Signature | Purpose |
+|---|---|---|
+| `GET /v1/tickets/{id}` | no | The order and its state |
+| `POST /v1/tickets/{id}/challenge` | no | Start an approval |
+| `POST /v1/tickets/{id}/approve` | **yes** | Approve and try to send the paper order |
+| `POST /v1/tickets/{id}/skip` | no | Decline for good |
+
+| State | Meaning |
+|---|---|
+| `awaiting_decision` | Can be approved or skipped |
+| `expired`, `skipped` | Closed without an order |
+| `approved` | Approved, but the outcome is not known yet. The Mac keeps trying |
+| `submitted` | The paper broker has the order |
+| `rejected` | A risk rule, the broker or a safeguard stopped it. See `reasons` |
+
+If a request to approve fails or times out, **read the ticket before trying again**.
+The approval may have been stored. Other errors are `ticket_not_found` (404),
+`ticket_already_decided`, `ticket_expired` and `kill_switch_on` (409).
+
+After an approval is stored, the Mac checks the risk rules, device, kill switch,
+order contents and expiry again before it sends anything. If the Mac crashes, it
+picks up the approval later and first asks the broker whether it already has the
+order. That makes a second order impossible as long as the broker treats the ticket
+ID as unique.
+
+## Kill switch
+
+| Route | Signature |
+|---|---|
+| `GET /v1/kill-switch` | no |
+| `POST /v1/kill-switch/on` | no |
+| `POST /v1/kill-switch/off/challenge` | no |
+| `POST /v1/kill-switch/off` | **yes** |
+
+While it is on, nothing can be approved, and approved orders that have not been sent
+are rejected for good. It cannot recall an order that the broker already has.
+
+## Screens
+
+| Route | Screen | Returns |
+|---|---|---|
+| `GET /v1/today` | Today | Ideas from the last 24 hours, each with a pitch, an order or both |
+| `GET /v1/pitches/{id}` | Today, Team | A pitch with the scorecards and skeptic memo behind it |
+| `GET /v1/portfolio` | Portfolio | The latest snapshot. Show `as_of`, because it may be old |
+| `GET /v1/team?limit=10` | Team | Track records, and research for the latest pitches |
+| `GET /v1/activity?limit=20` | Activity | Decisions, outcomes and changes, newest first |
+| `GET /v1/trade-counts` | Activity | Trades in the last 7 and 365 days |
+
+An idea with no `ticket` was stopped by the rules, so there is nothing to approve.
+`portfolio_unavailable` (503) means the Mac has no snapshot yet, not that the
+account is empty.
+
+For older activity, pass `next_cursor` back as `cursor` until it is `null`. New
+entries do not shift the pages.
+
+## Preferences
+
+| Route | Signature | Purpose |
+|---|---|---|
+| `GET /v1/preferences` | no | Preferences and risk limits |
+| `POST /v1/preferences/challenge` | no | Start a change that allows more risk |
+| `PUT /v1/preferences` | **only to allow more risk** | Replace all preferences |
+
+Send **every** field, because a missing limit is rejected instead of reset:
+
+```
+PUT /v1/preferences
+{"preferences": {…}, "answer": null}
+```
+
+If this returns `signature_required` (403), post the same `preferences` to
+`/challenge`, show what `loosens` lists, sign, and send the `preferences` from that
+response with `"answer": {"nonce": "…", "signature": "…"}`.
+
+These count as allowing more risk: raising a maximum or a warning level, lowering
+the minimum order or the early-sale warning, removing an exclusion, and lengthening
+the time horizon. So does any change to a setting whose direction nobody has
+declared in `approvals/loosening.py`.
