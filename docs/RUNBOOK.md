@@ -10,7 +10,7 @@ Run every command in `backend/`.
 
    | Setting | Needed | Where it comes from |
    |---|---|---|
-   | `HEDGEFUND_ANTHROPIC_API_KEY` | Yes | Claude Console, with prepaid credit |
+   | `HEDGEFUND_ANTHROPIC_API_KEY` | Unless you [use other models](#use-other-models) | Claude Console, with prepaid credit |
    | `HEDGEFUND_MASSIVE_API_KEY` | Yes | massive.com, free plan |
    | `HEDGEFUND_SEC_CONTACT_EMAIL` | Yes | Any address you read. It is sent to the SEC with every request |
    | `HEDGEFUND_ALPHA_VANTAGE_API_KEY` | No | alphavantage.co, free plan. Adds earnings dates |
@@ -115,6 +115,20 @@ Times follow the Mac's clock. A Mac that was asleep runs the job when it wakes.
   <key>StandardErrorPath</key><string>/Users/YOU/Library/Logs/hedgefund.log</string>
 </dict></plist>
 ```
+
+## Use other models
+
+Agents work with any Claude model in the price table, and with any provider that offers an
+OpenAI-style chat API, including models that run on this Mac.
+
+1. Copy `models.example.toml` to `models.toml` and describe each model: its address, name
+   and prices, from the provider's own pages. The budget relies on those prices.
+2. In `.env`, set `HEDGEFUND_MODELS_FILE=models.toml` and add the keys:
+   `HEDGEFUND_MODEL_API_KEYS='{"example": "your key"}'`.
+3. Set `HEDGEFUND_RESEARCH_MODEL` or `HEDGEFUND_DECISION_MODEL` to the name you chose.
+
+Each provider sees the research it is sent, so read its data policy first. Every model has
+to pass the same checks. A Claude key is needed only while a Claude model is in use.
 
 ## Costs
 

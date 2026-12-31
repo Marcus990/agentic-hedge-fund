@@ -32,6 +32,12 @@ class Settings(BaseSettings):
     index_symbol: Symbol = "VOO"
     """The broad index ETF that picks are measured against."""
 
+    models_file: Path | None = None
+    """Describes models from other providers. See `models.example.toml`."""
+
+    model_api_keys: dict[str, SecretStr] = {}
+    """Keys for those models, by the name that the file uses."""
+
     research_model: str = "claude-sonnet-5-6"
     decision_model: str = "claude-opus-5-6"
     model_timeout_seconds: float = Field(default=300, gt=0)

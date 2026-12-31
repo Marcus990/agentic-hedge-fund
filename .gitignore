@@ -8,6 +8,7 @@
 *.pem
 *.p8
 data/
+backend/models.toml
 logs/
 
 # Python

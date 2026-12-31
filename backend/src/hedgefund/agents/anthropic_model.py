@@ -7,7 +7,7 @@ from typing import Literal
 
 import anthropic
 from anthropic.types import Message, Usage
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel
 
 from hedgefund.agents.model import (
     InvalidOutputError,
@@ -19,14 +19,13 @@ from hedgefund.agents.model import (
     RefusedError,
     RejectedRequestError,
     TruncatedOutputError,
-    render_data,
     render_system,
 )
 from hedgefund.agents.spending import SpendingGuard
+from hedgefund.agents.structured import RawAnswer, answer_schema, ask_until_valid
 from hedgefund.config import Settings
 from hedgefund.domain.spending import TokenUsage
 
-_MAX_ATTEMPTS = 2
 _REQUEST_OVERHEAD_TOKENS = 4_000
 """Allowance for text the API adds itself, such as output format instructions."""
 
@@ -72,21 +71,13 @@ class AnthropicModel:
         output_type: type[Output],
     ) -> ModelResult[Output]:
         system_text = render_system(system)
-        schema = anthropic.transform_schema(output_type)
-        content = render_data(data)
-        total = TokenUsage()
-        problem = ""
-        for _ in range(_MAX_ATTEMPTS):
-            message = self._send(purpose, system_text, content + problem, schema)
-            total += _usage(message.usage)
-            text = _complete_text(message)
-            try:
-                output = output_type.model_validate_json(text)
-            except ValidationError as error:
-                problem = _correction(error)
-            else:
-                return ModelResult(output=output, model=self._profile.model, usage=total)
-        raise InvalidOutputError(f"no valid {output_type.__name__} in {_MAX_ATTEMPTS} attempts")
+        schema = answer_schema(output_type)
+
+        def ask(content: str) -> RawAnswer:
+            message = self._send(purpose, system_text, content, schema)
+            return RawAnswer(_complete_text(message), _usage(message.usage))
+
+        return ask_until_valid(ask, model=self._profile.model, data=data, output_type=output_type)
 
     def _send(self, purpose: str, system: str, content: str, schema: dict[str, object]) -> Message:
         """Send one request, reserving its cost first.
@@ -173,15 +164,3 @@ def _complete_text(message: Message) -> str:
             raise TruncatedOutputError(f"stopped early: {message.stop_reason}")
         case other:
             raise InvalidOutputError(f"unexpected stop reason: {other}")
-
-
-def _correction(error: ValidationError) -> str:
-    """Describe what was wrong without repeating the rejected values."""
-    details = [
-        {"field": ".".join(map(str, item["loc"])), "problem": item["msg"]}
-        for item in error.errors(include_url=False, include_input=False, include_context=False)
-    ]
-    return (
-        "\n\nAn earlier answer to this request was rejected. Answer again and fix these problems:\n"
-        + render_data({"validation_errors": details})
-    )
