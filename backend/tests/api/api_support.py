@@ -19,6 +19,7 @@ from hedgefund.api.readers import AgentRecord, Results, TrackRecord
 from hedgefund.approvals.closing import SilentPosition
 from hedgefund.approvals.encoding import encode_base64url
 from hedgefund.approvals.execution import ExecutionReceipt, RiskVerdict
+from hedgefund.approvals.selling import PlannedSale
 from hedgefund.db.connection import connect
 from hedgefund.db.orders import PositionClosure
 from hedgefund.domain.portfolio import OrderSide, OrderTicket, PortfolioSnapshot
@@ -186,6 +187,40 @@ class FakePositions:
         self.closures.append(closure)
 
 
+@dataclass
+class FakeSales:
+    """Sells at 10 dollars. Its orders are open for an hour."""
+
+    tickets: FakeTickets
+    clock: FakeClock
+    held: dict[str, int] = field(default_factory=lambda: {"HELD": 10})
+    has_price: bool = True
+    is_allowed: bool = True
+
+    def shares_held(self, symbol: str) -> int:
+        return self.held.get(symbol, 0)
+
+    def plan_sale(self, symbol: str, quantity: int) -> PlannedSale | None:
+        if not self.has_price:
+            return None
+        now = self.clock.now()
+        ticket = OrderTicket(
+            symbol=symbol,
+            side=OrderSide.SELL,
+            quantity=quantity,
+            limit_price=Decimal(10),
+            created_at=now,
+            expires_at=now + timedelta(hours=1),
+        )
+        return PlannedSale(ticket=ticket, warnings=("Bought lately.",), is_allowed=self.is_allowed)
+
+    def add_ticket(self, ticket: OrderTicket) -> None:
+        self.tickets.tickets[ticket.id] = ticket
+
+    def tickets_since(self, moment: datetime) -> list[OrderTicket]:
+        return [t for t in self.tickets.tickets.values() if t.created_at >= moment]
+
+
 NO_RESULTS = Results(finished_ideas=0)
 
 
@@ -218,6 +253,7 @@ class Backend:
 
     def __post_init__(self) -> None:
         self.orders = FakeOrders(self.tickets)
+        self.sales = FakeSales(self.tickets, self.clock)
 
     @contextmanager
     def __call__(self) -> Iterator[Dependencies]:
@@ -232,4 +268,5 @@ class Backend:
                 orders=self.orders,
                 performance=self.performance,
                 positions=self.positions,
+                sales=self.sales,
             )

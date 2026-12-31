@@ -199,6 +199,19 @@ POST /v1/positions/ACME/close
 Errors are `position_not_found` (404), `position_still_trades` and `kill_switch_on` (409).
 If the answer is lost, read the portfolio before trying again.
 
+## Sell a holding
+
+`POST /v1/positions/{symbol}/sell` with `{"quantity": 10}` writes down a sell order and
+returns it as `ticket`, with `warnings` to show before the owner decides. It sells nothing
+and needs no signature. The order is then approved or skipped like any other, with
+`/v1/tickets/{id}`, and expires when the market closes.
+
+Only one sell order for each stock can be open. A new one skips an earlier one that waits
+for a decision. The lowest price is 1% below the last one.
+
+Errors are `position_not_found` (404), and `not_enough_shares`, `price_unavailable`,
+`sale_in_progress`, `sale_not_allowed` and `kill_switch_on` (409).
+
 ## Kill switch
 
 | Route | Signature |

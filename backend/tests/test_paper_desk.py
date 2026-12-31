@@ -161,3 +161,26 @@ def test_newest_tickets_come_first(account: Account, now: datetime) -> None:
     second = account.ticket()
     assert account.desk.tickets_since(now) == (second, first)
     assert account.desk.tickets_since(second.created_at) == (second,)
+
+
+def test_a_sale_is_planned_just_below_the_price_and_not_stored(account: Account) -> None:
+    account.desk.submit(account.ticket())
+    assert account.desk.shares_held("ACME") == 49
+    plan = account.desk.plan_sale("ACME", 20)
+    assert plan is not None
+    assert plan.is_allowed
+    ticket = plan.ticket
+    assert (ticket.side, ticket.quantity, ticket.pitch_id) == (OrderSide.SELL, 20, None)
+    assert (ticket.limit_price, ticket.expires_at.hour) == (Decimal("9.90"), 21)
+    assert "The latest purchase was within the last 90 days." in plan.warnings
+    assert account.desk.orders.get_ticket(ticket.id) is None
+
+
+def test_a_sale_needs_a_price_and_never_asks_for_more_than_it(account: Account) -> None:
+    account.desk.submit(account.ticket())
+    account.market.prices["ACME"] = Decimal("0.004")
+    cheap = account.desk.plan_sale("ACME", 1)
+    assert cheap is not None
+    assert cheap.ticket.limit_price == Decimal("0.004")
+    account.market.prices.clear()
+    assert account.desk.plan_sale("ACME", 1) is None

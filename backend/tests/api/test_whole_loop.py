@@ -139,6 +139,32 @@ def test_the_kill_switch_stops_an_order_that_was_ready_to_sign(fund: Fund) -> No
     assert owner.get("/portfolio")["holdings"] == []
 
 
+def test_a_holding_is_sold_only_after_approval(fund: Fund) -> None:
+    owner = fund.pair()
+    owner.approve(owner.get("/today")["ideas"][0]["ticket"]["order"]["id"])
+    cash = Decimal(owner.get("/portfolio")["cash"])
+
+    sale = owner.post("/positions/ACME/sell", {"quantity": 9}).json()
+    order = sale["ticket"]["order"]
+    assert (order["side"], order["quantity"], order["limit_price"]) == ("sell", 9, "19.8")
+    assert "The latest purchase was within the last 90 days." in sale["warnings"]
+    assert order["id"] in {
+        idea["ticket"]["order"]["id"] for idea in owner.get("/today")["ideas"] if idea["ticket"]
+    }
+    assert owner.get("/portfolio")["holdings"][0]["quantity"] == "49"
+
+    assert owner.approve(order["id"]).json()["state"] == "submitted"
+    account = owner.get("/portfolio")
+    assert account["holdings"][0]["quantity"] == "40"
+    assert cash + 170 < Decimal(account["cash"]) < cash + 180  # 9 x 20 dollars, less fees
+    assert owner.post("/positions/ACME/sell", {"quantity": 41}).status_code == HTTPStatus.CONFLICT
+
+    rest = owner.post("/positions/ACME/sell", {"quantity": 40}).json()
+    owner.approve(rest["ticket"]["order"]["id"])
+    assert owner.get("/portfolio")["holdings"] == []
+    assert owner.get("/trade-counts")["last_7_days"] == 3
+
+
 def test_a_company_that_was_bought_out_leaves_the_account(fund: Fund) -> None:
     owner = fund.pair()
     owner.approve(owner.get("/today")["ideas"][0]["ticket"]["order"]["id"])

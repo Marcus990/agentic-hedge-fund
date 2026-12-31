@@ -45,6 +45,7 @@ const CALLS: Record<keyof ApiClient, (client: ApiClient) => Promise<unknown>> = 
   turnKillSwitchOff: (c) => c.turnKillSwitchOff(ANSWER),
   challengePositionClose: (c) => c.challengePositionClose('ACME', '0'),
   closePosition: (c) => c.closePosition('ACME', '0', ANSWER),
+  prepareSale: (c) => c.prepareSale('ACME', 4),
   preferences: (c) => c.preferences(),
   challengePreferences: (c) => c.challengePreferences(PREFERENCES),
   changePreferences: (c) => c.changePreferences(PREFERENCES, null),

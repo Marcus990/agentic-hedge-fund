@@ -13,7 +13,7 @@ export function createClient(fetch: Fetch, connection: Connection) {
   const call = <T>(request: ApiRequest<T>) => send(fetch, connection, request);
   const ticketPath = (id: string) => `/v1/tickets/${encodeURIComponent(id)}`;
 
-  const positionPath = (symbol: string) => `/v1/positions/${encodeURIComponent(symbol)}/close`;
+  const positionPath = (symbol: string) => `/v1/positions/${encodeURIComponent(symbol)}`;
 
   return {
     health: () => call({ method: 'GET', path: '/v1/health', response: schema.Health }),
@@ -60,16 +60,25 @@ export function createClient(fetch: Fetch, connection: Connection) {
     challengePositionClose: (symbol: string, price: string) =>
       call({
         method: 'POST',
-        path: `${positionPath(symbol)}/challenge`,
+        path: `${positionPath(symbol)}/close/challenge`,
         body: { price_per_share: price } satisfies schema.PositionProposal,
         response: schema.PositionChallengeView,
       }),
     closePosition: (symbol: string, price: string, answer: schema.SignedAnswer) =>
       call({
         method: 'POST',
-        path: positionPath(symbol),
+        path: `${positionPath(symbol)}/close`,
         body: { price_per_share: price, answer } satisfies schema.PositionClose,
         response: schema.PositionChange,
+      }),
+
+    /** Only writes the order down. It still needs an approval, like any other order. */
+    prepareSale: (symbol: string, quantity: number) =>
+      call({
+        method: 'POST',
+        path: `${positionPath(symbol)}/sell`,
+        body: { quantity } satisfies schema.SaleRequest,
+        response: schema.SaleView,
       }),
 
     preferences: () =>

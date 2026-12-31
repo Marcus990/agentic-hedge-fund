@@ -383,6 +383,12 @@ export type PreferencesChange = z.infer<typeof PreferencesChange>;
 export const PreferencesProposal = z.object({ preferences: PreferencesContentInput });
 export type PreferencesProposal = z.infer<typeof PreferencesProposal>;
 
+export const SaleRequest = z.object({ quantity: z.int().min(1) });
+export type SaleRequest = z.infer<typeof SaleRequest>;
+
+export const SaleView = z.object({ ticket: TicketView, warnings: z.array(z.string()) });
+export type SaleView = z.infer<typeof SaleView>;
+
 export const TrackRecord = z.object({
   finished_ideas: z.int(),
   unscored_ideas: z.int(),
