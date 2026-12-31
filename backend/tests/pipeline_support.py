@@ -1,0 +1,223 @@
+"""A whole daily run over synthetic sources. Only the network and the models are fake."""
+
+import sqlite3
+from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
+from dataclasses import dataclass, field, replace
+from datetime import date, datetime, timedelta
+from decimal import Decimal
+from typing import Any
+
+import httpx
+
+from agent_desk import FixedClock
+from hedgefund.agents.fake import FakeLanguageModel, RecordedRequest, Reply
+from hedgefund.collectors.finra import FinraShortInterest
+from hedgefund.collectors.http import RateLimiter, SourceClient
+from hedgefund.collectors.sec.companies import COMPANY_TICKERS_URL
+from hedgefund.collectors.sec.events import submissions_url
+from hedgefund.collectors.sec.index import index_url
+from hedgefund.collectors.sec.xbrl import company_facts_url
+from hedgefund.collectors.trends.products import ProductMap
+from hedgefund.config import Settings
+from hedgefund.db.daily_runs import DailyRun
+from hedgefund.db.listings import Listing
+from hedgefund.db.orders import CashMovement, CashReason
+from hedgefund.db.prices import PriceBar, Split
+from hedgefund.pipeline.collection import CollectionPlan
+from hedgefund.pipeline.daily import DailyWork, Team
+from hedgefund.pipeline.desk import PaperDesk
+from hedgefund.pipeline.sources import Sources
+from sec_support import (
+    ACME,
+    FakeEdgar,
+    accession,
+    edgar_client,
+    index_page,
+    index_row,
+    listing_page,
+)
+
+FRIDAY = date(2026, 1, 2)
+LISTING_URL = "https://www.sec.gov/Archives/edgar/daily-index/2026/QTR1/index.json"
+
+
+@dataclass
+class FakeMarket:
+    """Every weekday is a trading day on which each price stays the same."""
+
+    prices: dict[str, Decimal] = field(
+        default_factory=lambda: {"ACME": Decimal(20), "FUND": Decimal(50)}
+    )
+    days_fetched: list[date] = field(default_factory=list)
+
+    def fetch_day(self, day: date) -> tuple[PriceBar, ...]:
+        self.days_fetched.append(day)
+        volume = Decimal(5_000_000)
+        return tuple(
+            PriceBar(symbol, price, price, price, price, volume)
+            for symbol, price in self.prices.items()
+        )
+
+    def fetch_splits(self, since: date) -> tuple[Split, ...]:  # noqa: ARG002
+        return ()
+
+    def fetch_listings(self) -> tuple[Listing, ...]:
+        return (
+            Listing(symbol="ACME", name="Acme Corp", type_code="CS", exchange="XNYS"),
+            Listing(symbol="FUND", name="A Fund", type_code="ETF", exchange="ARCX"),
+        )
+
+
+def _figure(value: int, *, flow: bool) -> dict[str, object]:
+    start = {"start": "2024-10-01"} if flow else {}
+    return start | {
+        "end": "2025-09-30",
+        "val": value,
+        "accn": accession(9),
+        "fy": 2025,
+        "fp": "FY",
+        "form": "10-K",
+        "filed": "2025-11-14",
+    }
+
+
+def edgar_pages() -> dict[str, object]:
+    """Acme's annual figures, and one material agreement filed on Friday."""
+
+    def concept(value: int, *, unit: str = "USD", flow: bool = True) -> dict[str, object]:
+        return {
+            "label": "",
+            "description": None,
+            "units": {unit: [_figure(value, flow=flow)]},
+        }
+
+    figures = {
+        "Assets": concept(1_000_000_000, flow=False),
+        "OperatingIncomeLoss": concept(150_000_000),
+        "NetIncomeLoss": concept(120_000_000),
+        "WeightedAverageNumberOfDilutedSharesOutstanding": concept(80_000_000, unit="shares"),
+    }
+    company = {
+        "cik": f"{ACME.cik:010d}",
+        "entityType": "operating",
+        "sic": "2834",
+        "tickers": ["ACME"],
+        "exchanges": ["NYSE"],
+        "filings": {"recent": {"accessionNumber": [accession(1)], "items": ["1.01"]}},
+    }
+    return {
+        COMPANY_TICKERS_URL: {"0": {"cik_str": ACME.cik, "ticker": "ACME", "title": ACME.name}},
+        company_facts_url(ACME): {"cik": ACME.cik, "facts": {"us-gaap": figures}},
+        submissions_url(ACME.cik): company,
+        LISTING_URL: listing_page(f"master.{FRIDAY:%Y%m%d}.idx"),
+        index_url(FRIDAY): index_page(index_row("8-K", 1, filed="20260102")),
+    }
+
+
+def _fact_id(request: RecordedRequest, metric: str) -> str:
+    facts: Any = request.data["facts"]
+    return next(fact["id"] for fact in facts if fact["metric"].startswith(metric))
+
+
+def evidence(kind: str, fact_id: str, direction: str = "supports") -> dict[str, object]:
+    return {
+        "kind": kind,
+        "direction": direction,
+        "statement": "A synthetic statement",
+        "fact_ids": [fact_id],
+        "numbers": [],
+    }
+
+
+def scorecard(kind: str, metric: str) -> Reply:
+    def reply(request: RecordedRequest) -> Mapping[str, object]:
+        return {
+            "score": 4,
+            "confidence": "0.6",
+            "summary": "A steady business",
+            "evidence": [evidence(kind, _fact_id(request, metric))],
+            "warnings": [],
+            "unknowns": [],
+        }
+
+    return reply
+
+
+def memo(request: RecordedRequest) -> Mapping[str, object]:
+    fact_id = _fact_id(request, "fundamentals.")
+    return {
+        "strongest_case": "Demand may be temporary",
+        "evidence": [evidence("fundamentals", fact_id, "opposes")],
+        "missing_evidence": [],
+        "kill_criteria": ["Revenue shrinks"],
+    }
+
+
+def decision(*refs: str) -> Mapping[str, object]:
+    return {
+        "ideas": [
+            {
+                "symbol": "ACME",
+                "evidence_refs": list(refs),
+                "business": "Makes anvils",
+                "variant_view": "Demand is underestimated",
+                "response_to_skeptic": "Contracts are long",
+                "catalysts": [],
+                "kill_criteria": ["Revenue shrinks"],
+                "unknowns": [],
+                "suggested_weight": "0.05",
+            }
+        ]
+    }
+
+
+ANALYST_REPLIES: tuple[Reply, ...] = (
+    scorecard("fundamentals", "fundamentals."),
+    scorecard("market_event", "sec.8k."),
+    scorecard("market_event", "sec.8k."),
+)
+
+
+class DailyHarness:
+    def __init__(self, database: sqlite3.Connection, now: datetime) -> None:
+        self.database = database
+        self.now = now
+        self.market = FakeMarket()
+        self.edgar = FakeEdgar(edgar_pages())
+        self.analysts = FakeLanguageModel(ANALYST_REPLIES)
+        self.deciders = FakeLanguageModel((memo, decision("fundamentals-1", "filings-1")))
+        self.plan = replace(CollectionPlan(), min_market_symbols=1)
+        self.desk = PaperDesk(database, FixedClock(now), Settings(_env_file=None))
+
+    def deposit(self, amount: int = 20_000) -> None:
+        self.desk.orders.add_cash(
+            CashMovement(reason=CashReason.DEPOSIT, amount=Decimal(amount), occurred_at=self.now)
+        )
+
+    def run(self, *, after: timedelta = timedelta(0)) -> DailyRun:
+        clock = FixedClock(self.now + after)
+        with self._sources(clock) as sources:
+            return DailyWork(
+                self.database,
+                clock,
+                desk=PaperDesk(self.database, clock, Settings(_env_file=None)),
+                sources=sources,
+                team=Team(self.analysts, self.deciders),
+                plan=self.plan,
+            ).run()
+
+    @contextmanager
+    def _sources(self, clock: FixedClock) -> Iterator[Sources]:
+        """Short interest is missing on purpose, because it is optional."""
+        nowhere = httpx.Client(transport=httpx.MockTransport(lambda _: httpx.Response(404)))
+        limiter = RateLimiter(1, 1, monotonic=lambda: 0.0, sleep=lambda _: None)
+        with nowhere, edgar_client(self.edgar) as sec:
+            yield Sources(
+                market=self.market,
+                sec=sec,
+                short_interest=FinraShortInterest(SourceClient(nowhere, limiter), clock),
+                trends=(),
+                products=ProductMap(()),
+                calendar=None,
+            )
