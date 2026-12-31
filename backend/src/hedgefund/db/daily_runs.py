@@ -1,5 +1,6 @@
 """Storage for what each daily run did."""
 
+import os
 import sqlite3
 from datetime import datetime, timedelta
 from enum import StrEnum
@@ -37,6 +38,8 @@ class DailyRun(DomainModel):
     started_at: UtcDatetime
     finished_at: UtcDatetime | None = None
     steps: tuple[Step, ...] = ()
+    process_id: int | None = None
+    """Shows whether an unfinished run is still going."""
 
     @property
     def status(self) -> RunStatus:
@@ -56,15 +59,28 @@ class DailyRunRepository:
     def __init__(self, connection: sqlite3.Connection) -> None:
         self._connection = connection
 
-    def start(self, now: datetime, *, abandoned_after: timedelta) -> DailyRun:
-        """Record a new run. An unfinished run older than `abandoned_after` has crashed."""
-        run = DailyRun(started_at=now)
+    def start(
+        self, now: datetime, *, abandoned_after: timedelta, process_id: int | None = None
+    ) -> DailyRun:
+        """Record a new run, unless another one is still going.
+
+        An unfinished run has crashed if its process is gone. The age limit covers a
+        process number that some other program has taken over since.
+        """
+        run = DailyRun(started_at=now, process_id=process_id)
         with transaction(self._connection):
             row = self._connection.execute(
-                "SELECT max(started_at) AS at FROM daily_runs WHERE finished_at IS NULL"
+                "SELECT body FROM daily_runs WHERE finished_at IS NULL "
+                "ORDER BY started_at DESC, rowid DESC LIMIT 1"
             ).fetchone()
-            if row["at"] is not None and now - datetime.fromisoformat(row["at"]) < abandoned_after:
-                raise RunInProgressError(f"a run started at {row['at']} has not finished")
+            other = None if row is None else DailyRun.model_validate_json(row["body"])
+            if (
+                other is not None
+                and now - other.started_at < abandoned_after
+                and _is_running(other.process_id)
+            ):
+                started = f"{other.started_at:%Y-%m-%d %H:%M} UTC"
+                raise RunInProgressError(f"a run started at {started} has not finished")
             self._connection.execute(
                 "INSERT INTO daily_runs (id, started_at, finished_at, body) VALUES (?, ?, ?, ?)",
                 (str(run.id), run.started_at.isoformat(), None, run.model_dump_json()),
@@ -83,3 +99,15 @@ class DailyRunRepository:
             "SELECT body FROM daily_runs ORDER BY started_at DESC, rowid DESC LIMIT 1"
         ).fetchone()
         return None if row is None else DailyRun.model_validate_json(row["body"])
+
+
+def _is_running(process_id: int | None) -> bool:
+    if process_id is None:
+        return True  # unknown, so be careful
+    try:
+        os.kill(process_id, 0)  # signal 0 only asks whether the process exists
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True

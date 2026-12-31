@@ -1,6 +1,7 @@
 """Runs the steps of a daily run and records how each one went."""
 
 import logging
+import os
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import timedelta
@@ -30,7 +31,9 @@ class RunLog:
     def __init__(self, repository: DailyRunRepository, clock: Clock) -> None:
         self._repository = repository
         self._clock = clock
-        self._run = repository.start(clock.now(), abandoned_after=ABANDONED_AFTER)
+        self._run = repository.start(
+            clock.now(), abandoned_after=ABANDONED_AFTER, process_id=os.getpid()
+        )
 
     @property
     def run(self) -> DailyRun:
@@ -62,6 +65,14 @@ class RunLog:
         except Exception as error:  # a step may fail in any way, and each is recorded
             _log.exception("step %s failed", name)
             status, detail = StepStatus.FAILED, describe(error)
+        except BaseException:  # Ctrl-C. Close the run, so that it can start again at once.
+            self._add_step(name, StepStatus.FAILED, "stopped before it finished", required=required)
+            self.finish()
+            raise
+        self._add_step(name, status, detail, required=required)
+        return result
+
+    def _add_step(self, name: str, status: StepStatus, detail: str, *, required: bool) -> None:
         step = Step(
             name=name,
             status=status,
@@ -70,7 +81,6 @@ class RunLog:
             finished_at=self._clock.now(),
         )
         self._save(steps=(*self._run.steps, step))
-        return result
 
     def _save(self, **changes: object) -> None:
         self._run = self._run.model_copy(update=changes)

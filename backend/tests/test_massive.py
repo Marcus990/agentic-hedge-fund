@@ -1,6 +1,7 @@
 import json
 import sqlite3
 from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 
@@ -10,6 +11,7 @@ from pydantic import SecretStr
 
 from hedgefund.collectors.http import RateLimiter, SourceClient, SourceError
 from hedgefund.collectors.massive import (
+    GIVE_UP_AFTER,
     IncompleteDayError,
     MassiveClient,
     PriceBackfill,
@@ -195,9 +197,12 @@ def test_free_plan_limiter_can_be_built() -> None:
     assert isinstance(free_plan_limiter(), RateLimiter)
 
 
+@dataclass
 class FixedClock:
+    later: timedelta = timedelta(0)
+
     def now(self) -> datetime:
-        return SATURDAY_NOON
+        return SATURDAY_NOON + self.later
 
 
 class FakeMarket:
@@ -224,8 +229,10 @@ def prices(database: sqlite3.Connection) -> PriceRepository:
     return PriceRepository(database)
 
 
-def make_backfill(market: FakeMarket, prices: PriceRepository) -> PriceBackfill:
-    return PriceBackfill(market, prices, FixedClock(), min_symbols=5)
+def make_backfill(
+    market: FakeMarket, prices: PriceRepository, later: timedelta = timedelta(0)
+) -> PriceBackfill:
+    return PriceBackfill(market, prices, FixedClock(later), min_symbols=5)
 
 
 def failure(kind: type[SourceError]) -> SourceError:
@@ -320,3 +327,21 @@ def test_listings_follow_every_page_and_skip_unusual_tickers() -> None:
 def test_an_unreliable_list_is_an_error(page: object) -> None:
     with pytest.raises(SourceError):
         make_client(lambda _: httpx.Response(200, json=page)).fetch_listings()
+
+
+@pytest.mark.parametrize("outcome", [4, failure(IncompleteDayError)])
+def test_a_day_that_stays_partial_is_left_out(
+    prices: PriceRepository, outcome: int | Exception
+) -> None:
+    market = FakeMarket(d2025_06_04=outcome)
+    make_backfill(market, prices).run(MONDAY)
+    almost = make_backfill(market, prices, GIVE_UP_AFTER - timedelta(seconds=1)).run(MONDAY)
+    assert almost.pending == (WEDNESDAY,)
+    assert make_backfill(market, prices, GIVE_UP_AFTER).run(MONDAY).closed == (WEDNESDAY,)
+
+
+def test_the_newest_day_is_never_given_up(prices: PriceRepository) -> None:
+    market = FakeMarket(d2025_06_06=4)
+    make_backfill(market, prices).run(MONDAY)
+    report = make_backfill(market, prices, timedelta(hours=60)).run(MONDAY)
+    assert FRIDAY in report.pending

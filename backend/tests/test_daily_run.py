@@ -1,11 +1,12 @@
 import sqlite3
+from collections.abc import Mapping
 from datetime import UTC, datetime, timedelta
 
 import httpx
 import pytest
 
 from hedgefund.agents.fake import FakeLanguageModel
-from hedgefund.agents.model import BudgetExceededError
+from hedgefund.agents.model import BudgetExceededError, ModelTimeoutError
 from hedgefund.collectors.sec.xbrl import company_facts_url
 from hedgefund.db.daily_runs import DailyRun, RunStatus, StepStatus
 from hedgefund.db.prices import PriceRepository
@@ -129,3 +130,40 @@ def test_splits_are_always_requested_from_the_first_stored_day(harness: DailyHar
     harness.run(after=timedelta(days=20))
     first = PriceRepository(harness.database).earliest_day()
     assert harness.market.splits_since[-1] == first
+
+
+def out_of_order(_: object) -> dict[str, object]:
+    raise ModelTimeoutError("the model took too long")
+
+
+def test_a_silent_manager_fails_the_run_and_the_work_is_done_again(harness: DailyHarness) -> None:
+    harness.deciders = FakeLanguageModel((memo, out_of_order))
+    run = harness.run()
+    assert run.status is RunStatus.FAILED
+    assert "took too long" in failures(run)["portfolio manager"]
+
+    harness.analysts = FakeLanguageModel(ANALYST_REPLIES)
+    harness.deciders = FakeLanguageModel((memo, decision("fundamentals-1", "filings-1")))
+    harness.run(after=timedelta(minutes=30))
+    assert len(harness.desk.tickets_since(harness.now)) == 1
+
+
+@pytest.mark.parametrize("silent", ["analysts", "skeptic"])
+def test_a_silent_agent_is_reported(harness: DailyHarness, silent: str) -> None:
+    if silent == "analysts":
+        harness.analysts = FakeLanguageModel([out_of_order] * 3)
+    else:
+        harness.deciders = FakeLanguageModel([out_of_order])
+    assert "no answer from the model" in failures(harness.run())[silent]
+    assert harness.desk.research.symbols_studied_since(harness.now) == frozenset()
+
+
+def test_a_pitch_without_a_price_is_not_lost(harness: DailyHarness) -> None:
+    def halt(request: object) -> Mapping[str, object]:  # noqa: ARG001
+        harness.database.execute("DELETE FROM price_bars WHERE symbol = 'ACME'")
+        return decision("fundamentals-1", "filings-1")
+
+    harness.deciders = FakeLanguageModel((memo, halt))
+    run = harness.run()
+    assert "ACME: not sized" in run.steps[-1].detail
+    assert harness.desk.research.symbols_studied_since(harness.now) == frozenset()
