@@ -3,13 +3,13 @@ import { useAction } from '@/hooks/use-action';
 import { useFaceIdIsAvailable } from '@/hooks/use-face-id';
 import { usePairedSession, useSession } from '@/session';
 
-export default function ConnectionScreen() {
+export default function SettingsScreen() {
   const { unpair } = useSession();
   const { baseUrl, isRevoked } = usePairedSession();
   const faceIdIsAvailable = useFaceIdIsAvailable();
   const { run, isBusy, error } = useAction(unpair);
   return (
-    <Screen title="Your Mac">
+    <Screen title="Settings">
       {isRevoked && (
         <Notice tone="caution" title="This phone is no longer paired">
           Your Mac does not accept it any more. Unpair it here, then pair it again.
