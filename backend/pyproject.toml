@@ -6,6 +6,7 @@ requires-python = ">=3.13"
 dependencies = [
     "anthropic>=2.25,<3",
     "cryptography>=44",
+    "defusedxml>=0.7.1",
     "fastapi>=0.115",
     "httpx>=0.28",
     "pydantic>=2.10",
@@ -20,6 +21,7 @@ dev = [
     "pytest>=8.3",
     "pytest-cov>=6.0",
     "ruff>=0.9",
+    "types-defusedxml>=0.7",
 ]
 moomoo = ["moomoo-api>=10.2"]
 

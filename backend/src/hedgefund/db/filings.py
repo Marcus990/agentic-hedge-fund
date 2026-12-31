@@ -3,13 +3,14 @@
 import sqlite3
 from collections.abc import Iterable
 from datetime import date, datetime
+from decimal import Decimal
 from enum import StrEnum
 from typing import Annotated
 
 from pydantic import Field, StringConstraints
 
 from hedgefund.db.connection import transaction
-from hedgefund.domain.base import DomainModel, NonEmptyStr, Symbol
+from hedgefund.domain.base import DomainModel, NonEmptyStr, Price, Symbol
 
 
 class FilingKind(StrEnum):
@@ -22,16 +23,50 @@ class FilingKind(StrEnum):
     ACTIVIST_STAKE = "13D"
 
 
+AccessionNumber = Annotated[str, StringConstraints(pattern=r"^\d{10}-\d{2}-\d{6}$")]
+Cik = Annotated[int, Field(gt=0)]
+
+
 class Filing(DomainModel):
-    accession_number: Annotated[str, StringConstraints(pattern=r"^\d{10}-\d{2}-\d{6}$")]
+    accession_number: AccessionNumber
     symbol: Symbol
-    cik: Annotated[int, Field(gt=0)]
+    cik: Cik
     kind: FilingKind
     form: NonEmptyStr
     filed_on: date
     public_on: date
     """The later of the filing date and the day the index listed it."""
     path: Annotated[str, StringConstraints(pattern=r"^edgar/data/\d+/[\d-]+\.txt$")]
+
+
+class InsiderOwner(DomainModel):
+    cik: Cik
+    name: NonEmptyStr
+    roles: tuple[NonEmptyStr, ...]
+
+
+class InsiderPurchase(DomainModel):
+    """One open-market purchase of shares."""
+
+    traded_on: date
+    shares: Annotated[Decimal, Field(gt=0, allow_inf_nan=False)]
+    price: Price
+    indirect: bool
+    """Held through someone else, such as a fund or a spouse."""
+
+
+class InsiderReport(DomainModel):
+    """The part of a Form 4 that matters for insider buying."""
+
+    accession_number: AccessionNumber
+    issuer_cik: Cik
+    filed_on: date
+    public_on: date
+    period_of_report: date
+    is_amendment: bool
+    amends_filed_on: date | None = None
+    owners: Annotated[tuple[InsiderOwner, ...], Field(min_length=1)]
+    purchases: tuple[InsiderPurchase, ...] = ()
 
 
 Followed = tuple[Symbol, int]
@@ -107,3 +142,30 @@ class FilingRepository:
             "WHERE accession_number = ? AND symbol = ?",
             (processed_at, last_error, filing.accession_number, filing.symbol),
         )
+
+
+class InsiderReportRepository:
+    def __init__(self, connection: sqlite3.Connection) -> None:
+        self._connection = connection
+
+    def add(self, report: InsiderReport) -> None:
+        """Store a report. A filing never changes, so storing it again does nothing."""
+        self._connection.execute(
+            "INSERT INTO sec_insider_reports (accession_number, issuer_cik, public_on, report) "
+            "VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING",
+            (
+                report.accession_number,
+                report.issuer_cik,
+                report.public_on.isoformat(),
+                report.model_dump_json(),
+            ),
+        )
+
+    def for_issuer(self, cik: int) -> tuple[InsiderReport, ...]:
+        """Every stored report about a company, oldest first."""
+        rows = self._connection.execute(
+            "SELECT report FROM sec_insider_reports WHERE issuer_cik = ? "
+            "ORDER BY public_on, accession_number",
+            (cik,),
+        )
+        return tuple(InsiderReport.model_validate_json(row["report"]) for row in rows)
