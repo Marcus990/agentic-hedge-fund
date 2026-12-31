@@ -1,0 +1,221 @@
+# Reviewed links from products to the listed companies that own them.
+#
+# To add or renew one, check the seller or publisher and the ticker against public
+# sources, list those pages under `references`, and set `valid_from` to the day you
+# checked. `valid_to` is the last day before the link must be checked again.
+# Lower `confidence` when ownership is shared or indirect. Below 0.8 names no stock.
+#
+# Starter set checked 2026-12-31: App Store sellers, Steam publishers, and Wikipedia's
+# owner and ticker entries.
+
+[[products]]
+name = "Airbnb"
+company = "Airbnb, Inc."
+symbol = "ABNB"
+confidence = "0.95"
+valid_from = 2026-12-31
+valid_to = 2027-12-31
+references = [
+    "https://apps.apple.com/us/app/id401626263",
+    "https://en.wikipedia.org/wiki/Airbnb",
+]
+tracked = [
+    { source = "apple_charts", item = "401626263" },
+    { source = "wikipedia", item = "Airbnb" },
+]
+
+[[products]]
+name = "DoorDash"
+company = "DoorDash, Inc."
+symbol = "DASH"
+confidence = "0.95"
+valid_from = 2026-12-31
+valid_to = 2027-12-31
+references = [
+    "https://apps.apple.com/us/app/id719972451",
+    "https://en.wikipedia.org/wiki/DoorDash",
+]
+tracked = [
+    { source = "apple_charts", item = "719972451" },
+    { source = "wikipedia", item = "DoorDash" },
+]
+
+[[products]]
+name = "Duolingo"
+company = "Duolingo, Inc."
+symbol = "DUOL"
+confidence = "0.95"
+valid_from = 2026-12-31
+valid_to = 2027-12-31
+references = [
+    "https://apps.apple.com/us/app/id570060128",
+    "https://en.wikipedia.org/wiki/Duolingo",
+]
+tracked = [
+    { source = "apple_charts", item = "570060128" },
+    { source = "wikipedia", item = "Duolingo" },
+]
+
+[[products]]
+name = "Netflix"
+company = "Netflix, Inc."
+symbol = "NFLX"
+confidence = "0.95"
+valid_from = 2026-12-31
+valid_to = 2027-12-31
+references = [
+    "https://apps.apple.com/us/app/id363590051",
+    "https://en.wikipedia.org/wiki/Netflix,_Inc.",
+]
+tracked = [
+    { source = "apple_charts", item = "363590051" },
+    { source = "wikipedia", item = "Netflix" },
+]
+
+[[products]]
+name = "Pinterest"
+company = "Pinterest, Inc."
+symbol = "PINS"
+confidence = "0.95"
+valid_from = 2026-12-31
+valid_to = 2027-12-31
+references = [
+    "https://apps.apple.com/us/app/id429047995",
+    "https://en.wikipedia.org/wiki/Pinterest",
+]
+tracked = [
+    { source = "apple_charts", item = "429047995" },
+    { source = "wikipedia", item = "Pinterest" },
+]
+
+[[products]]
+name = "Reddit"
+company = "Reddit, Inc."
+symbol = "RDDT"
+confidence = "0.95"
+valid_from = 2026-12-31
+valid_to = 2027-12-31
+references = [
+    "https://apps.apple.com/us/app/id1064216828",
+    "https://en.wikipedia.org/wiki/Reddit",
+]
+tracked = [
+    { source = "apple_charts", item = "1064216828" },
+    { source = "wikipedia", item = "Reddit" },
+]
+
+[[products]]
+name = "Roblox"
+company = "Roblox Corporation"
+symbol = "RBLX"
+confidence = "0.95"
+valid_from = 2026-12-31
+valid_to = 2027-12-31
+references = [
+    "https://apps.apple.com/us/app/id431946152",
+    "https://en.wikipedia.org/wiki/Roblox_Corporation",
+]
+tracked = [
+    { source = "apple_charts", item = "431946152" },
+    { source = "wikipedia", item = "Roblox" },
+]
+
+[[products]]
+name = "Snapchat"
+company = "Snap Inc."
+symbol = "SNAP"
+confidence = "0.95"
+valid_from = 2026-12-31
+valid_to = 2027-12-31
+references = [
+    "https://apps.apple.com/us/app/id447188370",
+    "https://en.wikipedia.org/wiki/Snap_Inc.",
+]
+tracked = [
+    { source = "apple_charts", item = "447188370" },
+    { source = "wikipedia", item = "Snapchat" },
+]
+
+[[products]]
+name = "Spotify"
+company = "Spotify Technology S.A."
+symbol = "SPOT"
+confidence = "0.95"
+valid_from = 2026-12-31
+valid_to = 2027-12-31
+references = [
+    "https://apps.apple.com/us/app/id324684580",
+    "https://en.wikipedia.org/wiki/Spotify",
+]
+tracked = [
+    { source = "apple_charts", item = "324684580" },
+    { source = "wikipedia", item = "Spotify" },
+]
+
+[[products]]
+name = "Uber"
+company = "Uber Technologies, Inc."
+symbol = "UBER"
+confidence = "0.95"
+valid_from = 2026-12-31
+valid_to = 2027-12-31
+references = [
+    "https://apps.apple.com/us/app/id368677368",
+    "https://en.wikipedia.org/wiki/Uber",
+]
+tracked = [
+    { source = "apple_charts", item = "368677368" },
+    { source = "wikipedia", item = "Uber" },
+]
+
+[[products]]
+name = "Grand Theft Auto V"
+company = "Take-Two Interactive Software, Inc."
+symbol = "TTWO"
+confidence = "0.9"
+valid_from = 2026-12-31
+valid_to = 2027-12-31
+references = [
+    "https://store.steampowered.com/app/271590",
+    "https://store.steampowered.com/app/3240220",
+    "https://en.wikipedia.org/wiki/Rockstar_Games",
+    "https://en.wikipedia.org/wiki/Take-Two_Interactive",
+]
+tracked = [
+    { source = "steam", item = "271590" },
+    { source = "steam", item = "3240220" },
+    { source = "wikipedia", item = "Grand_Theft_Auto_V" },
+]
+
+[[products]]
+name = "Red Dead Redemption 2"
+company = "Take-Two Interactive Software, Inc."
+symbol = "TTWO"
+confidence = "0.9"
+valid_from = 2026-12-31
+valid_to = 2027-12-31
+references = [
+    "https://store.steampowered.com/app/1174180",
+    "https://en.wikipedia.org/wiki/Rockstar_Games",
+    "https://en.wikipedia.org/wiki/Take-Two_Interactive",
+]
+tracked = [
+    { source = "steam", item = "1174180" },
+    { source = "wikipedia", item = "Red_Dead_Redemption_2" },
+]
+
+[[products]]
+name = "Sid Meier's Civilization VI"
+company = "Take-Two Interactive Software, Inc."
+symbol = "TTWO"
+confidence = "0.9"
+valid_from = 2026-12-31
+valid_to = 2027-12-31
+references = [
+    "https://store.steampowered.com/app/289070",
+    "https://en.wikipedia.org/wiki/2K_(company)",
+    "https://en.wikipedia.org/wiki/Take-Two_Interactive",
+]
+tracked = [
+    { source = "steam", item = "289070" },
+]

@@ -38,6 +38,13 @@ cd backend
 uv run ruff format --check . && uv run ruff check . && uv run mypy && uv run pytest
 ```
 
+For the iPhone app, with the Node version in `mobile/.nvmrc`:
+
+```bash
+cd mobile
+npm ci && npm run check
+```
+
 ## Safety rules that reviews must enforce
 
 - No code path may place a live order. `OrderTicket` accepts paper mode only.

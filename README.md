@@ -38,4 +38,12 @@ cp .env.example .env   # add your own keys; this file is never committed
 uv run pytest
 ```
 
+The iPhone app needs Node 24 (or 22.13 and later):
+
+```bash
+cd mobile
+npm ci
+npm run check
+```
+
 See [CONTRIBUTING.md](CONTRIBUTING.md) for how changes are made.
