@@ -21,6 +21,8 @@ export type Fetch = (
 export interface Connection {
   baseUrl: string;
   token: string | null;
+  /** Called when the Mac no longer accepts the token, whichever request finds out. */
+  onPairingLost?: () => void;
 }
 
 export interface ApiRequest<T> {
@@ -38,7 +40,7 @@ export interface ApiRequest<T> {
  */
 export async function send<T>(
   fetch: Fetch,
-  { baseUrl, token }: Connection,
+  { baseUrl, token, onPairingLost }: Connection,
   request: ApiRequest<T>,
 ): Promise<T> {
   const headers: Record<string, string> = {
@@ -63,7 +65,11 @@ export async function send<T>(
       return { status: response.status, ok: response.ok, text: await response.text() };
     },
   );
-  if (!ok) throw refusal(status, text);
+  if (!ok) {
+    const error = refusal(status, text);
+    if (error.needsPairing) onPairingLost?.();
+    throw error;
+  }
   if (request.response === undefined) return undefined as T;
   const parsed = request.response.safeParse(parseJson(text));
   if (!parsed.success) {
