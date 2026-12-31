@@ -18,6 +18,7 @@ from fastapi.testclient import TestClient
 from hedgefund.api.app import create_app
 from hedgefund.config import Settings
 from hedgefund.db.connection import connect
+from hedgefund.db.dividends import Dividend
 from hedgefund.db.migrate import migrate
 from hedgefund.db.prices import PriceBar, PriceRepository
 from hedgefund.pipeline.cli import main
@@ -163,3 +164,32 @@ def test_a_company_that_was_bought_out_leaves_the_account(fund: Fund) -> None:
     assert (account["holdings"], Decimal(account["cash"])) == ([], cash + 4900)
     assert owner.get("/trade-counts")["last_7_days"] == 0
     assert owner.get("/trade-counts")["last_365_days"] == 1  # the purchase alone
+
+
+def test_three_months_later_the_dividend_and_the_results_are_there(fund: Fund) -> None:
+    owner = fund.pair()
+    owner.approve(owner.get("/today")["ideas"][0]["ticket"]["order"]["id"])
+    cash = Decimal(owner.get("/portfolio")["cash"])
+    assert all(record["finished_ideas"] == 0 for record in owner.get("/team")["track_records"])
+
+    started = fund.clock.now()
+    fund.clock.advance(days=100)
+    ex_date = started.date() + timedelta(days=30)
+    with closing(connect(fund.settings.database_path)) as connection:
+        harness = DailyHarness(connection, fund.clock.now())
+        harness.market.prices[fund.settings.index_symbol] = Decimal(500)
+        harness.market.dividends = (
+            Dividend(id="d", symbol="ACME", ex_date=ex_date, pay_date=ex_date, amount=Decimal(1)),
+        )
+        harness.run()
+
+    assert Decimal(owner.get("/portfolio")["cash"]) == cash + Decimal("41.65")  # 49 x 85 cents
+    assert "dividend_paid" in {item["kind"] for item in owner.get("/activity")["items"]}
+    team = owner.get("/team")
+    approved = next(r for r in team["track_records"] if r["name"] == "Ideas you approved")
+    assert approved["finished_ideas"] == 1
+    liked = {r["agent"]: r["liked"] for r in team["agent_records"]}
+    # The price stood still, so the result is the dividend: 85 cents on 20 dollars.
+    assert Decimal(liked["fundamentals"]["average_return"]) == Decimal("0.0425")
+    assert Decimal(liked["fundamentals"]["index_return"]) == 0
+    assert liked["trend_scout"]["finished_ideas"] == 0
