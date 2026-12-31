@@ -28,7 +28,9 @@ type SessionState =
 
 interface SessionContextValue {
   state: SessionState;
-  vault: KeyVault;
+  faceIdIsAvailable: () => boolean;
+  /** Asks for Face ID, then signs. */
+  sign: KeyVault['sign'];
   pair: (input: PairingInput) => Promise<void>;
   /** Forgets the Mac and destroys the key. Tells the Mac first, if it can be reached. */
   unpair: () => Promise<void>;
@@ -72,7 +74,8 @@ export function SessionProvider({
   const value = useMemo<SessionContextValue>(
     () => ({
       state,
-      vault,
+      faceIdIsAvailable: () => vault.isAvailable(),
+      sign: (message, prompt) => vault.sign(message, prompt),
       pair: async (input) => open(await pairPhone({ fetch, vault, connections }, input)),
       unpair: async () => {
         if (state.status !== 'paired') return;

@@ -32,6 +32,6 @@ export function useAction<A extends unknown[]>(action: (...args: A) => Promise<v
   return { run, isBusy, error };
 }
 
-function messageOf(reason: unknown): string {
+export function messageOf(reason: unknown): string {
   return reason instanceof Error ? reason.message : 'Something went wrong. Try again.';
 }

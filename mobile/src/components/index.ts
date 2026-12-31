@@ -4,3 +4,5 @@ export { Card } from './Card';
 export { Notice } from './Notice';
 export { Screen } from './Screen';
 export { TextField } from './TextField';
+export { DetailRow } from './DetailRow';
+export { SessionNotice } from './SessionNotice';
