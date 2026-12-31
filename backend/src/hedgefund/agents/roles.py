@@ -17,7 +17,8 @@ from hedgefund.domain.research import AgentRole, Evidence, EvidenceKind, Fact
 class FactRule:
     """Facts an agent may read, and the kind of evidence they can back.
 
-    Names are shell-style patterns. Tying the kind to the source stops an agent
+    Names are shell-style patterns that must match what the collectors write, which
+    `tests/test_role_contracts.py` checks. Tying the kind to the source stops an agent
     from presenting news as if it came from a filing. A rule without a kind gives
     context, such as a price, that may be cited only beside a fact that has one.
     """
@@ -97,27 +98,28 @@ ANALYSTS = (
     _analyst(
         AgentRole.FUNDAMENTALS,
         FactRule("sec", "fundamentals.*", EvidenceKind.FUNDAMENTALS),
-        FactRule("sec", "report.*", EvidenceKind.FUNDAMENTALS),
-        FactRule("massive", "price.*"),
+        FactRule("sec", "sec.report"),
+        FactRule("massive", "*"),
         hidden_metrics=_OPINIONS,
     ),
     _analyst(
         AgentRole.FILINGS,
-        FactRule("sec", "insider.*", EvidenceKind.INSIDER_ACTIVITY),
-        FactRule("sec", "ownership.*", EvidenceKind.MARKET_EVENT),
-        FactRule("sec", "event.*", EvidenceKind.MARKET_EVENT),
+        FactRule("sec", "insiders.*", EvidenceKind.INSIDER_ACTIVITY),
+        FactRule("sec", "sec.13d", EvidenceKind.MARKET_EVENT),
+        FactRule("sec", "sec.8k.*", EvidenceKind.MARKET_EVENT),
+        FactRule("sec", "sec.report"),
     ),
     _analyst(
         AgentRole.CATALYST,
-        FactRule("sec", "event.*", EvidenceKind.MARKET_EVENT),
-        FactRule("alpha_vantage", "earnings.*", EvidenceKind.MARKET_EVENT),
-        FactRule("finnhub", "news.*", EvidenceKind.MARKET_EVENT),
+        FactRule("sec", "sec.8k.*", EvidenceKind.MARKET_EVENT),
+        FactRule("sec", "sec.report"),
+        FactRule("alpha_vantage", "*", EvidenceKind.MARKET_EVENT),
     ),
     _analyst(
         AgentRole.TREND_SCOUT,
-        FactRule("apple", "app.*", EvidenceKind.PRODUCT_DEMAND),
-        FactRule("steam", "players.*", EvidenceKind.PRODUCT_DEMAND),
-        FactRule("wikipedia", "views.*", EvidenceKind.PRODUCT_DEMAND),
+        FactRule("apple_charts", "*", EvidenceKind.PRODUCT_DEMAND),
+        FactRule("steam", "*", EvidenceKind.PRODUCT_DEMAND),
+        FactRule("wikipedia", "*", EvidenceKind.PRODUCT_DEMAND),
     ),
     _analyst(
         AgentRole.CREATOR_CROWD,

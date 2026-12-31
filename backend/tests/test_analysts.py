@@ -40,7 +40,9 @@ def revenue(now: datetime, **changes: Any) -> Fact:
 
 
 def new_ceo(now: datetime) -> Fact:
-    return make_fact(now, id="event", source="sec", metric="event.8k", value=None, text="New CEO")
+    return make_fact(
+        now, id="event", source="sec", metric="sec.8k.item_5.02", value=None, text="New CEO"
+    )
 
 
 def answer(**changes: Any) -> dict[str, Any]:
@@ -93,7 +95,7 @@ def test_no_relevant_facts_means_no_model_call(
         make_fact(now, source="unlisted"),
         revenue(now, id="other", symbol="OTHER"),
         revenue(now, id="late", published_at=now + timedelta(seconds=1)),
-        make_fact(now, id="price", source="massive", metric="price.close"),
+        make_fact(now, id="price", source="massive", metric="close"),
     ]
     assert isinstance(ask(desk, role, irrelevant), Skipped)
     assert desk.model.requests == []
@@ -140,7 +142,7 @@ def test_other_filings_do_not_count_as_insider_buying(desk: Desk, now: datetime)
 
 
 def test_a_price_alone_is_not_fundamental_evidence(desk: Desk, now: datetime) -> None:
-    facts = [revenue(now), make_fact(now, id="price", source="massive", metric="price.close")]
+    facts = [revenue(now), make_fact(now, id="price", source="massive", metric="close")]
     alone = evidence(statement="It is cheap", fact_ids=["price"], numbers=[])
     outcome = ask(desk, FUNDAMENTALS, facts, answer(evidence=[alone]))
     assert isinstance(outcome, Rejected)
@@ -200,7 +202,9 @@ def test_malicious_text_cannot_change_outputs_or_facts(
 ) -> None:
     """Even a model that obeys the attack gets nothing accepted."""
     facts = FactRepository(database)
-    report = revenue(now, id="report", metric="report.risk", value=None, unit=None, text=ATTACK)
+    report = revenue(
+        now, id="report", metric="fundamentals.note", value=None, unit=None, text=ATTACK
+    )
     facts.add_many([revenue(now), report])
     outcome = ask(desk, FUNDAMENTALS, list(facts.for_symbol("ACME", known_by=now)), obeyed)
     assert isinstance(outcome, Rejected)
