@@ -1,9 +1,12 @@
 """Application settings, read from the environment or a local `.env` file."""
 
+from decimal import Decimal
 from pathlib import Path
 
-from pydantic import SecretStr
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+from hedgefund.domain.base import Money
 
 
 class Settings(BaseSettings):
@@ -22,3 +25,9 @@ class Settings(BaseSettings):
     massive_api_key: SecretStr | None = None
     alpha_vantage_api_key: SecretStr | None = None
     anthropic_api_key: SecretStr | None = None
+
+    research_model: str = "claude-sonnet-5-6"
+    decision_model: str = "claude-opus-5-6"
+    model_timeout_seconds: float = Field(default=300, gt=0)
+    model_daily_budget_usd: Money = Decimal(3)
+    model_monthly_budget_usd: Money = Decimal(30)
