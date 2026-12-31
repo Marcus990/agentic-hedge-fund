@@ -7,8 +7,10 @@ from hedgefund.api.dependencies import Dependencies, DependencyProvider
 from hedgefund.clock import Clock
 from hedgefund.config import Settings
 from hedgefund.db.connection import connect
+from hedgefund.db.dividends import DividendRepository
 from hedgefund.db.prices import PriceRepository
 from hedgefund.pipeline.desk import PaperDesk
+from hedgefund.pipeline.dividends import DividendBook
 from hedgefund.pipeline.performance import StoredPerformance
 
 
@@ -19,6 +21,7 @@ def api_dependencies(settings: Settings, clock: Clock) -> DependencyProvider:
     def provide() -> Iterator[Dependencies]:
         with closing(connect(settings.database_path)) as connection:
             desk = PaperDesk(connection, clock, settings)
+            prices = PriceRepository(connection)
             yield Dependencies(
                 connection=connection,
                 clock=clock,
@@ -31,7 +34,8 @@ def api_dependencies(settings: Settings, clock: Clock) -> DependencyProvider:
                 performance=StoredPerformance(
                     desk.orders,
                     desk.research,
-                    PriceRepository(connection),
+                    prices,
+                    DividendBook(DividendRepository(connection), desk.orders, prices),
                     index_symbol=settings.index_symbol,
                 ),
             )

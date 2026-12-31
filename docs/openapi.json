@@ -1321,7 +1321,8 @@
           "kill_switch_on",
           "kill_switch_off",
           "preferences_changed",
-          "position_closed"
+          "position_closed",
+          "dividend_paid"
         ],
         "title": "ActivityKind"
       },

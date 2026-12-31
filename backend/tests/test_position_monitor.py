@@ -7,11 +7,13 @@ import pytest
 
 from agent_desk import FixedClock
 from hedgefund.broker.market import SecurityProfile
+from hedgefund.db.dividends import Dividend, DividendRepository
 from hedgefund.db.orders import CashMovement, CashReason, Mark, OrderRepository
 from hedgefund.db.prices import PriceBar, PriceRepository, Split
 from hedgefund.db.research import ResearchRepository
 from hedgefund.domain.portfolio import AssetKind, OrderSide, OrderTicket, PortfolioSnapshot
 from hedgefund.domain.records import ResearchRun
+from hedgefund.pipeline.dividends import DividendBook
 from hedgefund.pipeline.monitor import PositionMonitor
 from hedgefund.risk.context import RiskPolicy
 from trade_factories import make_pitch
@@ -36,6 +38,7 @@ class Fund:
         self.orders = OrderRepository(database)
         self.research = ResearchRepository(database)
         self.prices = PriceRepository(database)
+        self.dividends = DividendRepository(database)
         self.orders.add_cash(
             CashMovement(reason=CashReason.DEPOSIT, amount=Decimal(10_000), occurred_at=now)
         )
@@ -86,6 +89,7 @@ class Fund:
             self.prices,
             Directory(),
             FixedClock(self.now + after),
+            dividends=DividendBook(self.dividends, self.orders, self.prices),
             policy=RiskPolicy(core_symbols=frozenset({"INDX"})),
             index_symbol="INDX",
         )
@@ -158,3 +162,21 @@ def test_the_planned_review_repeats_the_reasons_to_sell(fund: Fund) -> None:
 
 def test_an_account_without_picks_needs_no_review(fund: Fund) -> None:
     assert fund.monitor().reviews(fund.account()) == {}
+
+
+def test_dividends_count_for_the_picks_and_for_the_index(fund: Fund) -> None:
+    fund.trade("ACME", 100, 10)
+    fund.index_closes(TUESDAY, 100)
+    account = fund.account(ACME=10)
+
+    def pay(symbol: str) -> None:
+        amount = Decimal(1 if symbol == "ACME" else 10)
+        paid = Dividend(id=symbol, symbol=symbol, ex_date=TUESDAY, pay_date=TUESDAY, amount=amount)
+        fund.dividends.replace([symbol], FRIDAY, [paid])
+
+    pay("ACME")
+    assert fund.monitor().pick_gap(account) == 0  # Not paid yet.
+    later = fund.monitor(after=timedelta(days=1))
+    assert later.pick_gap(account) == Decimal("0.085")
+    pay("INDX")
+    assert later.pick_gap(account) == 0

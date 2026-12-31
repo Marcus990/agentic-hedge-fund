@@ -3,12 +3,14 @@ from datetime import date, datetime, timedelta
 from decimal import Decimal
 
 from hedgefund.api.readers import TrackRecord
+from hedgefund.db.dividends import Dividend, DividendRepository
 from hedgefund.db.orders import CashMovement, CashReason, OrderRepository
 from hedgefund.db.prices import PriceBar, PriceRepository
 from hedgefund.db.research import ResearchRepository
 from hedgefund.domain.portfolio import OrderSide, OrderTicket
 from hedgefund.domain.records import ResearchRun
 from hedgefund.domain.research import Pitch
+from hedgefund.pipeline.dividends import DividendBook
 from hedgefund.pipeline.performance import StoredPerformance
 from trade_factories import make_pitch
 
@@ -23,6 +25,7 @@ class History:
         self.orders = OrderRepository(database)
         self.research = ResearchRepository(database)
         self.prices = PriceRepository(database)
+        self.dividends = DividendRepository(database)
         self.prices.replace_splits(
             (), since=date(2025, 1, 1), through=date(2026, 12, 31), retrieved_at=now
         )
@@ -56,7 +59,13 @@ class History:
         return ticket
 
     def records(self) -> dict[str, TrackRecord]:
-        reader = StoredPerformance(self.orders, self.research, self.prices, index_symbol="INDX")
+        reader = StoredPerformance(
+            self.orders,
+            self.research,
+            self.prices,
+            DividendBook(self.dividends, self.orders, self.prices),
+            index_symbol="INDX",
+        )
         return {record.name: record for record in reader.track_records()}
 
 
@@ -89,3 +98,21 @@ def test_a_recent_idea_has_no_result_yet(database: sqlite3.Connection, now: date
     history.close(TUESDAY, INDX=100, ACME=5000)
     record = history.records()["Every idea"]
     assert (record.finished_ideas, record.unscored_ideas, record.average_return) == (0, 0, None)
+
+
+def test_results_include_dividends_after_tax(database: sqlite3.Connection, now: datetime) -> None:
+    history = History(database, now)
+    history.pitch("ACME")
+    history.close(TUESDAY, INDX=100, ACME=100)
+    history.close(APRIL, INDX=100, ACME=100)
+    before = history.records()["Every idea"]
+    paid = [
+        Dividend(id="early", symbol="ACME", ex_date=TUESDAY, amount=Decimal(50)),
+        Dividend(id="counts", symbol="ACME", ex_date=date(2026, 3, 2), amount=Decimal(10)),
+        Dividend(id="index", symbol="INDX", ex_date=APRIL, amount=Decimal(2)),
+    ]
+    history.dividends.replace(["ACME", "INDX"], TUESDAY, paid)
+    after = history.records()["Every idea"]
+    assert before.average_return is not None
+    assert after.average_return == before.average_return + Decimal("0.085")
+    assert (before.index_return, after.index_return) == (0, Decimal("0.017"))

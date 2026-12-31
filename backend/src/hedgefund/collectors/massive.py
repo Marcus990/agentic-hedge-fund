@@ -6,10 +6,11 @@ The key travels in a header, never in a URL.
 
 import json
 import logging
-from collections.abc import Iterator, Mapping
+from collections.abc import Collection, Iterator, Mapping
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
+from itertools import batched
 from typing import Protocol, TypeGuard
 
 import httpx
@@ -17,6 +18,7 @@ from pydantic import BaseModel, Field, SecretStr, TypeAdapter, ValidationError
 
 from hedgefund.clock import MARKET_TIME, Clock
 from hedgefund.collectors.http import RateLimiter, SourceClient, SourceError
+from hedgefund.db.dividends import Dividend
 from hedgefund.db.listings import Listing
 from hedgefund.db.prices import PriceBar, PriceRepository, Split, weekdays
 from hedgefund.domain.base import Symbol
@@ -25,6 +27,7 @@ from hedgefund.market_days import is_trading_day
 BASE_URL = "https://api.massive.com"
 # After-hours trading ends at 20:00, and the next session's early trading starts at 04:00.
 _FINAL_AT = time(4)
+_SYMBOLS_PER_REQUEST = 100
 
 _logger = logging.getLogger(__name__)
 _symbol = TypeAdapter(Symbol)
@@ -87,6 +90,21 @@ class _SplitRow(BaseModel):
 class _SplitPage(BaseModel):
     status: str
     results: list[_SplitRow]
+    next_url: str | None = None
+
+
+class _DividendRow(BaseModel):
+    id: str = Field(min_length=1)
+    ticker: str
+    ex_dividend_date: date
+    pay_date: date | None = None
+    cash_amount: Decimal = Field(gt=0)
+    currency: str
+
+
+class _DividendPage(BaseModel):
+    status: str
+    results: list[_DividendRow]
     next_url: str | None = None
 
 
@@ -167,6 +185,24 @@ class MassiveClient:
             if _is_symbol(row.ticker)
         )
 
+    def fetch_dividends(self, symbols: Collection[str], since: date) -> tuple[Dividend, ...]:
+        """Return cash dividends in US dollars for these symbols, also announced ones."""
+        found = []
+        for some in batched(sorted(symbols), _SYMBOLS_PER_REQUEST, strict=False):
+            params: dict[str, str | int] = {
+                "ticker.any_of": ",".join(some),
+                "ex_dividend_date.gte": since.isoformat(),
+                "limit": 5000,
+                "sort": "ex_dividend_date.asc",
+            }
+            for page in self._pages(f"{BASE_URL}/stocks/v1/dividends", params, _DividendPage):
+                for row in page.results:
+                    if row.currency != "USD":
+                        _logger.warning("left out a dividend of %s in another currency", row.ticker)
+                    elif row.ticker in some:
+                        found.append(_to_dividend(row))
+        return tuple(found)
+
     def fetch_listings(self) -> tuple[Listing, ...]:
         """Return every active US-listed security with its type.
 
@@ -194,7 +230,7 @@ class MassiveClient:
                 )
         return tuple(listings.values())
 
-    def _pages[T: _SplitPage | _TickerPage](
+    def _pages[T: _SplitPage | _DividendPage | _TickerPage](
         self, url: str, params: Mapping[str, str | int], model: type[T]
     ) -> Iterator[T]:
         """Follow `next_url` to the end, refusing loops and other hosts."""
@@ -313,6 +349,16 @@ class PriceBackfill:
     def _traded_after(self, day: date) -> bool:
         latest = self._prices.latest_open_day()
         return latest is not None and latest > day
+
+
+def _to_dividend(row: _DividendRow) -> Dividend:
+    return Dividend(
+        id=row.id,
+        symbol=row.ticker,
+        ex_date=row.ex_dividend_date,
+        pay_date=row.pay_date,
+        amount=row.cash_amount,
+    )
 
 
 def _parse[T: BaseModel](response: httpx.Response, model: type[T]) -> T:
