@@ -1,11 +1,14 @@
 import { router } from 'expo-router';
 
 import type { Idea } from '@/api';
-import { AppText, Button, Card, Notice } from '@/components';
+import { AppText, Button, Card } from '@/components';
 import { TicketStatus } from '@/features/approval';
 import { money, plural } from '@/format';
 
-export function IdeaCard({ idea: { pitch, ticket } }: { idea: Idea }) {
+import { BlockedNotice } from './BlockedNotice';
+
+export function IdeaCard({ idea }: { idea: Idea }) {
+  const { pitch, ticket, blocked_because: blockedBecause } = idea;
   const symbol = pitch?.symbol ?? ticket?.order.symbol ?? '';
   const order = ticket?.order;
   return (
@@ -21,9 +24,7 @@ export function IdeaCard({ idea: { pitch, ticket } }: { idea: Idea }) {
         </AppText>
       )}
       {ticket === null ? (
-        <Notice tone="info" title="Stopped by the safety rules">
-          There is nothing to approve. You can still read the idea.
-        </Notice>
+        <BlockedNotice reasons={blockedBecause} />
       ) : (
         <TicketStatus ticket={ticket} />
       )}

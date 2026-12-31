@@ -168,6 +168,9 @@ def test_a_pitch_without_a_price_is_not_lost(harness: DailyHarness) -> None:
     harness.deciders = FakeLanguageModel((memo, halt))
     run = harness.run()
     assert "ACME: not sized" in run.steps[-1].detail
+    [pitch] = harness.desk.research.pitches()
+    [reason] = harness.desk.research.block_reasons(pitch.id)
+    assert reason.startswith("It could not be sized")
     assert harness.desk.research.symbols_studied_since(harness.now) == frozenset()
 
 

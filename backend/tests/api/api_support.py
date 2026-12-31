@@ -133,6 +133,7 @@ class FakePitchResearch:
 class FakeResearch:
     pitches: list[Pitch] = field(default_factory=list)
     findings: dict[UUID, FakePitchResearch] = field(default_factory=dict)
+    blocks: dict[UUID, tuple[str, ...]] = field(default_factory=dict)
 
     def get_pitch(self, pitch_id: UUID) -> Pitch | None:
         return next((pitch for pitch in self.pitches if pitch.id == pitch_id), None)
@@ -142,6 +143,9 @@ class FakeResearch:
 
     def research_for_pitch(self, pitch_id: UUID) -> FakePitchResearch | None:
         return self.findings.get(pitch_id)
+
+    def block_reasons(self, pitch_id: UUID) -> tuple[str, ...]:
+        return self.blocks.get(pitch_id, ())
 
 
 @dataclass

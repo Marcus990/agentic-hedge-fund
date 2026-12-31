@@ -43,7 +43,8 @@ function Account({ portfolio, isOld }: { portfolio: PortfolioView; isOld: boolea
     <>
       {isOld && (
         <Notice tone="caution" title="These figures are old">
-          Your Mac has not updated the account for several days.
+          At least one price is several days old. Your Mac may not have run, or a stock may have
+          stopped trading.
         </Notice>
       )}
       <Card>

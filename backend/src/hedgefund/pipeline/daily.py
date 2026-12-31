@@ -199,6 +199,7 @@ class DailyWork:
                 sized = self._desk.propose(pitch)
             except AccountDataError as error:
                 unsized.add(pitch.symbol)
+                self._desk.research.set_block(pitch.id, [f"It could not be sized: {error}."])
                 notes.append(f"{pitch.symbol}: not sized, {error}")
                 continue
             if sized.ticket is not None:

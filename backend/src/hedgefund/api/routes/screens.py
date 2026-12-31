@@ -1,6 +1,6 @@
 """Read-only data for the Today, Portfolio, Team and Activity screens."""
 
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from datetime import timedelta
 from decimal import Decimal
 from http import HTTPStatus
@@ -15,6 +15,7 @@ from hedgefund.api.readers import TrackRecord
 from hedgefund.api.routes.approvals import TicketView
 from hedgefund.api.schemas import OrderView, PlainDecimal, ResponseBody
 from hedgefund.db.approvals import ActivityKind
+from hedgefund.db.facts import FactRepository
 from hedgefund.domain.base import UtcDatetime
 from hedgefund.domain.portfolio import AssetKind, Holding
 from hedgefund.domain.research import Pitch, Scorecard, SkepticMemo
@@ -34,6 +35,8 @@ class Idea(ResponseBody):
 
     pitch: Pitch | None
     ticket: TicketView | None
+    blocked_because: tuple[str, ...]
+    """Why the rules stopped it. Empty if there is an order."""
 
 
 class TodayView(ResponseBody):
@@ -64,10 +67,22 @@ class PortfolioView(ResponseBody):
     holdings: tuple[HoldingView, ...]
 
 
+class SourceView(ResponseBody):
+    """Where a cited fact came from."""
+
+    fact_id: str
+    source: str
+    url: str | None
+    published_at: UtcDatetime
+
+
 class PitchView(ResponseBody):
     pitch: Pitch
     scorecards: tuple[Scorecard, ...]
     skeptic_memo: SkepticMemo | None
+    sources: tuple[SourceView, ...]
+    """One for each fact that the pitch, the skeptic or an analyst cites."""
+    blocked_because: tuple[str, ...]
 
 
 class TeamView(ResponseBody):
@@ -113,10 +128,12 @@ def today(needs: Needs) -> TodayView:
             seen.add(ticket.pitch_id)
             pitch = needs.research.get_pitch(ticket.pitch_id)
         view = TicketView.of(needs.approvals.status_of(ticket))
-        ideas.append((ticket.created_at, Idea(pitch=pitch, ticket=view)))
+        ideas.append((ticket.created_at, Idea(pitch=pitch, ticket=view, blocked_because=())))
     for pitch in needs.research.latest_pitches(_MAX_PAGE):
         if pitch.created_at >= since and pitch.id not in seen:
-            ideas.append((pitch.created_at, Idea(pitch=pitch, ticket=None)))
+            reasons = tuple(needs.research.block_reasons(pitch.id))
+            idea = Idea(pitch=pitch, ticket=None, blocked_because=reasons)
+            ideas.append((pitch.created_at, idea))
     ideas.sort(key=lambda dated: dated[0], reverse=True)
     return TodayView(
         ideas=tuple(idea for _, idea in ideas), kill_switch_is_on=needs.kill_switch.state().is_on
@@ -164,10 +181,31 @@ def _holding_view(holding: Holding, total: Decimal, reasons: Sequence[str]) -> H
 
 def _pitch_view(needs: Dependencies, pitch: Pitch) -> PitchView:
     research = needs.research.research_for_pitch(pitch.id)
+    scorecards = () if research is None else tuple(research.scorecards)
+    memo = None if research is None else research.skeptic_memo
+    evidence = [*pitch.evidence, *(() if memo is None else memo.evidence)]
+    evidence += [item for card in scorecards for item in card.evidence]
+    cited = [fact_id for item in evidence for fact_id in item.fact_ids]
     return PitchView(
         pitch=pitch,
-        scorecards=() if research is None else tuple(research.scorecards),
-        skeptic_memo=None if research is None else research.skeptic_memo,
+        scorecards=scorecards,
+        skeptic_memo=memo,
+        sources=_sources(needs.facts, cited),
+        blocked_because=tuple(needs.research.block_reasons(pitch.id)),
+    )
+
+
+def _sources(facts: FactRepository, fact_ids: Iterable[str]) -> tuple[SourceView, ...]:
+    found = (facts.get(fact_id) for fact_id in dict.fromkeys(fact_ids))
+    return tuple(
+        SourceView(
+            fact_id=fact.id,
+            source=fact.source,
+            url=fact.source_url,
+            published_at=fact.published_at,
+        )
+        for fact in found
+        if fact is not None
     )
 
 

@@ -177,6 +177,7 @@ export type TicketView = z.infer<typeof TicketView>;
 export const Idea = z.object({
   pitch: z.union([Pitch, z.null()]),
   ticket: z.union([TicketView, z.null()]),
+  blocked_because: z.array(z.string()),
 });
 export type Idea = z.infer<typeof Idea>;
 
@@ -247,10 +248,20 @@ export const SkepticMemo = z.object({
 });
 export type SkepticMemo = z.infer<typeof SkepticMemo>;
 
+export const SourceView = z.object({
+  fact_id: z.string(),
+  source: z.string(),
+  url: z.union([z.string(), z.null()]),
+  published_at: z.iso.datetime(),
+});
+export type SourceView = z.infer<typeof SourceView>;
+
 export const PitchView = z.object({
   pitch: Pitch,
   scorecards: z.array(Scorecard),
   skeptic_memo: z.union([SkepticMemo, z.null()]),
+  sources: z.array(SourceView),
+  blocked_because: z.array(z.string()),
 });
 export type PitchView = z.infer<typeof PitchView>;
 

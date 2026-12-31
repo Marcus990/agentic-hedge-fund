@@ -64,8 +64,8 @@ Every error has the same shape. Branch on `code`, and show `message` to the user
 only phone is lost, use the Mac:
 
 ```bash
-uv run python -m hedgefund.api.cli devices
-uv run python -m hedgefund.api.cli revoke <device-id>
+uv run python -m hedgefund devices
+uv run python -m hedgefund revoke <device-id>
 ```
 
 ## Signed actions

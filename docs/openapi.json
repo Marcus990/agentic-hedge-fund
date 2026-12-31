@@ -1561,12 +1561,20 @@
                 "type": "null"
               }
             ]
+          },
+          "blocked_because": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Blocked Because"
           }
         },
         "type": "object",
         "required": [
           "pitch",
-          "ticket"
+          "ticket",
+          "blocked_because"
         ],
         "title": "Idea",
         "description": "A pitch, an order, or both. A pitch without an order was stopped by the rules."
@@ -1967,13 +1975,29 @@
                 "type": "null"
               }
             ]
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/SourceView"
+            },
+            "type": "array",
+            "title": "Sources"
+          },
+          "blocked_because": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Blocked Because"
           }
         },
         "type": "object",
         "required": [
           "pitch",
           "scorecards",
-          "skeptic_memo"
+          "skeptic_memo",
+          "sources",
+          "blocked_because"
         ],
         "title": "PitchView"
       },
@@ -2467,6 +2491,43 @@
           "kill_criteria"
         ],
         "title": "SkepticMemo"
+      },
+      "SourceView": {
+        "properties": {
+          "fact_id": {
+            "type": "string",
+            "title": "Fact Id"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          },
+          "published_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Published At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "fact_id",
+          "source",
+          "url",
+          "published_at"
+        ],
+        "title": "SourceView",
+        "description": "Where a cited fact came from."
       },
       "TeamView": {
         "properties": {
