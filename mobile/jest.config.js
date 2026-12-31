@@ -1,5 +1,8 @@
 const preset = require('jest-expo/jest-preset');
 
+// Times are shown in local time, so tests need the same zone everywhere.
+process.env.TZ = 'America/Toronto';
+
 module.exports = {
   preset: 'jest-expo',
   testMatch: ['**/*.test.ts', '**/*.test.tsx'],

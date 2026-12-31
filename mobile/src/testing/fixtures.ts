@@ -1,0 +1,100 @@
+import type { OrderView, PitchView, TicketView } from '@/api';
+import { contentDigest } from '@/signing/digest';
+
+const TICKET_ID = '6f1c2b1e-8f0a-4c8e-9b57-0d5c1f2a3b4c';
+const PITCH_ID = '33333333-3333-4333-8333-333333333333';
+export const NONCE = 'AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8';
+
+/** Open until the market closes, which is several hours after it was made. */
+export const order: OrderView = {
+  id: TICKET_ID,
+  pitch_id: PITCH_ID,
+  mode: 'paper',
+  symbol: 'ACME',
+  side: 'buy',
+  quantity: 10,
+  limit_price: '42.5',
+  created_at: '2026-01-05T14:00:00Z',
+  expires_at: '2026-01-05T21:00:00Z',
+};
+
+export function ticket(change: Partial<TicketView> = {}): TicketView {
+  return { order, notional: '425', state: 'awaiting_decision', reasons: [], ...change };
+}
+
+export function orderChallenge(content: OrderView = order, notional = '425') {
+  return {
+    purpose: 'order-approval',
+    nonce: NONCE,
+    subject: content.id,
+    digest: contentDigest(content),
+    decision: 'approve',
+    expires_at: '2026-01-05T14:02:00Z',
+    order: content,
+    notional,
+  };
+}
+
+export const research: PitchView = {
+  pitch: {
+    id: PITCH_ID,
+    symbol: 'ACME',
+    company_name: 'Acme Tools',
+    created_at: '2026-01-05T13:55:00Z',
+    business: 'Makes anvils',
+    variant_view: 'Demand is higher than people think',
+    evidence: [
+      {
+        kind: 'fundamentals',
+        direction: 'supports',
+        statement: 'Margins rose',
+        fact_ids: ['f1'],
+        numbers: [],
+      },
+    ],
+    catalysts: [{ description: 'Next report', expected_on: '2026-02-10' }],
+    valuation: { bear: '30', base: '50', bull: '60', method: 'Based on profit.' },
+    bear_case: 'Customers may leave',
+    response_to_skeptic: 'Contracts run two years',
+    kill_criteria: ['Margins fall below 10%'],
+    review_on: '2026-07-01',
+    suggested_weight: '0.045',
+    unknowns: ['Who the largest customer is'],
+  },
+  scorecards: [
+    {
+      id: '44444444-4444-4444-8444-444444444444',
+      agent: 'fundamentals',
+      symbol: 'ACME',
+      created_at: '2026-01-05T13:50:00Z',
+      score: 4,
+      confidence: '0.7',
+      summary: 'Solid accounts',
+      evidence: [],
+      warnings: ['One weak quarter'],
+      unknowns: [],
+    },
+  ],
+  skeptic_memo: {
+    id: '55555555-5555-4555-8555-555555555555',
+    symbol: 'ACME',
+    created_at: '2026-01-05T13:52:00Z',
+    strongest_case: 'Growth is slowing down',
+    evidence: [
+      {
+        kind: 'market_event',
+        direction: 'opposes',
+        statement: 'A rival cut its prices',
+        fact_ids: ['f2'],
+        numbers: [],
+      },
+    ],
+    missing_evidence: [],
+    kill_criteria: ['Sales fall'],
+  },
+};
+
+export const today = {
+  ideas: [{ pitch: research.pitch, ticket: ticket() }],
+  kill_switch_is_on: false,
+};

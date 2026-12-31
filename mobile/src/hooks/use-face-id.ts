@@ -5,13 +5,13 @@ import { useSession } from '@/session';
 
 /** Checked again whenever the app returns, because it is changed in the Settings app. */
 export function useFaceIdIsAvailable(): boolean {
-  const { vault } = useSession();
-  const [isAvailable, setIsAvailable] = useState(() => vault.isAvailable());
+  const { faceIdIsAvailable } = useSession();
+  const [isAvailable, setIsAvailable] = useState(faceIdIsAvailable);
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (next) => {
-      if (next === 'active') setIsAvailable(vault.isAvailable());
+      if (next === 'active') setIsAvailable(faceIdIsAvailable());
     });
     return () => subscription.remove();
-  }, [vault]);
+  }, [faceIdIsAvailable]);
   return isAvailable;
 }

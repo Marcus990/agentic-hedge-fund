@@ -4,6 +4,9 @@ import { services } from '@/services';
 import { SessionProvider, useSession } from '@/session';
 import { useColors } from '@/theme';
 
+/** The screen shows its own title, so the bar holds only the way back. */
+const DETAIL = { headerShown: true, title: '', headerBackTitle: 'Back' };
+
 export default function RootLayout() {
   return (
     <SessionProvider services={services}>
@@ -21,11 +24,15 @@ function Navigator() {
     <Stack
       screenOptions={{
         headerShown: false,
+        headerTintColor: colors.accent,
+        headerStyle: { backgroundColor: colors.background },
+        headerShadowVisible: false,
         contentStyle: { backgroundColor: colors.background },
       }}
     >
       <Stack.Protected guard={isPaired}>
         <Stack.Screen name="index" />
+        <Stack.Screen name="order/[id]" options={DETAIL} />
       </Stack.Protected>
       <Stack.Protected guard={!isPaired}>
         <Stack.Screen name="pair" />

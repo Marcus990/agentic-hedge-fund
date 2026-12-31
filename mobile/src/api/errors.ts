@@ -1,5 +1,9 @@
 /** Codes the app reacts to. Any other code is shown with the server's own message. */
 export type KnownCode =
+  | 'challenge_expired'
+  | 'challenge_mismatch'
+  | 'challenge_not_found'
+  | 'challenge_used'
   | 'unauthorized'
   | 'device_revoked'
   | 'kill_switch_on'

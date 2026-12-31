@@ -6,7 +6,7 @@ import { useAction } from '@/hooks/use-action';
 import { useFaceIdIsAvailable } from '@/hooks/use-face-id';
 import { useSession } from '@/session';
 
-const PAIR_COMMAND = 'uv run python -m hedgefund.api.cli pair';
+const PAIR_COMMAND = 'uv run python -m hedgefund pair';
 
 export default function PairScreen() {
   const { state, pair } = useSession();

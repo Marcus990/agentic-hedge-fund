@@ -38,6 +38,7 @@ It holds no rules of its own, because the Mac checks everything again.
 | `api` | One typed method per API route. Checks every answer, never retries, stores nothing |
 | `session` | Pairs the phone, keeps the token in the Keychain, notices when it is revoked |
 | `signing` | Checks a challenge, then signs it with the key behind Face ID |
+| `features` | The parts of one screen, such as the approval flow |
 | `components` | Shared building blocks, including the "Paper trading" label |
 | `theme` | Colours for light and dark mode, and spacing |
 

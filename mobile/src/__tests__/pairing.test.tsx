@@ -33,6 +33,7 @@ test('pairs, and then shows the connection', async () => {
 test('explains a failure and stays on the pairing screen', async () => {
   await openApp({ isPaired: false });
   await userEvent.press(await screen.findByRole('button', { name: 'Pair this phone' }));
+  expect(screen.getByText('uv run python -m hedgefund pair')).toBeOnTheScreen();
   expect(await screen.findByText('Not paired')).toBeOnTheScreen();
   expect(screen.getByText('Enter the address of your Mac.')).toBeOnTheScreen();
 });
