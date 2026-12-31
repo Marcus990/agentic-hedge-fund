@@ -1,7 +1,8 @@
 """Finds the numbers and dates in prose and compares them with stored facts.
 
-When it is unclear whether something is a claim, it counts as one. Digits inside
-a name ("A380") are skipped, and numbers written as words are not detected.
+When it is unclear whether something is a claim, it counts as one. Skipped are
+digits inside a name ("A380"), and numbers written as words when they are counts
+up to ten or lengths of time ("two products", "twelve months").
 """
 
 import re
@@ -59,6 +60,63 @@ _NUMBER = re.compile(
     rf"(?:[\s-]?(?P<unit>{_UNITS})(?![A-Za-z]))?",
     re.IGNORECASE,
 )
+_REFERENCES = re.compile(r"\b\d{10}-\d{2}-\d{6}\b|\b\d{1,2}:\d{2}(?::\d{2})?\b")
+"""SEC filing numbers and clock times. In a fact they support no claim."""
+
+_NEGATIVE_BEFORE = re.compile(r"\b(?:loss(?:es)?\s+of|negative|minus)\s*$", re.IGNORECASE)
+_FALLING = re.compile(
+    r"\b(?:loss(?:es)?|los[te]|losing|negative|fell|fall(?:s|ing|en)?|declin\w+|decreas\w+|"
+    r"dropp?\w*|down|lower|below|deficit|outflows?|burn\w*|shr[aiu]nk\w*|reduc\w+|contract\w+)\b",
+    re.IGNORECASE,
+)
+"""Wording that lets a negative fact be written without a minus sign."""
+_SENTENCE_END = re.compile(r"[.;!?](?=\s|$)")
+
+_ONES = [
+    "zero",
+    "one",
+    "two",
+    "three",
+    "four",
+    "five",
+    "six",
+    "seven",
+    "eight",
+    "nine",
+    "ten",
+    "eleven",
+    "twelve",
+    "thirteen",
+    "fourteen",
+    "fifteen",
+    "sixteen",
+    "seventeen",
+    "eighteen",
+    "nineteen",
+]
+_TENS = ["twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"]
+_WORD_VALUES = {word: Decimal(n) for n, word in enumerate(_ONES)} | {
+    word: Decimal(n * 10) for n, word in enumerate(_TENS, start=2)
+}
+_WORD_SCALES = {word: value for word, value in _SCALES.items() if len(word) > len("mn")} | {
+    "hundred": Decimal(100)
+}
+_WORD = "|".join(sorted(_WORD_VALUES | _WORD_SCALES, key=len, reverse=True))
+_WORDED = re.compile(
+    rf"\b(?P<words>(?:{_WORD})(?:(?:\s+and\s+|[\s-]+)(?:{_WORD}))*)\b"
+    r"(?:[\s-]*(?P<unit>per\s?cent(?:age points)?|basis points|times|fold)\b"
+    r"|[\s-]+(?P<time>(?:trading\s+)?(?:day|week|month|quarter|year)s?)\b)?",
+    re.IGNORECASE,
+)
+_LARGEST_COUNT = 10
+_MULTIPLES = re.compile(
+    r"\b(?:(?:doubl|tripl|quadrupl|halv)(?:e|es|ed|ing)|twice|thrice|"
+    r"(?<!first )(?<!second )half (?:of|its|the|their)|"
+    r"(?:a|one|two|three|four)[\s-](?:third|quarter|fifth|tenth)s? of)\b",
+    re.IGNORECASE,
+)
+"""Comparisons that somebody had to calculate."""
+
 _MONTHS = ("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec")
 _MONTH = (
     r"(?P<month>jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|"
@@ -81,10 +139,14 @@ class WrittenNumber:
     """The size of one unit in the last written digit."""
     is_percent: bool
     is_negative: bool
+    may_be_negative: bool = False
+    """The sentence speaks of a loss or a fall, so a minus sign is not needed."""
 
     def matches(self, fact_value: Decimal, unit: str | None) -> bool:
         """Whether this could be a rounded way to write a stored value."""
         if self.is_negative and fact_value >= 0:
+            return False
+        if fact_value < 0 and not (self.is_negative or self.may_be_negative):
             return False
         target = abs(fact_value)
         if self.is_percent:
@@ -116,6 +178,12 @@ class Prose:
     dates: tuple[WrittenDate, ...]
     years: tuple[int, ...]
     numbers: tuple[WrittenNumber, ...]
+    multiples: tuple[str, ...] = ()
+
+
+def read_fact(text: str) -> Prose:
+    """Like `read_prose`, without numbers that only identify a filing or a time of day."""
+    return read_prose(_REFERENCES.sub(" ", text))
 
 
 def read_prose(text: str) -> Prose:
@@ -138,10 +206,17 @@ def read_prose(text: str) -> Prose:
     for match in _NUMBER.finditer(remaining):
         year = _to_year(match)
         if year is None:
-            numbers.append(_to_number(match))
+            numbers.append(_to_number(match, remaining))
         else:
             years.append(year)
-    return Prose(tuple(dates), tuple(years), tuple(numbers))
+    words = _NUMBER.sub(lambda match: " " * len(match.group()), remaining)
+    numbers += [
+        number
+        for match in _WORDED.finditer(words)
+        if (number := _from_words(match, words)) is not None
+    ]
+    multiples = tuple(match.group().lower() for match in _MULTIPLES.finditer(words))
+    return Prose(tuple(dates), tuple(years), tuple(numbers), multiples)
 
 
 def is_exact(cited: Decimal, fact: Fact) -> bool:
@@ -152,7 +227,7 @@ def is_exact(cited: Decimal, fact: Fact) -> bool:
         return False
     return any(
         _is_close(cited, -number.value if number.is_negative else number.value)
-        for number in read_prose(fact.text).numbers
+        for number in read_fact(fact.text).numbers
     )
 
 
@@ -160,7 +235,7 @@ def unsupported(text: str, facts: Iterable[Fact]) -> tuple[str, ...]:
     """Numbers and dates in `text` that none of `facts` back up."""
     facts = tuple(facts)
     written = read_prose(text)
-    sources = [read_prose(fact.text) for fact in facts if fact.text]
+    sources = [read_fact(fact.text) for fact in facts if fact.text]
     known_dates = known_fact_dates(facts)
     known_years = (
         {known.year for known in known_dates}
@@ -176,6 +251,11 @@ def unsupported(text: str, facts: Iterable[Fact]) -> tuple[str, ...]:
         if not any(f.value is not None and number.matches(f.value, f.unit) for f in facts)
         and not any(_same(number, other) for source in sources for other in source.numbers)
     ]
+    missing += [
+        multiple
+        for multiple in written.multiples
+        if not any(multiple in source.multiples for source in sources)
+    ]
     return tuple(missing)
 
 
@@ -186,7 +266,7 @@ def known_fact_dates(facts: Iterable[Fact]) -> frozenset[date]:
         dates.add(fact.published_at.date())
         dates.update(
             date(found.year, found.month, found.day)
-            for found in read_prose(fact.text or "").dates
+            for found in read_fact(fact.text or "").dates
             if found.year is not None
         )
     return frozenset(dates)
@@ -222,7 +302,7 @@ def _to_year(match: re.Match[str]) -> int | None:
     return None
 
 
-def _to_number(match: re.Match[str]) -> WrittenNumber:
+def _to_number(match: re.Match[str], text: str) -> WrittenNumber:
     digits = match["digits"].replace(",", "")
     unit = (match["unit"] or "").lower()
     scale = _SCALES.get(unit) or _PERCENT_SCALES.get(unit) or Decimal(1)
@@ -232,5 +312,46 @@ def _to_number(match: re.Match[str]) -> WrittenNumber:
         value=Decimal(digits) * scale,
         step=Decimal(1).scaleb(-decimals) * scale,
         is_percent=unit in _PERCENT_SCALES,
-        is_negative=match["minus"] is not None,
+        is_negative=match["minus"] is not None or _follows_negative(match, text),
+        may_be_negative=_FALLING.search(_sentence(match, text)) is not None,
     )
+
+
+def _from_words(match: re.Match[str], text: str) -> WrittenNumber | None:
+    """None for small counts and lengths of time, which are ordinary prose."""
+    total, group, step = Decimal(0), Decimal(0), Decimal(1)
+    words = [word for word in re.split(r"[\s-]+", match["words"].lower()) if word != "and"]
+    for word in words:
+        if word in _WORD_VALUES:
+            group, step = group + _WORD_VALUES[word], Decimal(1)
+            continue
+        step = _WORD_SCALES[word]
+        if step == _WORD_SCALES["hundred"]:
+            group = (group or 1) * step
+        else:
+            total, group = total + (group or 1) * step, Decimal(0)
+    value = total + group
+    unit = re.sub(r"\s", "", (match["unit"] or "").lower())
+    if match["time"] or (value <= _LARGEST_COUNT and not unit):
+        return None
+    is_percent = unit.startswith("percent") or unit == "basispoints"
+    scale = _PERCENT_SCALES["basis points"] if unit == "basispoints" else Decimal(1)
+    return WrittenNumber(
+        text=match.group().strip(),
+        value=value * scale,
+        step=step * scale,
+        is_percent=is_percent,
+        is_negative=_follows_negative(match, text),
+        may_be_negative=_FALLING.search(_sentence(match, text)) is not None,
+    )
+
+
+def _follows_negative(match: re.Match[str], text: str) -> bool:
+    return _NEGATIVE_BEFORE.search(text[: match.start()]) is not None
+
+
+def _sentence(match: re.Match[str], text: str) -> str:
+    ends = [end.end() for end in _SENTENCE_END.finditer(text)]
+    start = max((end for end in ends if end <= match.start()), default=0)
+    stop = min((end for end in ends if end >= match.end()), default=len(text))
+    return text[start:stop]
