@@ -9,7 +9,8 @@ expose it to the open internet. It handles paper orders only.
 - Every path starts with `/v1`. Bodies are JSON, and unknown fields are rejected.
 - Every route needs `Authorization: Bearer <token>`, except `GET /v1/health` and
   `POST /v1/pairing`.
-- Decimals are strings, such as `"42.5"`. Times are ISO 8601 in UTC, ending in `Z`.
+- Decimals are strings, such as `"42.5"`. Read them with a decimal library, never as
+  floats. Times are ISO 8601 in UTC, ending in `Z`.
 - Every response has `Cache-Control: no-store`. Keep personal data out of the
   app's own HTTP cache too.
 - base64url values follow RFC 4648 section 5 **without** `=` padding. Any other
@@ -101,6 +102,7 @@ Copy the last five values exactly from the challenge. The app should check that
 |---|---|---|---|---|
 | Approve an order | `order-approval` | ticket ID, lowercase | `approve` | `order` |
 | Turn off the kill switch | `kill-switch-off` | `change_id` as text | `turn-off` | `change` |
+| Allow more risk | `preferences-change` | `preferences` | `apply` | `preferences` |
 
 `digest` is the lowercase hex SHA-256 of the content as canonical JSON: the values
 exactly as received, keys sorted, no spaces, UTF-8 without `\u` escapes. In
@@ -184,3 +186,27 @@ ID as unique.
 
 While it is on, nothing can be approved, and approved orders that have not been sent
 are rejected for good. It cannot recall an order that the broker already has.
+
+## Preferences
+
+| Route | Signature | Purpose |
+|---|---|---|
+| `GET /v1/preferences` | no | Preferences and risk limits |
+| `POST /v1/preferences/challenge` | no | Start a change that allows more risk |
+| `PUT /v1/preferences` | **only to allow more risk** | Replace all preferences |
+
+Send **every** field, because a missing limit is rejected instead of reset:
+
+```
+PUT /v1/preferences
+{"preferences": {…}, "answer": null}
+```
+
+If this returns `signature_required` (403), post the same `preferences` to
+`/challenge`, show what `loosens` lists, sign, and send the `preferences` from that
+response with `"answer": {"nonce": "…", "signature": "…"}`.
+
+These count as allowing more risk: raising a maximum or a warning level, lowering
+the minimum order or the early-sale warning, removing an exclusion, and lengthening
+the time horizon. So does any change to a setting whose direction nobody has
+declared in `approvals/loosening.py`.

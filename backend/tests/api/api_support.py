@@ -20,6 +20,7 @@ from hedgefund.approvals.execution import ExecutionReceipt, RiskVerdict
 from hedgefund.db.connection import connect
 from hedgefund.domain.portfolio import OrderSide, OrderTicket
 
+API_DOCS = Path(__file__).parents[3] / "docs" / "API.md"
 P256_ORDER = 0xFFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632551
 
 

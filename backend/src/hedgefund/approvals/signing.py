@@ -4,6 +4,7 @@ import hashlib
 import json
 from collections.abc import Mapping
 from dataclasses import dataclass
+from decimal import Decimal
 from enum import StrEnum
 
 from cryptography.exceptions import InvalidSignature
@@ -21,6 +22,7 @@ _P256_ORDER = 0xFFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632551
 class Purpose(StrEnum):
     ORDER_APPROVAL = "order-approval"
     KILL_SWITCH_OFF = "kill-switch-off"
+    PREFERENCES_CHANGE = "preferences-change"
 
 
 @dataclass(frozen=True)
@@ -31,6 +33,11 @@ class SignedAction:
     subject: str
     digest: str
     decision: str
+
+
+def plain_decimal(value: Decimal) -> str:
+    """Write a decimal without an exponent or trailing zeros, as ticket digests do."""
+    return f"{value.normalize():f}"
 
 
 def content_digest(content: Mapping[str, object]) -> str:

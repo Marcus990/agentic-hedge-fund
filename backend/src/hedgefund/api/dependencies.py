@@ -19,6 +19,7 @@ from hedgefund.approvals.execution import (
 )
 from hedgefund.approvals.kill_switch import KillSwitch
 from hedgefund.approvals.pairing import PairingService
+from hedgefund.approvals.preferences import PreferencesService
 from hedgefund.approvals.service import ApprovalService
 from hedgefund.clock import Clock
 from hedgefund.db.devices import Device
@@ -49,6 +50,10 @@ class Dependencies:
     @property
     def approvals(self) -> ApprovalService:
         return ApprovalService(self.connection, self.clock, self.tickets, self.executions)
+
+    @property
+    def preferences(self) -> PreferencesService:
+        return PreferencesService(self.connection, self.clock)
 
 
 type DependencyProvider = Callable[[], AbstractContextManager[Dependencies]]

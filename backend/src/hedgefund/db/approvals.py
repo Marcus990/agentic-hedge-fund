@@ -54,6 +54,7 @@ class ActivityKind(StrEnum):
     ORDER_REJECTED = "order_rejected"
     KILL_SWITCH_ON = "kill_switch_on"
     KILL_SWITCH_OFF = "kill_switch_off"
+    PREFERENCES_CHANGED = "preferences_changed"
 
 
 class Activity(DomainModel):
