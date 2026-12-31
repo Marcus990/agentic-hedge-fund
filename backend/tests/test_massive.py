@@ -13,6 +13,7 @@ from hedgefund.collectors.massive import (
     IncompleteDayError,
     MassiveClient,
     PriceBackfill,
+    final_at,
     free_plan_limiter,
     last_final_day,
 )
@@ -182,6 +183,12 @@ def test_bad_split_response_is_an_error(page: dict[str, object]) -> None:
 )
 def test_a_day_is_final_at_four_the_next_morning_in_new_york(now: datetime, expected: date) -> None:
     assert last_final_day(now) == expected
+
+
+@pytest.mark.parametrize("day", [MONDAY, date(2025, 3, 8), date(2025, 11, 1)])
+def test_final_time_agrees_with_last_final_day(day: date) -> None:
+    assert last_final_day(final_at(day)) == day
+    assert last_final_day(final_at(day) - timedelta(seconds=1)) == day - timedelta(days=1)
 
 
 def test_free_plan_limiter_can_be_built() -> None:
