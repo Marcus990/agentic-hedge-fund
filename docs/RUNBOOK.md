@@ -86,7 +86,8 @@ Model spending stops before it passes US$3 a day or US$30 a month. Change either
 
 - Fills use the last closing price. They ignore the bid-ask spread and how many shares
   were for sale, so real results would be somewhat worse.
-- Stock splits are not applied to holdings yet, and dividends must be entered by hand.
+- Stock splits change the number of shares held, but dividends, and the cash paid for part
+  of a share, are not recorded.
 - US market holidays are not known. An order made on one simply waits until 16:00.
 
 ## Backup

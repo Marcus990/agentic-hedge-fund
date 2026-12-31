@@ -28,8 +28,7 @@ from hedgefund.broker.market import Quote, SecurityProfile
 from hedgefund.broker.paper import PaperBroker
 from hedgefund.broker.sec_directory import SecSecurityDirectory
 from hedgefund.broker.stored import CombinedDirectory, ListedSecurities, StoredQuotes
-from hedgefund.clock import Clock
-from hedgefund.collectors.massive import MARKET_TIME
+from hedgefund.clock import MARKET_TIME, Clock
 from hedgefund.config import Settings
 from hedgefund.db.listings import ListingRepository
 from hedgefund.db.orders import OrderRepository

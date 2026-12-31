@@ -1,6 +1,6 @@
 import random
 import sqlite3
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from typing import Any
 from uuid import uuid4
@@ -18,6 +18,7 @@ from hedgefund.db.orders import (
     OrderRepository,
     UnknownTicketError,
 )
+from hedgefund.db.prices import PriceRepository, Split
 from hedgefund.domain.portfolio import AssetKind, OrderSide, OrderTicket
 
 FEE = Decimal("1.99")
@@ -76,18 +77,18 @@ def test_positions_are_rebuilt_from_fills(orders: OrderRepository, now: datetime
     later = now + timedelta(days=1)
     trade(orders, now, OrderSide.BUY, 10, "10")
     trade(orders, later, OrderSide.BUY, 10, "20")
-    position = orders.positions()["ACME"]
+    position = orders.positions(now)["ACME"]
     assert (position.quantity, position.cost, position.opened_at) == (20, Decimal("303.98"), now)
 
     trade(orders, later, OrderSide.SELL, 5, "30")
-    position = orders.positions()["ACME"]
+    position = orders.positions(now)["ACME"]
     assert (position.quantity, position.average_cost) == (15, Decimal("15.199"))
     assert orders.cash() == Decimal(1000) - Decimal("303.98") + Decimal("148.01")
 
     trade(orders, later, OrderSide.SELL, 15, "30")
-    assert orders.positions() == {}
+    assert orders.positions(now) == {}
     trade(orders, later, OrderSide.BUY, 1, "10")
-    assert orders.positions()["ACME"].opened_at == later
+    assert orders.positions(now)["ACME"].opened_at == later
 
 
 def test_filling_twice_keeps_the_first_fill(orders: OrderRepository, now: datetime) -> None:
@@ -182,5 +183,36 @@ def test_random_trading_conserves_cash_and_shares(orders: OrderRepository, now: 
             with pytest.raises((InsufficientCashError, InsufficientSharesError)):
                 trade(orders, now, side, quantity, str(price))
         assert orders.cash() == cash
-        position = orders.positions().get("ACME")
+        position = orders.positions(now).get("ACME")
         assert (position.quantity if position else 0) == shares
+
+
+def test_a_split_changes_the_shares_but_not_their_cost(
+    orders: OrderRepository, database: sqlite3.Connection, now: datetime
+) -> None:
+    """Bought on Monday, two for one on Tuesday, then more bought on Tuesday."""
+    tuesday = now + timedelta(days=1)
+    split = Split("s", "ACME", date(2026, 1, 6), Decimal(1), Decimal(2))
+    PriceRepository(database).replace_splits(
+        [split], since=now.date(), through=tuesday.date(), retrieved_at=now
+    )
+    trade(orders, now, OrderSide.BUY, 10, "10")
+    assert orders.positions(now)["ACME"].quantity == 10
+    held = orders.positions(tuesday)["ACME"]
+    assert (held.quantity, held.cost, held.opened_at) == (20, Decimal("101.99"), now)
+
+    trade(orders, tuesday, OrderSide.BUY, 5, "5")
+    assert orders.positions(tuesday)["ACME"].quantity == 25
+    trade(orders, tuesday, OrderSide.SELL, 25, "5")
+    assert orders.positions(tuesday) == {}
+
+
+def test_a_reverse_split_drops_part_shares(
+    orders: OrderRepository, database: sqlite3.Connection, now: datetime
+) -> None:
+    trade(orders, now, OrderSide.BUY, 19, "10")
+    prices, tuesday = PriceRepository(database), date(2026, 1, 6)
+    for old_shares, left in ((10, {"ACME"}), (20, set())):
+        split = Split("s", "ACME", tuesday, Decimal(old_shares), Decimal(1))
+        prices.replace_splits([split], since=tuesday, through=tuesday, retrieved_at=now)
+        assert orders.positions(now + timedelta(days=1)).keys() == left

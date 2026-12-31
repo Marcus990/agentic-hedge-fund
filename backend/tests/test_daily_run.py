@@ -121,3 +121,10 @@ def test_missing_figures_leave_nothing_to_study_but_do_not_stop_the_run(
     run = harness.run()
     assert set(failures(run)) == {"company figures"}
     assert run.steps[-1].detail == "0 ranked, studying nothing new"
+
+
+def test_splits_are_always_requested_from_the_first_stored_day(harness: DailyHarness) -> None:
+    harness.run()
+    first = harness.market.splits_since[0]
+    harness.run(after=timedelta(days=20))
+    assert harness.market.splits_since == [first, first]

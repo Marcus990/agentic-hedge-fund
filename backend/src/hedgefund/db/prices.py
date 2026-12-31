@@ -211,6 +211,15 @@ class PriceRepository:
                 (*_iso(since, through), retrieved_at.isoformat()),
             )
 
+    def splits(self) -> tuple[Split, ...]:
+        """Every known split, including announced ones that have not happened yet."""
+        rows = self._connection.execute("SELECT * FROM stock_splits ORDER BY execution_date, id")
+        return tuple(_split(row) for row in rows)
+
+    def earliest_day(self) -> date | None:
+        row = self._connection.execute("SELECT min(day) AS day FROM price_days").fetchone()
+        return None if row["day"] is None else date.fromisoformat(row["day"])
+
     def summarize(
         self, as_of: date, windows: SummaryWindows | None = None
     ) -> tuple[PriceSummary, ...]:
@@ -294,19 +303,20 @@ class PriceRepository:
         if since > start or through < as_of:
             raise PriceHistoryError(f"splits cover {since} to {through}, need {start} to {as_of}")
         found: defaultdict[str, tuple[Split, ...]] = defaultdict(tuple)
-        for row in self._connection.execute(
-            "SELECT * FROM stock_splits WHERE execution_date <= ? ORDER BY execution_date, id",
-            _iso(as_of),
-        ):
-            split = Split(
-                row["id"],
-                row["symbol"],
-                date.fromisoformat(row["execution_date"]),
-                Decimal(row["split_from"]),
-                Decimal(row["split_to"]),
-            )
-            found[split.symbol] += (split,)
+        for split in self.splits():
+            if split.execution_date <= as_of:
+                found[split.symbol] += (split,)
         return since, found
+
+
+def _split(row: sqlite3.Row) -> Split:
+    return Split(
+        row["id"],
+        row["symbol"],
+        date.fromisoformat(row["execution_date"]),
+        Decimal(row["split_from"]),
+        Decimal(row["split_to"]),
+    )
 
 
 def weekdays(start: date, end: date) -> list[date]:

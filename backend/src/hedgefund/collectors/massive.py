@@ -11,19 +11,17 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 from typing import Protocol, TypeGuard
-from zoneinfo import ZoneInfo
 
 import httpx
 from pydantic import BaseModel, Field, SecretStr, TypeAdapter, ValidationError
 
-from hedgefund.clock import Clock
+from hedgefund.clock import MARKET_TIME, Clock
 from hedgefund.collectors.http import RateLimiter, SourceClient, SourceError
 from hedgefund.db.listings import Listing
 from hedgefund.db.prices import PriceBar, PriceRepository, Split, weekdays
 from hedgefund.domain.base import Symbol
 
 BASE_URL = "https://api.massive.com"
-MARKET_TIME = ZoneInfo("America/New_York")
 # After-hours trading ends at 20:00, and the next session's early trading starts at 04:00.
 _FINAL_AT = time(4)
 

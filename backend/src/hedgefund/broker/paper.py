@@ -49,7 +49,7 @@ class PaperBroker:
 
     def snapshot(self) -> PortfolioSnapshot:
         """Value the account as of its oldest price, so stale data stays visible."""
-        symbols = self._orders.positions().keys()
+        symbols = self._orders.positions(self._clock.now()).keys()
         quotes = self._quotes.quotes(symbols) if symbols else {}
         profiles = self._directory.profiles(symbols) if symbols else {}
         marks: dict[str, Mark] = {}
