@@ -38,6 +38,7 @@ class RiskCode(StrEnum):
     WEEKLY_TRADES = "weekly_trades"
     YEARLY_TRADES = "yearly_trades"
     HOLDING_PERIOD = "holding_period"
+    EMERGENCY_BRAKE = "emergency_brake"
     BELOW_ONE_SHARE = "below_one_share"
 
 

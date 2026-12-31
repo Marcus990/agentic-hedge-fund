@@ -90,7 +90,9 @@ def test_portfolio_writes_exact_decimals_and_utc_times(
     backend.orders.snapshot = PortfolioSnapshot(
         as_of=clock.now(), cash=Decimal("60.10"), holdings=(holding,)
     )
+    backend.orders.review_reasons = {"ACME": ("Down 33%.",)}
     body = client.get("/v1/portfolio").json()
+    assert body["holdings"][0]["review_reasons"] == ["Down 33%."]
     assert body["as_of"] == "2026-01-05T14:00:00Z"
     assert (body["cash"], body["total_value"], body["unrealized_gain"]) == ("60.1", "90.1", "-15")
     assert body["holdings"][0]["weight"] == "0.333"

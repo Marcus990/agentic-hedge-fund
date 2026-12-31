@@ -1,6 +1,6 @@
 """What the screens read from the packages that own research, orders and scoring."""
 
-from collections.abc import Sequence, Sized
+from collections.abc import Mapping, Sequence, Sized
 from datetime import datetime
 from decimal import Decimal
 from typing import Protocol
@@ -33,6 +33,10 @@ class ResearchReader(Protocol):
 
 class OrderReader(Protocol):
     def portfolio_snapshot(self) -> PortfolioSnapshot | None: ...
+
+    def reviews(self, account: PortfolioSnapshot) -> Mapping[str, Sequence[str]]:
+        """Reasons to look at a holding again, by symbol."""
+        ...
 
     def tickets_since(self, moment: datetime) -> Sequence[OrderTicket]:
         """Tickets created at or after a moment, newest first."""

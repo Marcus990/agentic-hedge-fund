@@ -147,8 +147,11 @@ def _show_account(desk: PaperDesk) -> int:
         print(f"The account cannot be valued: {error}", file=sys.stderr)
         return 1
     print(f"Paper account: US${account.total_value:,.2f}, of which US${account.cash:,.2f} is cash.")
+    reviews = desk.reviews(account)
     for holding in account.holdings:
         print(f"{holding.symbol:6} {holding.quantity} shares, US${holding.market_value:,.2f}")
+        for reason in reviews.get(holding.symbol, ()):
+            print(f"       Review: {reason}")
     return 0
 
 

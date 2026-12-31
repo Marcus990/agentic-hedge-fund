@@ -158,6 +158,7 @@ def size(weight: str = "0.05", **changes: Any) -> SizedPitch:
         preferences=base.preferences,
         policy=base.policy,
         trades=base.trades,
+        pick_gap=base.pick_gap,
         security=base.security,
         quote=base.quote,
     )

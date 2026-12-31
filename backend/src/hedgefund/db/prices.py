@@ -186,6 +186,23 @@ class PriceRepository:
             volume=Decimal(row["volume"]),
         )
 
+    def closes(self, symbol: str, start: date, end: date) -> dict[date, Decimal]:
+        """Closing prices by day, all on the share basis of `end`."""
+        since, splits = self._splits(start, end)
+        history = SplitHistory(since, end, splits.get(symbol, ()))
+        rows = self._connection.execute(
+            "SELECT day, close FROM price_bars WHERE symbol = ? AND day BETWEEN ? AND ? "
+            "ORDER BY day",
+            (symbol, *_iso(start, end)),
+        )
+        found = {}
+        for row in rows:
+            day = date.fromisoformat(row["day"])
+            factor = history.share_factor(day)
+            assert factor is not None  # noqa: S101 - `_splits` covers the whole range
+            found[day] = _from_scaled(row["close"]) / factor
+        return found
+
     def has_split(self, symbol: str, *, after: date, through: date) -> bool:
         """Whether a price from `after` is on a different share basis than `through`."""
         row = self._connection.execute(
