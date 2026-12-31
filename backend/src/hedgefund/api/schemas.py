@@ -7,15 +7,9 @@ from pydantic import AfterValidator, BaseModel, ConfigDict, PlainSerializer
 
 from hedgefund.approvals.challenges import NONCE_BYTES, Challenge
 from hedgefund.approvals.encoding import decode_base64url
-from hedgefund.approvals.signing import SIGNATURE_BYTES
+from hedgefund.approvals.signing import SIGNATURE_BYTES, plain_decimal
 from hedgefund.domain.base import Price, UtcDatetime
 from hedgefund.domain.portfolio import OrderTicket
-
-
-def plain_decimal(value: Decimal) -> str:
-    """Write a decimal without an exponent or trailing zeros, as ticket digests do."""
-    return f"{value.normalize():f}"
-
 
 _AsText = PlainSerializer(plain_decimal, return_type=str)
 PlainDecimal = Annotated[Decimal, _AsText]

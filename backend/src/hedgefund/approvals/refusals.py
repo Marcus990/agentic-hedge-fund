@@ -12,6 +12,7 @@ class Refusal(StrEnum):
     CHALLENGE_USED = "challenge_used"
     CHALLENGE_EXPIRED = "challenge_expired"
     CHALLENGE_MISMATCH = "challenge_mismatch"
+    SIGNATURE_REQUIRED = "signature_required"
     SIGNATURE_INVALID = "signature_invalid"
     TICKET_NOT_FOUND = "ticket_not_found"
     TICKET_ALREADY_DECIDED = "ticket_already_decided"

@@ -62,6 +62,10 @@ REFUSALS: dict[Refusal, tuple[HTTPStatus, str]] = {
         HTTPStatus.CONFLICT,
         "The details changed since you saw them. Review them again.",
     ),
+    Refusal.SIGNATURE_REQUIRED: (
+        HTTPStatus.FORBIDDEN,
+        "This change allows more risk, so confirm it with Face ID.",
+    ),
     Refusal.SIGNATURE_INVALID: (HTTPStatus.FORBIDDEN, "The signature does not match."),
     Refusal.TICKET_NOT_FOUND: (HTTPStatus.NOT_FOUND, "This order does not exist."),
     Refusal.TICKET_ALREADY_DECIDED: (

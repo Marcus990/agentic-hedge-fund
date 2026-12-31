@@ -2,6 +2,7 @@ import logging
 from collections.abc import Iterator
 from contextlib import contextmanager
 from http import HTTPStatus
+from typing import Any
 
 import pytest
 from api_support import Backend
@@ -78,3 +79,37 @@ def test_every_refusal_has_a_response() -> None:
 
 def test_server_listens_on_this_mac_only_by_default(backend: Backend) -> None:
     assert server_config(create_app(backend)).host == "127.0.0.1"
+
+
+def test_no_request_can_mention_a_trading_mode(backend: Backend) -> None:
+    schema = create_app(backend).openapi()
+    schemas = schema["components"]["schemas"]
+    modes = {
+        name: s["properties"]["mode"]
+        for name, s in schemas.items()
+        if "mode" in s.get("properties", {})
+    }
+    assert set(modes) == {"OrderView"}
+    assert modes["OrderView"]["const"] == "paper"
+
+    def names(node: Any) -> set[str]:
+        """Every schema that a request body reaches."""
+        if isinstance(node, list):
+            return set().union(*map(names, node))
+        if not isinstance(node, dict):
+            return set()
+        found = set().union(*map(names, node.values()))
+        if "$ref" in node:
+            name = node["$ref"].rsplit("/", 1)[-1]
+            found |= {name} | names(schemas[name])
+        return found
+
+    bodies = [
+        operation["requestBody"]
+        for methods in schema["paths"].values()
+        for operation in methods.values()
+        if "requestBody" in operation
+    ]
+    reachable = names(bodies)
+    assert "SignedAnswer" in reachable
+    assert "OrderView" not in reachable

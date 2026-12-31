@@ -2,16 +2,14 @@
 
 import hashlib
 import json
-from pathlib import Path
 
+from api_support import API_DOCS
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 
 from hedgefund.approvals.encoding import encode_base64url
 from hedgefund.approvals.signing import Purpose, SignedAction, signature_is_valid, signing_message
 from hedgefund.domain.portfolio import OrderTicket
-
-API_DOCS = Path(__file__).parents[3] / "docs" / "API.md"
 
 
 def test_documented_vectors_match_the_code() -> None:
