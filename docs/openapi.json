@@ -1,0 +1,2649 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Agentic hedge fund (paper only)",
+    "version": "1"
+  },
+  "paths": {
+    "/v1/pairing": {
+      "post": {
+        "tags": [
+          "devices"
+        ],
+        "summary": "Pair Device",
+        "operationId": "pair_device_v1_pairing_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PairingRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PairingResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/health": {
+      "get": {
+        "tags": [
+          "health"
+        ],
+        "summary": "Health",
+        "description": "Tells the phone that it can reach the Mac, and nothing more.",
+        "operationId": "health_v1_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/devices": {
+      "get": {
+        "tags": [
+          "devices"
+        ],
+        "summary": "List Devices",
+        "operationId": "list_devices_v1_devices_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DeviceView"
+                  },
+                  "type": "array",
+                  "title": "Response List Devices V1 Devices Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/v1/devices/{device_id}": {
+      "delete": {
+        "tags": [
+          "devices"
+        ],
+        "summary": "Revoke Device",
+        "operationId": "revoke_device_v1_devices__device_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "device_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Device Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "default": {
+            "description": "Any other failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/tickets/{ticket_id}": {
+      "get": {
+        "tags": [
+          "approvals"
+        ],
+        "summary": "Get Ticket",
+        "operationId": "get_ticket_v1_tickets__ticket_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "ticket_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Ticket Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TicketView"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "default": {
+            "description": "Any other failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/tickets/{ticket_id}/challenge": {
+      "post": {
+        "tags": [
+          "approvals"
+        ],
+        "summary": "Request Approval",
+        "operationId": "request_approval_v1_tickets__ticket_id__challenge_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "ticket_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Ticket Id"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderChallengeView"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "default": {
+            "description": "Any other failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/tickets/{ticket_id}/approve": {
+      "post": {
+        "tags": [
+          "approvals"
+        ],
+        "summary": "Approve",
+        "description": "Record a signed approval and try to send the paper order.\n\nThe state is `approved` while the outcome is unknown. The Mac keeps trying\nuntil the order expires.",
+        "operationId": "approve_v1_tickets__ticket_id__approve_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "ticket_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Ticket Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignedAnswer"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TicketView"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "default": {
+            "description": "Any other failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/tickets/{ticket_id}/skip": {
+      "post": {
+        "tags": [
+          "approvals"
+        ],
+        "summary": "Skip",
+        "operationId": "skip_v1_tickets__ticket_id__skip_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "ticket_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Ticket Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TicketView"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "default": {
+            "description": "Any other failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/kill-switch": {
+      "get": {
+        "tags": [
+          "kill switch"
+        ],
+        "summary": "Get Kill Switch",
+        "operationId": "get_kill_switch_v1_kill_switch_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KillSwitchView"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/v1/kill-switch/on": {
+      "post": {
+        "tags": [
+          "kill switch"
+        ],
+        "summary": "Turn On",
+        "operationId": "turn_on_v1_kill_switch_on_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KillSwitchView"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/v1/kill-switch/off/challenge": {
+      "post": {
+        "tags": [
+          "kill switch"
+        ],
+        "summary": "Request Turn Off",
+        "operationId": "request_turn_off_v1_kill_switch_off_challenge_post",
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KillSwitchChallengeView"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/v1/kill-switch/off": {
+      "post": {
+        "tags": [
+          "kill switch"
+        ],
+        "summary": "Turn Off",
+        "operationId": "turn_off_v1_kill_switch_off_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignedAnswer"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KillSwitchView"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/v1/preferences": {
+      "get": {
+        "tags": [
+          "preferences"
+        ],
+        "summary": "Get Preferences",
+        "operationId": "get_preferences_v1_preferences_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreferencesContent-Output"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "preferences"
+        ],
+        "summary": "Change Preferences",
+        "description": "Replace every preference. Leave out `answer` if nothing gets looser.",
+        "operationId": "change_preferences_v1_preferences_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreferencesChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreferencesContent-Output"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/v1/preferences/challenge": {
+      "post": {
+        "tags": [
+          "preferences"
+        ],
+        "summary": "Request Change",
+        "operationId": "request_change_v1_preferences_challenge_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreferencesProposal"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreferencesChallengeView"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/v1/today": {
+      "get": {
+        "tags": [
+          "today"
+        ],
+        "summary": "Today",
+        "description": "Ideas from the last 24 hours, newest first, with the newest order for each pitch.",
+        "operationId": "today_v1_today_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TodayView"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/v1/portfolio": {
+      "get": {
+        "tags": [
+          "portfolio"
+        ],
+        "summary": "Portfolio",
+        "description": "The latest account snapshot. Show `as_of`, because it may be old.",
+        "operationId": "portfolio_v1_portfolio_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortfolioView"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/v1/pitches/{pitch_id}": {
+      "get": {
+        "tags": [
+          "team"
+        ],
+        "summary": "Get Pitch",
+        "operationId": "get_pitch_v1_pitches__pitch_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "pitch_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Pitch Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PitchView"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "default": {
+            "description": "Any other failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/team": {
+      "get": {
+        "tags": [
+          "team"
+        ],
+        "summary": "Team",
+        "description": "Results so far, and what each agent found for the latest pitches.",
+        "operationId": "team_v1_team_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 50,
+              "minimum": 1,
+              "default": 10,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamView"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "default": {
+            "description": "Any other failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/activity": {
+      "get": {
+        "tags": [
+          "activity"
+        ],
+        "summary": "Activity",
+        "description": "What happened, newest first. Pass `next_cursor` back to read older entries.",
+        "operationId": "activity_v1_activity_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 9223372036854775807,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 50,
+              "minimum": 1,
+              "default": 20,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityPage"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "default": {
+            "description": "Any other failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/trade-counts": {
+      "get": {
+        "tags": [
+          "activity"
+        ],
+        "summary": "Trade Counts",
+        "operationId": "trade_counts_v1_trade_counts_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TradeCounts"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ActivityItem": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ActivityKind"
+          },
+          "occurred_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Occurred At"
+          },
+          "order": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OrderView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "details": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Details"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "occurred_at",
+          "order",
+          "details"
+        ],
+        "title": "ActivityItem"
+      },
+      "ActivityKind": {
+        "type": "string",
+        "enum": [
+          "order_approved",
+          "order_skipped",
+          "order_submitted",
+          "order_rejected",
+          "kill_switch_on",
+          "kill_switch_off",
+          "preferences_changed"
+        ],
+        "title": "ActivityKind"
+      },
+      "ActivityPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ActivityItem"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "ActivityPage"
+      },
+      "AgentRole": {
+        "type": "string",
+        "enum": [
+          "fundamentals",
+          "filings",
+          "catalyst",
+          "trend_scout",
+          "creator_crowd",
+          "skeptic",
+          "portfolio_manager",
+          "position_monitor",
+          "performance_reviewer"
+        ],
+        "title": "AgentRole"
+      },
+      "AssetKind": {
+        "type": "string",
+        "enum": [
+          "stock",
+          "etf"
+        ],
+        "title": "AssetKind"
+      },
+      "Catalyst": {
+        "properties": {
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Description"
+          },
+          "expected_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected On"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "description"
+        ],
+        "title": "Catalyst"
+      },
+      "CitedNumber": {
+        "properties": {
+          "fact_id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Fact Id"
+          },
+          "value": {
+            "type": "string",
+            "title": "Value"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "fact_id",
+          "value"
+        ],
+        "title": "CitedNumber"
+      },
+      "DeviceView": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "paired_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Paired At"
+          },
+          "revoked_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revoked At"
+          },
+          "is_current": {
+            "type": "boolean",
+            "title": "Is Current"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "paired_at",
+          "revoked_at",
+          "is_current"
+        ],
+        "title": "DeviceView"
+      },
+      "Direction": {
+        "type": "string",
+        "enum": [
+          "supports",
+          "opposes",
+          "neutral"
+        ],
+        "title": "Direction"
+      },
+      "ErrorDetail": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/FieldProblem"
+            },
+            "type": "array",
+            "title": "Fields",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "ErrorDetail"
+      },
+      "ErrorResponse": {
+        "properties": {
+          "error": {
+            "$ref": "#/components/schemas/ErrorDetail"
+          }
+        },
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "title": "ErrorResponse"
+      },
+      "Evidence": {
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/EvidenceKind"
+          },
+          "direction": {
+            "$ref": "#/components/schemas/Direction"
+          },
+          "statement": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Statement"
+          },
+          "fact_ids": {
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Fact Ids"
+          },
+          "numbers": {
+            "items": {
+              "$ref": "#/components/schemas/CitedNumber"
+            },
+            "type": "array",
+            "title": "Numbers",
+            "default": []
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "direction",
+          "statement",
+          "fact_ids"
+        ],
+        "title": "Evidence"
+      },
+      "EvidenceKind": {
+        "type": "string",
+        "enum": [
+          "fundamentals",
+          "insider_activity",
+          "market_event",
+          "product_demand",
+          "creator_attention"
+        ],
+        "title": "EvidenceKind",
+        "description": "Independent families of evidence.\n\nMomentum, news and earnings reactions often describe one event, so they\nshare `MARKET_EVENT` and count once."
+      },
+      "FieldProblem": {
+        "properties": {
+          "field": {
+            "type": "string",
+            "title": "Field"
+          },
+          "problem": {
+            "type": "string",
+            "title": "Problem"
+          }
+        },
+        "type": "object",
+        "required": [
+          "field",
+          "problem"
+        ],
+        "title": "FieldProblem"
+      },
+      "Health": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "ok",
+            "title": "Status",
+            "default": "ok"
+          }
+        },
+        "type": "object",
+        "title": "Health"
+      },
+      "HoldingView": {
+        "properties": {
+          "symbol": {
+            "type": "string",
+            "title": "Symbol"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/AssetKind"
+          },
+          "sector": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sector"
+          },
+          "quantity": {
+            "type": "string",
+            "title": "Quantity"
+          },
+          "average_cost": {
+            "type": "string",
+            "title": "Average Cost"
+          },
+          "market_price": {
+            "type": "string",
+            "title": "Market Price"
+          },
+          "market_value": {
+            "type": "string",
+            "title": "Market Value"
+          },
+          "unrealized_gain": {
+            "type": "string",
+            "title": "Unrealized Gain"
+          },
+          "weight": {
+            "type": "string",
+            "title": "Weight"
+          },
+          "opened_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Opened At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "symbol",
+          "kind",
+          "sector",
+          "quantity",
+          "average_cost",
+          "market_price",
+          "market_value",
+          "unrealized_gain",
+          "weight",
+          "opened_at"
+        ],
+        "title": "HoldingView"
+      },
+      "Idea": {
+        "properties": {
+          "pitch": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Pitch"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ticket": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TicketView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "pitch",
+          "ticket"
+        ],
+        "title": "Idea",
+        "description": "A pitch, an order, or both. A pitch without an order was stopped by the rules."
+      },
+      "KillSwitchChallengeView": {
+        "properties": {
+          "purpose": {
+            "type": "string",
+            "title": "Purpose"
+          },
+          "nonce": {
+            "type": "string",
+            "title": "Nonce"
+          },
+          "subject": {
+            "type": "string",
+            "title": "Subject"
+          },
+          "digest": {
+            "type": "string",
+            "title": "Digest"
+          },
+          "decision": {
+            "type": "string",
+            "title": "Decision"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At"
+          },
+          "change": {
+            "$ref": "#/components/schemas/KillSwitchChange"
+          }
+        },
+        "type": "object",
+        "required": [
+          "purpose",
+          "nonce",
+          "subject",
+          "digest",
+          "decision",
+          "expires_at",
+          "change"
+        ],
+        "title": "KillSwitchChallengeView"
+      },
+      "KillSwitchChange": {
+        "properties": {
+          "change_id": {
+            "type": "integer",
+            "title": "Change Id"
+          },
+          "is_on": {
+            "type": "boolean",
+            "const": false,
+            "title": "Is On",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "change_id",
+          "is_on"
+        ],
+        "title": "KillSwitchChange"
+      },
+      "KillSwitchView": {
+        "properties": {
+          "is_on": {
+            "type": "boolean",
+            "title": "Is On"
+          },
+          "changed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Changed At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "is_on",
+          "changed_at"
+        ],
+        "title": "KillSwitchView"
+      },
+      "OrderChallengeView": {
+        "properties": {
+          "purpose": {
+            "type": "string",
+            "title": "Purpose"
+          },
+          "nonce": {
+            "type": "string",
+            "title": "Nonce"
+          },
+          "subject": {
+            "type": "string",
+            "title": "Subject"
+          },
+          "digest": {
+            "type": "string",
+            "title": "Digest"
+          },
+          "decision": {
+            "type": "string",
+            "title": "Decision"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At"
+          },
+          "order": {
+            "$ref": "#/components/schemas/OrderView"
+          },
+          "notional": {
+            "type": "string",
+            "title": "Notional"
+          }
+        },
+        "type": "object",
+        "required": [
+          "purpose",
+          "nonce",
+          "subject",
+          "digest",
+          "decision",
+          "expires_at",
+          "order",
+          "notional"
+        ],
+        "title": "OrderChallengeView"
+      },
+      "OrderSide": {
+        "type": "string",
+        "enum": [
+          "buy",
+          "sell"
+        ],
+        "title": "OrderSide"
+      },
+      "OrderView": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "pitch_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pitch Id"
+          },
+          "mode": {
+            "type": "string",
+            "const": "paper",
+            "title": "Mode",
+            "default": "paper"
+          },
+          "symbol": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9]{0,5}([.-][A-Z]{1,2})?$",
+            "title": "Symbol"
+          },
+          "side": {
+            "$ref": "#/components/schemas/OrderSide"
+          },
+          "quantity": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Quantity"
+          },
+          "limit_price": {
+            "type": "string",
+            "title": "Limit Price"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "pitch_id",
+          "mode",
+          "symbol",
+          "side",
+          "quantity",
+          "limit_price",
+          "created_at",
+          "expires_at"
+        ],
+        "title": "OrderView",
+        "description": "A ticket written exactly as its digest reads it, so the phone can check it."
+      },
+      "PairingRequest": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "format": "password",
+            "title": "Code",
+            "writeOnly": true
+          },
+          "device_name": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Device Name"
+          },
+          "public_key": {
+            "type": "string",
+            "title": "Public Key"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "code",
+          "device_name",
+          "public_key"
+        ],
+        "title": "PairingRequest"
+      },
+      "PairingResponse": {
+        "properties": {
+          "device_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Device Id"
+          },
+          "token": {
+            "type": "string",
+            "title": "Token"
+          }
+        },
+        "type": "object",
+        "required": [
+          "device_id",
+          "token"
+        ],
+        "title": "PairingResponse"
+      },
+      "Pitch": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "symbol": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9]{0,5}([.-][A-Z]{1,2})?$",
+            "title": "Symbol"
+          },
+          "company_name": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Company Name"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "business": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Business"
+          },
+          "variant_view": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Variant View"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/Evidence"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Evidence"
+          },
+          "catalysts": {
+            "items": {
+              "$ref": "#/components/schemas/Catalyst"
+            },
+            "type": "array",
+            "title": "Catalysts",
+            "default": []
+          },
+          "valuation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Valuation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "bear_case": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Bear Case"
+          },
+          "response_to_skeptic": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Response To Skeptic"
+          },
+          "kill_criteria": {
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Kill Criteria"
+          },
+          "review_on": {
+            "type": "string",
+            "format": "date",
+            "title": "Review On"
+          },
+          "suggested_weight": {
+            "type": "string",
+            "title": "Suggested Weight"
+          },
+          "unknowns": {
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "type": "array",
+            "title": "Unknowns",
+            "default": []
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "symbol",
+          "company_name",
+          "created_at",
+          "business",
+          "variant_view",
+          "evidence",
+          "bear_case",
+          "response_to_skeptic",
+          "kill_criteria",
+          "review_on",
+          "suggested_weight"
+        ],
+        "title": "Pitch",
+        "description": "A complete proposal from the portfolio manager, before any risk check."
+      },
+      "PitchView": {
+        "properties": {
+          "pitch": {
+            "$ref": "#/components/schemas/Pitch"
+          },
+          "scorecards": {
+            "items": {
+              "$ref": "#/components/schemas/Scorecard"
+            },
+            "type": "array",
+            "title": "Scorecards"
+          },
+          "skeptic_memo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SkepticMemo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "pitch",
+          "scorecards",
+          "skeptic_memo"
+        ],
+        "title": "PitchView"
+      },
+      "PortfolioView": {
+        "properties": {
+          "as_of": {
+            "type": "string",
+            "format": "date-time",
+            "title": "As Of"
+          },
+          "cash": {
+            "type": "string",
+            "title": "Cash"
+          },
+          "total_value": {
+            "type": "string",
+            "title": "Total Value"
+          },
+          "unrealized_gain": {
+            "type": "string",
+            "title": "Unrealized Gain"
+          },
+          "holdings": {
+            "items": {
+              "$ref": "#/components/schemas/HoldingView"
+            },
+            "type": "array",
+            "title": "Holdings"
+          }
+        },
+        "type": "object",
+        "required": [
+          "as_of",
+          "cash",
+          "total_value",
+          "unrealized_gain",
+          "holdings"
+        ],
+        "title": "PortfolioView"
+      },
+      "PreferencesChallengeView": {
+        "properties": {
+          "purpose": {
+            "type": "string",
+            "title": "Purpose"
+          },
+          "nonce": {
+            "type": "string",
+            "title": "Nonce"
+          },
+          "subject": {
+            "type": "string",
+            "title": "Subject"
+          },
+          "digest": {
+            "type": "string",
+            "title": "Digest"
+          },
+          "decision": {
+            "type": "string",
+            "title": "Decision"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At"
+          },
+          "preferences": {
+            "$ref": "#/components/schemas/PreferencesContent-Output"
+          },
+          "loosens": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Loosens"
+          }
+        },
+        "type": "object",
+        "required": [
+          "purpose",
+          "nonce",
+          "subject",
+          "digest",
+          "decision",
+          "expires_at",
+          "preferences",
+          "loosens"
+        ],
+        "title": "PreferencesChallengeView"
+      },
+      "PreferencesChange": {
+        "properties": {
+          "preferences": {
+            "$ref": "#/components/schemas/PreferencesContent-Input"
+          },
+          "answer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SignedAnswer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "preferences"
+        ],
+        "title": "PreferencesChange"
+      },
+      "PreferencesContent-Input": {
+        "properties": {
+          "horizon_years": {
+            "type": "integer",
+            "title": "Horizon Years"
+          },
+          "excluded_symbols": {
+            "items": {
+              "type": "string",
+              "pattern": "^[A-Z][A-Z0-9]{0,5}([.-][A-Z]{1,2})?$"
+            },
+            "type": "array",
+            "title": "Excluded Symbols"
+          },
+          "excluded_sectors": {
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "type": "array",
+            "title": "Excluded Sectors"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/RiskLimits-Input"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "horizon_years",
+          "excluded_symbols",
+          "excluded_sectors",
+          "limits"
+        ],
+        "title": "PreferencesContent",
+        "description": "Preferences in the one written form that is shown and signed.\n\nUnknown fields are refused, so a preference added to the domain but not here\nfails loudly instead of being left out of what the owner signs."
+      },
+      "PreferencesContent-Output": {
+        "properties": {
+          "horizon_years": {
+            "type": "integer",
+            "title": "Horizon Years"
+          },
+          "excluded_symbols": {
+            "items": {
+              "type": "string",
+              "pattern": "^[A-Z][A-Z0-9]{0,5}([.-][A-Z]{1,2})?$"
+            },
+            "type": "array",
+            "title": "Excluded Symbols"
+          },
+          "excluded_sectors": {
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "type": "array",
+            "title": "Excluded Sectors"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/RiskLimits-Output"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "horizon_years",
+          "excluded_symbols",
+          "excluded_sectors",
+          "limits"
+        ],
+        "title": "PreferencesContent",
+        "description": "Preferences in the one written form that is shown and signed.\n\nUnknown fields are refused, so a preference added to the domain but not here\nfails loudly instead of being left out of what the owner signs."
+      },
+      "PreferencesProposal": {
+        "properties": {
+          "preferences": {
+            "$ref": "#/components/schemas/PreferencesContent-Input"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "preferences"
+        ],
+        "title": "PreferencesProposal"
+      },
+      "RiskLimits-Input": {
+        "properties": {
+          "max_pick_sleeve": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Max Pick Sleeve",
+            "default": "0.10"
+          },
+          "max_position": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Max Position",
+            "default": "0.05"
+          },
+          "max_sector": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Max Sector",
+            "default": "0.10"
+          },
+          "min_order_value": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Min Order Value",
+            "default": "400"
+          },
+          "warn_trades_per_week": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Warn Trades Per Week",
+            "default": 3
+          },
+          "max_trades_per_week": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Max Trades Per Week",
+            "default": 5
+          },
+          "max_trades_per_year": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Max Trades Per Year",
+            "default": 24
+          },
+          "warn_sell_within_days": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Warn Sell Within Days",
+            "default": 90
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "RiskLimits",
+        "description": "Hard limits. The defaults are the plan's cautious starting values."
+      },
+      "RiskLimits-Output": {
+        "properties": {
+          "max_pick_sleeve": {
+            "type": "string",
+            "title": "Max Pick Sleeve",
+            "default": "0.10"
+          },
+          "max_position": {
+            "type": "string",
+            "title": "Max Position",
+            "default": "0.05"
+          },
+          "max_sector": {
+            "type": "string",
+            "title": "Max Sector",
+            "default": "0.10"
+          },
+          "min_order_value": {
+            "type": "string",
+            "title": "Min Order Value",
+            "default": "400"
+          },
+          "warn_trades_per_week": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Warn Trades Per Week",
+            "default": 3
+          },
+          "max_trades_per_week": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Max Trades Per Week",
+            "default": 5
+          },
+          "max_trades_per_year": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Max Trades Per Year",
+            "default": 24
+          },
+          "warn_sell_within_days": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Warn Sell Within Days",
+            "default": 90
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "RiskLimits",
+        "description": "Hard limits. The defaults are the plan's cautious starting values."
+      },
+      "Scorecard": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "agent": {
+            "$ref": "#/components/schemas/AgentRole"
+          },
+          "symbol": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9]{0,5}([.-][A-Z]{1,2})?$",
+            "title": "Symbol"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "score": {
+            "type": "integer",
+            "maximum": 5.0,
+            "minimum": 1.0,
+            "title": "Score"
+          },
+          "confidence": {
+            "type": "string",
+            "title": "Confidence"
+          },
+          "summary": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Summary"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/Evidence"
+            },
+            "type": "array",
+            "title": "Evidence"
+          },
+          "warnings": {
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "type": "array",
+            "title": "Warnings",
+            "default": []
+          },
+          "unknowns": {
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "type": "array",
+            "title": "Unknowns",
+            "default": []
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "agent",
+          "symbol",
+          "created_at",
+          "score",
+          "confidence",
+          "summary",
+          "evidence"
+        ],
+        "title": "Scorecard",
+        "description": "One analyst's separate view of one stock."
+      },
+      "SignedAnswer": {
+        "properties": {
+          "nonce": {
+            "type": "string",
+            "title": "Nonce"
+          },
+          "signature": {
+            "type": "string",
+            "title": "Signature"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "nonce",
+          "signature"
+        ],
+        "title": "SignedAnswer",
+        "description": "A challenge's nonce and the signature over its message."
+      },
+      "SkepticMemo": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "symbol": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9]{0,5}([.-][A-Z]{1,2})?$",
+            "title": "Symbol"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "strongest_case": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Strongest Case"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/Evidence"
+            },
+            "type": "array",
+            "title": "Evidence"
+          },
+          "missing_evidence": {
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "type": "array",
+            "title": "Missing Evidence",
+            "default": []
+          },
+          "kill_criteria": {
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Kill Criteria"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "symbol",
+          "created_at",
+          "strongest_case",
+          "evidence",
+          "kill_criteria"
+        ],
+        "title": "SkepticMemo"
+      },
+      "TeamView": {
+        "properties": {
+          "track_records": {
+            "items": {
+              "$ref": "#/components/schemas/TrackRecord"
+            },
+            "type": "array",
+            "title": "Track Records"
+          },
+          "research": {
+            "items": {
+              "$ref": "#/components/schemas/PitchView"
+            },
+            "type": "array",
+            "title": "Research"
+          }
+        },
+        "type": "object",
+        "required": [
+          "track_records",
+          "research"
+        ],
+        "title": "TeamView"
+      },
+      "TicketState": {
+        "type": "string",
+        "enum": [
+          "awaiting_decision",
+          "expired",
+          "skipped",
+          "approved",
+          "submitted",
+          "rejected"
+        ],
+        "title": "TicketState"
+      },
+      "TicketView": {
+        "properties": {
+          "order": {
+            "$ref": "#/components/schemas/OrderView"
+          },
+          "notional": {
+            "type": "string",
+            "title": "Notional"
+          },
+          "state": {
+            "$ref": "#/components/schemas/TicketState"
+          },
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Reasons"
+          }
+        },
+        "type": "object",
+        "required": [
+          "order",
+          "notional",
+          "state",
+          "reasons"
+        ],
+        "title": "TicketView"
+      },
+      "TodayView": {
+        "properties": {
+          "ideas": {
+            "items": {
+              "$ref": "#/components/schemas/Idea"
+            },
+            "type": "array",
+            "title": "Ideas"
+          },
+          "kill_switch_is_on": {
+            "type": "boolean",
+            "title": "Kill Switch Is On"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ideas",
+          "kill_switch_is_on"
+        ],
+        "title": "TodayView"
+      },
+      "TrackRecord": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Name"
+          },
+          "finished_ideas": {
+            "type": "integer",
+            "title": "Finished Ideas"
+          },
+          "average_return": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Average Return"
+          },
+          "index_return": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Index Return"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "finished_ideas"
+        ],
+        "title": "TrackRecord",
+        "description": "Results of finished ideas. Returns stay empty until something has finished."
+      },
+      "TradeCounts": {
+        "properties": {
+          "last_7_days": {
+            "type": "integer",
+            "title": "Last 7 Days"
+          },
+          "last_365_days": {
+            "type": "integer",
+            "title": "Last 365 Days"
+          }
+        },
+        "type": "object",
+        "required": [
+          "last_7_days",
+          "last_365_days"
+        ],
+        "title": "TradeCounts"
+      },
+      "Valuation": {
+        "properties": {
+          "bear": {
+            "type": "string",
+            "title": "Bear"
+          },
+          "base": {
+            "type": "string",
+            "title": "Base"
+          },
+          "bull": {
+            "type": "string",
+            "title": "Bull"
+          },
+          "method": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Method"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "bear",
+          "base",
+          "bull",
+          "method"
+        ],
+        "title": "Valuation"
+      }
+    },
+    "securitySchemes": {
+      "HTTPBearer": {
+        "type": "http",
+        "description": "The token returned once by pairing.",
+        "scheme": "bearer"
+      }
+    }
+  }
+}
