@@ -6,7 +6,8 @@
 2. Keep each pull request to one reviewable change, ideally under 500 lines
    excluding lockfiles and fixtures.
 3. Use [Conventional Commits](https://www.conventionalcommits.org/).
-4. CI must pass and the change must be reviewed before it is squash-merged.
+4. CI must pass and the change must be reviewed before it is merged. Merges keep
+   individual commits, so make each one complete and well described.
 5. Never push directly to `main`, and never rewrite shared history.
 
 ## Engineering principles
