@@ -1,5 +1,5 @@
 import { useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
 import { asApiError, type ApiError } from '@/api';
@@ -42,13 +42,16 @@ export function useResource<T>(load: () => Promise<T>): Resource<T> {
       .finally(() => isLatest() && setIsRefreshing(false));
   }, [load]);
 
-  useFocusEffect(refresh);
-  useEffect(() => {
-    const subscription = AppState.addEventListener('change', (next) => {
-      if (next === 'active') refresh();
-    });
-    return () => subscription.remove();
-  }, [refresh]);
+  // Only the screen in front loads anything, so hidden tabs stay quiet.
+  useFocusEffect(
+    useCallback(() => {
+      refresh();
+      const subscription = AppState.addEventListener('change', (next) => {
+        if (next === 'active') refresh();
+      });
+      return () => subscription.remove();
+    }, [refresh]),
+  );
 
   return { ...state, isRefreshing, refresh };
 }
