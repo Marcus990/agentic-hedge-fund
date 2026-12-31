@@ -35,8 +35,12 @@ It holds no rules of its own, because the Mac checks everything again.
 | Folder in `mobile/src` | Responsibility |
 |---|---|
 | `app` | One file per screen, found by expo-router |
+| `api` | One typed method per API route. Checks every answer, never retries, stores nothing |
 | `components` | Shared building blocks, including the "Paper trading" label |
 | `theme` | Colours for light and dark mode, and spacing |
+
+`api/schema.generated.ts` holds the types and the runtime checks. After a change to
+`docs/openapi.json`, run `npm run api:generate`. CI fails if the file is old.
 
 ## Key decisions
 
