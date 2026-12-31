@@ -51,6 +51,33 @@ REFUSALS: dict[Refusal, tuple[HTTPStatus, str]] = {
         "Too many wrong codes. Create a new one on your Mac.",
     ),
     Refusal.DEVICE_NOT_FOUND: (HTTPStatus.NOT_FOUND, "This device does not exist."),
+    Refusal.DEVICE_REVOKED: (HTTPStatus.FORBIDDEN, "This device was revoked."),
+    Refusal.CHALLENGE_NOT_FOUND: (
+        HTTPStatus.FORBIDDEN,
+        "This confirmation is unknown or was replaced by a newer one. Try again.",
+    ),
+    Refusal.CHALLENGE_USED: (HTTPStatus.CONFLICT, "This confirmation was already used."),
+    Refusal.CHALLENGE_EXPIRED: (HTTPStatus.FORBIDDEN, "This took too long. Try again."),
+    Refusal.CHALLENGE_MISMATCH: (
+        HTTPStatus.CONFLICT,
+        "The details changed since you saw them. Review them again.",
+    ),
+    Refusal.SIGNATURE_REQUIRED: (
+        HTTPStatus.FORBIDDEN,
+        "This change allows more risk, so confirm it with Face ID.",
+    ),
+    Refusal.SIGNATURE_INVALID: (HTTPStatus.FORBIDDEN, "The signature does not match."),
+    Refusal.TICKET_NOT_FOUND: (HTTPStatus.NOT_FOUND, "This order does not exist."),
+    Refusal.TICKET_ALREADY_DECIDED: (
+        HTTPStatus.CONFLICT,
+        "This order was already approved or skipped.",
+    ),
+    Refusal.TICKET_EXPIRED: (HTTPStatus.CONFLICT, "This order has expired."),
+    Refusal.KILL_SWITCH_ON: (
+        HTTPStatus.CONFLICT,
+        "The kill switch is on, so nothing can be approved.",
+    ),
+    Refusal.KILL_SWITCH_ALREADY_OFF: (HTTPStatus.CONFLICT, "The kill switch is already off."),
 }
 
 

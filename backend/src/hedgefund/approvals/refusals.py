@@ -7,6 +7,18 @@ class Refusal(StrEnum):
     PAIRING_CODE_INVALID = "pairing_code_invalid"
     PAIRING_LOCKED = "pairing_locked"
     DEVICE_NOT_FOUND = "device_not_found"
+    DEVICE_REVOKED = "device_revoked"
+    CHALLENGE_NOT_FOUND = "challenge_not_found"
+    CHALLENGE_USED = "challenge_used"
+    CHALLENGE_EXPIRED = "challenge_expired"
+    CHALLENGE_MISMATCH = "challenge_mismatch"
+    SIGNATURE_REQUIRED = "signature_required"
+    SIGNATURE_INVALID = "signature_invalid"
+    TICKET_NOT_FOUND = "ticket_not_found"
+    TICKET_ALREADY_DECIDED = "ticket_already_decided"
+    TICKET_EXPIRED = "ticket_expired"
+    KILL_SWITCH_ON = "kill_switch_on"
+    KILL_SWITCH_ALREADY_OFF = "kill_switch_already_off"
 
 
 class RefusedError(Exception):

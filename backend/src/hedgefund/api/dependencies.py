@@ -11,8 +11,19 @@ from fastapi import Depends, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from hedgefund.api.errors import ApiError
+from hedgefund.api.readers import OrderReader, PerformanceReader, ResearchReader
+from hedgefund.approvals.execution import (
+    ExecutionService,
+    OrderExecutor,
+    RiskGate,
+    TicketReader,
+)
+from hedgefund.approvals.kill_switch import KillSwitch
 from hedgefund.approvals.pairing import PairingService
+from hedgefund.approvals.preferences import PreferencesService
+from hedgefund.approvals.service import ApprovalService
 from hedgefund.clock import Clock
+from hedgefund.db.approvals import ApprovalRepository
 from hedgefund.db.devices import Device
 
 
@@ -22,10 +33,36 @@ class Dependencies:
 
     connection: sqlite3.Connection
     clock: Clock
+    tickets: TicketReader
+    risk: RiskGate
+    executor: OrderExecutor
+    research: ResearchReader
+    orders: OrderReader
+    performance: PerformanceReader
 
     @property
     def pairing(self) -> PairingService:
         return PairingService(self.connection, self.clock)
+
+    @property
+    def kill_switch(self) -> KillSwitch:
+        return KillSwitch(self.connection, self.clock)
+
+    @property
+    def executions(self) -> ExecutionService:
+        return ExecutionService(self.connection, self.clock, self.tickets, self.risk, self.executor)
+
+    @property
+    def approvals(self) -> ApprovalService:
+        return ApprovalService(self.connection, self.clock, self.tickets, self.executions)
+
+    @property
+    def preferences(self) -> PreferencesService:
+        return PreferencesService(self.connection, self.clock)
+
+    @property
+    def activity(self) -> ApprovalRepository:
+        return ApprovalRepository(self.connection)
 
 
 type DependencyProvider = Callable[[], AbstractContextManager[Dependencies]]
