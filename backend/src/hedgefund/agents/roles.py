@@ -1,0 +1,126 @@
+"""What each analyst may read and which evidence it may produce.
+
+Roles are data. Every analyst runs through the same code in `analyst`, so a new
+role needs a definition and a prompt, not another runner.
+"""
+
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass
+from datetime import datetime
+from fnmatch import fnmatchcase
+
+from hedgefund.agents.prompts import Prompt
+from hedgefund.domain.research import AgentRole, Evidence, EvidenceKind, Fact
+
+
+@dataclass(frozen=True)
+class FactRule:
+    """Facts an agent may read, and the kind of evidence they can back.
+
+    Names are shell-style patterns. Tying the kind to the source stops an agent
+    from presenting news as if it came from a filing. A rule without a kind gives
+    context, such as a price, that may be cited only beside a fact that has one.
+    """
+
+    source: str
+    metric: str
+    kind: EvidenceKind | None = None
+
+    def allows(self, fact: Fact) -> bool:
+        return fnmatchcase(fact.source, self.source) and fnmatchcase(fact.metric, self.metric)
+
+
+@dataclass(frozen=True)
+class RoleDefinition:
+    agent: AgentRole
+    prompt: Prompt
+    rules: tuple[FactRule, ...]
+    hidden_metrics: tuple[str, ...] = ()
+    """Metrics to withhold even if a rule would allow them."""
+
+    @property
+    def evidence_kinds(self) -> frozenset[EvidenceKind]:
+        return frozenset(rule.kind for rule in self.rules if rule.kind is not None)
+
+    def visible(self, facts: Iterable[Fact], symbol: str, cutoff: datetime) -> dict[str, Fact]:
+        """Facts this role may use for one company, by id."""
+        return {
+            fact.id: fact
+            for fact in facts
+            if fact.symbol in {None, symbol}
+            and max(fact.published_at, fact.retrieved_at) <= cutoff
+            and not any(fnmatchcase(fact.metric, hidden) for hidden in self.hidden_metrics)
+            and any(rule.allows(fact) for rule in self.rules)
+        }
+
+    def can_report(self, facts: Mapping[str, Fact]) -> bool:
+        """Whether any fact could back evidence, rather than only add context."""
+        return any(self._kinds(fact) for fact in facts.values())
+
+    def check_kinds(
+        self, evidence: Iterable[Evidence], facts: Mapping[str, Fact]
+    ) -> tuple[str, ...]:
+        """Problems with evidence labelled as something its facts cannot back."""
+        problems: list[str] = []
+        for item in evidence:
+            backing = {
+                fact_id: self._kinds(facts[fact_id])
+                for fact_id in item.fact_ids
+                if fact_id in facts
+            }
+            problems += [
+                f"fact {fact_id!r} cannot back {item.kind} evidence"
+                for fact_id, kinds in backing.items()
+                if kinds and item.kind not in kinds
+            ]
+            if not any(backing.values()):
+                problems.append(f"{item.kind} evidence cites only context")
+        return tuple(problems)
+
+    def _kinds(self, fact: Fact) -> frozenset[EvidenceKind]:
+        return frozenset(
+            rule.kind for rule in self.rules if rule.kind is not None and rule.allows(fact)
+        )
+
+
+def _analyst(
+    agent: AgentRole, *rules: FactRule, hidden_metrics: tuple[str, ...] = ()
+) -> RoleDefinition:
+    prompt = Prompt((f"{agent}.v1", "scorecard.v1", "evidence.v1"))
+    return RoleDefinition(agent, prompt, rules, hidden_metrics)
+
+
+_OPINIONS = ("*rating*", "*price_target*", "*recommendation*", "*consensus*")
+"""Models tend to repeat ratings they are shown, so the core case never sees them."""
+
+ANALYSTS = (
+    _analyst(
+        AgentRole.FUNDAMENTALS,
+        FactRule("sec", "fundamentals.*", EvidenceKind.FUNDAMENTALS),
+        FactRule("sec", "report.*", EvidenceKind.FUNDAMENTALS),
+        FactRule("massive", "price.*"),
+        hidden_metrics=_OPINIONS,
+    ),
+    _analyst(
+        AgentRole.FILINGS,
+        FactRule("sec", "insider.*", EvidenceKind.INSIDER_ACTIVITY),
+        FactRule("sec", "ownership.*", EvidenceKind.MARKET_EVENT),
+        FactRule("sec", "event.*", EvidenceKind.MARKET_EVENT),
+    ),
+    _analyst(
+        AgentRole.CATALYST,
+        FactRule("sec", "event.*", EvidenceKind.MARKET_EVENT),
+        FactRule("alpha_vantage", "earnings.*", EvidenceKind.MARKET_EVENT),
+        FactRule("finnhub", "news.*", EvidenceKind.MARKET_EVENT),
+    ),
+    _analyst(
+        AgentRole.TREND_SCOUT,
+        FactRule("apple", "app.*", EvidenceKind.PRODUCT_DEMAND),
+        FactRule("steam", "players.*", EvidenceKind.PRODUCT_DEMAND),
+        FactRule("wikipedia", "views.*", EvidenceKind.PRODUCT_DEMAND),
+    ),
+    _analyst(
+        AgentRole.CREATOR_CROWD,
+        FactRule("creator", "*", EvidenceKind.CREATOR_ATTENTION),
+    ),
+)
