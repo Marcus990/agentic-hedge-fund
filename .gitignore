@@ -1,0 +1,33 @@
+# Secrets and local data: never commit these
+.env
+.env.*
+!.env.example
+*.db
+*.db-*
+*.sqlite*
+*.pem
+*.p8
+data/
+logs/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+dist/
+*.egg-info/
+
+# Node and Expo
+node_modules/
+.expo/
+web-build/
+mobile/ios/
+mobile/android/
+
+.DS_Store
+.claude/
