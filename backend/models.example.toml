@@ -1,0 +1,27 @@
+# Models from other providers. Copy to models.toml, which is never committed, and set
+# HEDGEFUND_MODELS_FILE=models.toml in .env. Keep keys out of this file: they go in .env as
+# HEDGEFUND_MODEL_API_KEYS='{"example": "your key"}'
+#
+# Then use a name from below, such as "my-model", in HEDGEFUND_RESEARCH_MODEL,
+# HEDGEFUND_DECISION_MODEL or the benchmark command.
+#
+# Take addresses, model names and prices from the provider's own pages. The budget limit
+# is only as good as the prices here. They are in US dollars per million tokens.
+
+[models.my-model]
+base_url = "https://api.example.com/v1"
+model = "the-providers-model-name"
+key = "example"
+input_usd = 1.00
+output_usd = 5.00
+# cached_input_usd = 0.10
+# answer_format = "json_object"        # if the provider cannot enforce a schema
+# token_limit_field = "max_tokens"     # if it does not know max_completion_tokens
+# options = { reasoning_effort = "medium" }
+
+# A model that runs on this Mac costs nothing and needs no key.
+[models.local]
+base_url = "http://localhost:11434/v1"
+model = "the-local-model-name"
+input_usd = 0
+output_usd = 0

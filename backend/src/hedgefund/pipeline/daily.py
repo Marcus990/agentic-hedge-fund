@@ -11,25 +11,22 @@ from contextlib import suppress
 from dataclasses import dataclass
 
 from hedgefund.agents.analyst import run_analyst
-from hedgefund.agents.anthropic_model import AnthropicModel, ModelProfile, create_client
 from hedgefund.agents.manager import Candidate, Decision, run_manager
 from hedgefund.agents.model import LanguageModel
-from hedgefund.agents.patience import PatientModel
 from hedgefund.agents.roles import ANALYSTS
 from hedgefund.agents.session import Accepted, AgentSession, Outcome, Rejected
 from hedgefund.agents.skeptic import run_skeptic
-from hedgefund.agents.spending import SpendingGuard
 from hedgefund.broker.base import AccountDataError
 from hedgefund.clock import Clock
 from hedgefund.collectors.sec.companies import Company
 from hedgefund.config import Settings
 from hedgefund.db.daily_runs import DailyRun, DailyRunRepository
-from hedgefund.db.model_calls import ModelCallRepository
 from hedgefund.domain.portfolio import PortfolioSnapshot
 from hedgefund.domain.records import RejectionReason, ResearchRun
 from hedgefund.domain.research import Fact, Pitch
 from hedgefund.pipeline.collection import CollectionPlan, Collector, Trends
 from hedgefund.pipeline.desk import PaperDesk
+from hedgefund.pipeline.models import ModelShelf
 from hedgefund.pipeline.run_log import Finished, RunLog, RunStoppedError
 from hedgefund.pipeline.sources import Sources
 from hedgefund.risk.results import Outcome as RiskOutcome
@@ -55,18 +52,8 @@ class Team:
 
 
 def open_team(connection: sqlite3.Connection, settings: Settings, clock: Clock) -> Team:
-    client = create_client(settings)
-    guard = SpendingGuard(
-        ModelCallRepository(connection),
-        clock,
-        daily_limit_usd=settings.model_daily_budget_usd,
-        monthly_limit_usd=settings.model_monthly_budget_usd,
-    )
-
-    def model(name: str) -> LanguageModel:
-        return PatientModel(AnthropicModel(client, guard, ModelProfile(name)))
-
-    return Team(model(settings.research_model), model(settings.decision_model))
+    shelf = ModelShelf(connection, settings, clock)
+    return Team(shelf.open(settings.research_model), shelf.open(settings.decision_model))
 
 
 class DailyWork:
