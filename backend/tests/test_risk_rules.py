@@ -234,18 +234,28 @@ def test_weight_limits_block_when_no_share_fits(rule: rules.Rule) -> None:
     assert rule(make_trade(portfolio=make_portfolio(total=0))).outcome is BLOCK
 
 
-def test_limits_treat_etfs_and_stocks_separately() -> None:
+def test_limits_treat_the_core_separately() -> None:
     core = make_holding("INDX", 9000, kind=AssetKind.ETF, sector=None)
     account = make_portfolio(core)
-    assert rules.pick_sleeve(make_trade(portfolio=account)).outcome is PASS
+    assert rules.pick_sleeve(make_trade(portfolio=account, policy=CORE)).outcome is PASS
+    assert rules.pick_sleeve(make_trade(portfolio=account)).outcome is BLOCK, "core not configured"
     assert rules.sector_size(make_trade(portfolio=account)).outcome is PASS
 
     more = make_trade(symbol="INDX", security=etf("INDX"), portfolio=account, policy=CORE)
     assert rules.position_size(more).outcome is PASS
     other = make_trade(symbol="THEM", security=etf("THEM"), quantity=51, policy=CORE)
     assert rules.position_size(other).outcome is RESIZE
-    assert rules.pick_sleeve(other).outcome is PASS
     assert rules.sector_size(other).outcome is PASS
+
+
+def test_themed_etfs_share_the_pick_sleeve_with_stocks() -> None:
+    account = make_portfolio(
+        make_holding("THEM", 600, kind=AssetKind.ETF, sector=None),
+        make_holding("OTHR", 400, sector="Energy"),
+    )
+    another = make_trade(symbol="NEWT", security=etf("NEWT"), portfolio=account, policy=CORE)
+    assert rules.pick_sleeve(another).outcome is BLOCK
+    assert rules.pick_sleeve(make_trade(portfolio=account, policy=CORE)).outcome is BLOCK
 
 
 def test_short_horizon_allows_only_the_core() -> None:
