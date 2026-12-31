@@ -124,3 +124,13 @@ ANALYSTS = (
         FactRule("creator", "*", EvidenceKind.CREATOR_ATTENTION),
     ),
 )
+
+SKEPTIC = RoleDefinition(
+    AgentRole.SKEPTIC,
+    Prompt(("skeptic.v1", "evidence.v1")),
+    (
+        *(rule for role in ANALYSTS for rule in role.rules),
+        FactRule("finra", "*", EvidenceKind.MARKET_EVENT),
+    ),
+)
+"""Sees everything the analysts could, plus short interest."""
