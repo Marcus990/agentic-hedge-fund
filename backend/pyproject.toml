@@ -4,6 +4,7 @@ version = "0.1.0"
 description = "Research agents, risk rules and API for a human-approved paper portfolio"
 requires-python = ">=3.13"
 dependencies = [
+    "anthropic>=2.25,<3",
     "defusedxml>=0.7.1",
     "httpx>=0.28",
     "pydantic>=2.10",
