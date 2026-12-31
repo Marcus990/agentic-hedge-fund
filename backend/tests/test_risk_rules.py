@@ -371,3 +371,14 @@ def test_frequency_and_concentration_never_block_a_sell() -> None:
     )
     assert BLOCK not in {rule(sell).outcome for rule in rules.DEFAULT_RULES}
     assert sell.side is OrderSide.SELL
+
+
+@pytest.mark.parametrize(
+    ("gap", "outcome"), [("0.3", PASS), ("-0.1499", PASS), ("-0.15", BLOCK), (None, BLOCK)]
+)
+def test_emergency_brake_stops_only_new_picks(gap: str | None, outcome: Outcome) -> None:
+    pick_gap = None if gap is None else Decimal(gap)
+    assert rules.emergency_brake(make_trade(pick_gap=pick_gap)).outcome is outcome
+    assert rules.emergency_brake(make_sell(pick_gap=pick_gap)).outcome is PASS
+    core = make_trade(symbol="INDX", security=etf("INDX"), policy=CORE, pick_gap=pick_gap)
+    assert rules.emergency_brake(core).outcome is PASS

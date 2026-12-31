@@ -149,6 +149,7 @@ class FakeOrders:
     tickets: FakeTickets
     snapshot: PortfolioSnapshot | None = None
     trade_times: list[datetime] = field(default_factory=list)
+    review_reasons: dict[str, tuple[str, ...]] = field(default_factory=dict)
 
     def portfolio_snapshot(self) -> PortfolioSnapshot | None:
         return self.snapshot
@@ -156,6 +157,9 @@ class FakeOrders:
     def tickets_since(self, moment: datetime) -> list[OrderTicket]:
         recent = [t for t in self.tickets.tickets.values() if t.created_at >= moment]
         return sorted(recent, key=lambda ticket: ticket.created_at, reverse=True)
+
+    def reviews(self, account: PortfolioSnapshot) -> dict[str, tuple[str, ...]]:  # noqa: ARG002
+        return self.review_reasons
 
     def trades_since(self, moment: datetime) -> list[datetime]:
         return [time for time in self.trade_times if time >= moment]

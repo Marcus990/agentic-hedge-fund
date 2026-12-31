@@ -93,6 +93,7 @@ class DailyWork:
         log.require("prices", collect.prices)
         log.attempt("listings", collect.listings, None)
         account = log.require("account", self._account)
+        log.attempt("position reviews", lambda: self._review(account), None)
         companies = log.require("companies", collect.companies)
         stocks = log.require("stocks", collect.stocks)
         log.attempt("company figures", lambda: collect.figures(stocks, companies), None)
@@ -129,6 +130,11 @@ class DailyWork:
         if account.total_value <= 0:
             raise EmptyAccountError("the paper account is empty; add practice money first")
         return Finished(account, f"{len(account.holdings)} holdings")
+
+    def _review(self, account: PortfolioSnapshot) -> Finished[None]:
+        reviews = self._desk.reviews(account)
+        notes = [f"{symbol}: {' '.join(reasons)}" for symbol, reasons in reviews.items()]
+        return Finished(None, "; ".join(notes) or "nothing to review")
 
     def _study(
         self, run: ResearchRun, chosen: Sequence[Company], facts: Mapping[str, tuple[Fact, ...]]

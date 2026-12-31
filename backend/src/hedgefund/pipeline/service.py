@@ -4,16 +4,12 @@ from collections.abc import Iterator
 from contextlib import closing, contextmanager
 
 from hedgefund.api.dependencies import Dependencies, DependencyProvider
-from hedgefund.api.readers import PerformanceReader, TrackRecord
 from hedgefund.clock import Clock
 from hedgefund.config import Settings
 from hedgefund.db.connection import connect
+from hedgefund.db.prices import PriceRepository
 from hedgefund.pipeline.desk import PaperDesk
-
-
-class NoResultsYet(PerformanceReader):
-    def track_records(self) -> tuple[TrackRecord, ...]:
-        return ()
+from hedgefund.pipeline.performance import StoredPerformance
 
 
 def api_dependencies(settings: Settings, clock: Clock) -> DependencyProvider:
@@ -31,7 +27,12 @@ def api_dependencies(settings: Settings, clock: Clock) -> DependencyProvider:
                 executor=desk,
                 research=desk.research,
                 orders=desk,
-                performance=NoResultsYet(),
+                performance=StoredPerformance(
+                    desk.orders,
+                    desk.research,
+                    PriceRepository(connection),
+                    index_symbol=settings.index_symbol,
+                ),
             )
 
     return provide

@@ -6,21 +6,22 @@ import sys
 from collections.abc import Callable, Sequence
 from contextlib import closing
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date
 from decimal import Decimal, InvalidOperation
 
 import uvicorn
+from pydantic import ValidationError
 
 from hedgefund.agents.model import ModelSetupError
 from hedgefund.api import cli as api_cli
 from hedgefund.api.app import create_app
 from hedgefund.api.server import server_config
 from hedgefund.broker.base import AccountDataError
-from hedgefund.clock import Clock
-from hedgefund.collectors.massive import MARKET_TIME
+from hedgefund.clock import Clock, market_date
 from hedgefund.collectors.sec.client import SecConfigurationError
 from hedgefund.config import Settings
 from hedgefund.db.connection import connect
+from hedgefund.db.creators import CreatorCall, CreatorCallRepository, Stance
 from hedgefund.db.daily_runs import (
     DailyRun,
     DailyRunRepository,
@@ -77,15 +78,19 @@ def main(
         match options.command:
             case "deposit":
                 _deposit(connection, options.amount, clock)
-                return _show_account(PaperDesk(connection, clock, settings))
+                result = _show_account(PaperDesk(connection, clock, settings))
             case "account":
-                return _show_account(PaperDesk(connection, clock, settings))
+                result = _show_account(PaperDesk(connection, clock, settings))
+            case "creator-call":
+                result = _log_call(connection, options, clock)
             case "status":
-                return _show_run(DailyRunRepository(connection).latest())
+                result = _show_run(DailyRunRepository(connection).latest())
             case "run":
-                return _start_day(connection, settings, clock, actions, again=options.again)
-    actions.serve(server_config(create_app(api_dependencies(settings, clock))))
-    return 0
+                result = _start_day(connection, settings, clock, actions, again=options.again)
+            case _:
+                actions.serve(server_config(create_app(api_dependencies(settings, clock))))
+                result = 0
+    return result
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -98,6 +103,13 @@ def _parser() -> argparse.ArgumentParser:
     commands.add_parser("account", help="show the paper account")
     deposit = commands.add_parser("deposit", help="add practice money, in US dollars")
     deposit.add_argument("amount", type=_dollars)
+    call = commands.add_parser("creator-call", help="log what a creator said about a stock")
+    call.add_argument("creator")
+    call.add_argument("symbol", type=str.upper)
+    call.add_argument("stance", choices=[stance.value for stance in Stance])
+    call.add_argument("link", help="where they said it")
+    call.add_argument("--said-on", type=date.fromisoformat, help="YYYY-MM-DD, today if left out")
+    call.add_argument("--sponsor", help="any sponsorship they disclosed")
     commands.add_parser("pair", help="show a one-time code for a new phone")
     commands.add_parser("devices", help="list paired phones")
     commands.add_parser("revoke", help="block a phone")
@@ -116,7 +128,7 @@ def _start_day(
     latest = DailyRunRepository(connection).latest()
     if latest is not None and not again:
         done = latest.status in {RunStatus.COMPLETE, RunStatus.INCOMPLETE}
-        if done and _market_day(latest.started_at) == _market_day(clock.now()):
+        if done and market_date(latest.started_at) == market_date(clock.now()):
             print("Today's run is already done. Use --again to repeat it.")
             return 0
     try:
@@ -124,10 +136,6 @@ def _start_day(
     except _CANNOT_START as error:
         print(f"The run did not start: {error}", file=sys.stderr)
         return 1
-
-
-def _market_day(moment: datetime) -> date:
-    return moment.astimezone(MARKET_TIME).date()
 
 
 def _show_run(run: DailyRun | None) -> int:
@@ -139,6 +147,29 @@ def _show_run(run: DailyRun | None) -> int:
         mark = "ok    " if step.status is StepStatus.DONE else "FAILED"
         print(f"  {mark} {step.name}: {step.detail}")
     return 1 if run.status is RunStatus.FAILED else 0
+
+
+def _log_call(connection: sqlite3.Connection, options: argparse.Namespace, clock: Clock) -> int:
+    """Calls are never evidence. They measure attention and score the creator."""
+    now = clock.now()
+    try:
+        call = CreatorCall(
+            creator=options.creator,
+            symbol=options.symbol,
+            stance=options.stance,
+            said_on=options.said_on or now.date(),
+            link=options.link,
+            entered_by="owner",
+            sponsorship=options.sponsor,
+            logged_at=now,
+        )
+    except ValidationError as error:
+        problems = "; ".join(problem["msg"] for problem in error.errors())
+        print(f"Not logged: {problems}", file=sys.stderr)
+        return 1
+    added = CreatorCallRepository(connection).add(call)
+    print("Logged." if added else "This call was already logged.")
+    return 0
 
 
 def _deposit(connection: sqlite3.Connection, amount: Decimal, clock: Clock) -> None:
@@ -153,8 +184,11 @@ def _show_account(desk: PaperDesk) -> int:
         print(f"The account cannot be valued: {error}", file=sys.stderr)
         return 1
     print(f"Paper account: US${account.total_value:,.2f}, of which US${account.cash:,.2f} is cash.")
+    reviews = desk.reviews(account)
     for holding in account.holdings:
         print(f"{holding.symbol:6} {holding.quantity} shares, US${holding.market_value:,.2f}")
+        for reason in reviews.get(holding.symbol, ()):
+            print(f"       Review: {reason}")
     return 0
 
 

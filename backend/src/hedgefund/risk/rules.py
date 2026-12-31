@@ -269,6 +269,23 @@ def holding_period(trade: TradeContext) -> RuleResult:
     return _pass(code, f"Held for more than {days} days.")
 
 
+def emergency_brake(trade: TradeContext) -> RuleResult:
+    """Pause new picks when the ones so far did much worse than the index."""
+    code = RiskCode.EMERGENCY_BRAKE
+    if not trade.is_buy or trade.is_core:
+        return _pass(code, "Applies only when buying a pick.")
+    if trade.pick_gap is None:
+        return _block(code, "Your picks cannot be compared with the index right now.")
+    limit = trade.policy.pause_picks_at_gap
+    if trade.pick_gap <= -limit:
+        return _block(
+            code,
+            f"New picks are paused: yours are {-trade.pick_gap:.0%} behind the index, "
+            f"and the limit is {limit:.0%}.",
+        )
+    return _pass(code, f"Picks are less than {limit:.0%} behind the index.")
+
+
 def _executed_within(trade: TradeContext, window: timedelta) -> int:
     """Count trades after `as_of - window`. Exactly one window ago no longer counts."""
     start = trade.as_of - window
@@ -294,4 +311,5 @@ DEFAULT_RULES: tuple[Rule, ...] = (
     weekly_trades,
     yearly_trades,
     holding_period,
+    emergency_brake,
 )

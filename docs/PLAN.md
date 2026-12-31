@@ -209,7 +209,7 @@ What the company does; what the market may be missing; evidence with links and d
 | Yearly orders | Aim for 12 or fewer; pause buys at 24 |
 | Weekly brake | Warn at 3 trades; pause buys at 5 |
 | Expected hold | 6 months or more |
-| Price review | Down 20%, or 15% behind the index ETF |
+| Price review | Down 20%, or 15% behind the index ETF. The app asks you to look; it never sells |
 | Sell reasons | The original case broke, a risk limit was hit, or there's a clearly better use after costs |
 | Emergency brake | Pause new picks if the pick slice trails the index by 15 points |
 | Never allowed | Options, margin, short selling, over-the-counter stocks, very small companies |

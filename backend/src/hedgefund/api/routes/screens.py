@@ -1,5 +1,6 @@
 """Read-only data for the Today, Portfolio, Team and Activity screens."""
 
+from collections.abc import Sequence
 from datetime import timedelta
 from decimal import Decimal
 from http import HTTPStatus
@@ -50,6 +51,8 @@ class HoldingView(ResponseBody):
     unrealized_gain: PlainDecimal
     weight: PlainDecimal
     opened_at: UtcDatetime | None
+    review_reasons: tuple[str, ...]
+    """Why to look at this holding again. Usually empty, and never an instruction to sell."""
 
 
 class PortfolioView(ResponseBody):
@@ -124,12 +127,16 @@ def portfolio(needs: Needs) -> PortfolioView:
             "The Mac has no account data yet.",
         )
     total = snapshot.total_value
+    reviews = needs.orders.reviews(snapshot)
     return PortfolioView(
         as_of=snapshot.as_of,
         cash=snapshot.cash,
         total_value=total,
         unrealized_gain=sum(map(_gain, snapshot.holdings), Decimal(0)),
-        holdings=tuple(_holding_view(holding, total) for holding in snapshot.holdings),
+        holdings=tuple(
+            _holding_view(holding, total, reviews.get(holding.symbol, ()))
+            for holding in snapshot.holdings
+        ),
     )
 
 
@@ -137,13 +144,14 @@ def _gain(holding: Holding) -> Decimal:
     return holding.quantity * (holding.market_price - holding.average_cost)
 
 
-def _holding_view(holding: Holding, total: Decimal) -> HoldingView:
+def _holding_view(holding: Holding, total: Decimal, reasons: Sequence[str]) -> HoldingView:
     weight = holding.market_value / total if total else Decimal(0)
     return HoldingView(
         **holding.model_dump(),
         market_value=holding.market_value,
         unrealized_gain=_gain(holding),
         weight=weight.quantize(Decimal("0.0001")),
+        review_reasons=tuple(reasons),
     )
 
 

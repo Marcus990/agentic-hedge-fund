@@ -1,0 +1,91 @@
+import sqlite3
+from datetime import date, datetime, timedelta
+from decimal import Decimal
+
+from hedgefund.api.readers import TrackRecord
+from hedgefund.db.orders import CashMovement, CashReason, OrderRepository
+from hedgefund.db.prices import PriceBar, PriceRepository
+from hedgefund.db.research import ResearchRepository
+from hedgefund.domain.portfolio import OrderSide, OrderTicket
+from hedgefund.domain.records import ResearchRun
+from hedgefund.domain.research import Pitch
+from hedgefund.pipeline.performance import StoredPerformance
+from trade_factories import make_pitch
+
+TUESDAY, APRIL = date(2026, 1, 6), date(2026, 4, 6)
+
+
+class History:
+    """Pitches on Monday, scored from Tuesday's close until 6 April."""
+
+    def __init__(self, database: sqlite3.Connection, now: datetime) -> None:
+        self.now = now
+        self.orders = OrderRepository(database)
+        self.research = ResearchRepository(database)
+        self.prices = PriceRepository(database)
+        self.prices.replace_splits(
+            (), since=date(2025, 1, 1), through=date(2026, 12, 31), retrieved_at=now
+        )
+        self.orders.add_cash(
+            CashMovement(reason=CashReason.DEPOSIT, amount=Decimal(10_000), occurred_at=now)
+        )
+
+    def close(self, day: date, **prices: int) -> None:
+        bars = [
+            PriceBar(symbol, *(Decimal(price),) * 4, Decimal(1)) for symbol, price in prices.items()
+        ]
+        self.prices.record_open_day(day, bars, self.now)
+
+    def pitch(self, symbol: str) -> Pitch:
+        run, pitch = ResearchRun(started_at=self.now, cutoff=self.now), make_pitch(symbol=symbol)
+        self.research.add_run(run)
+        self.research.add_pitch(run.id, pitch)
+        return pitch
+
+    def order(self, pitch: Pitch) -> OrderTicket:
+        ticket = OrderTicket(
+            pitch_id=pitch.id,
+            symbol=pitch.symbol,
+            side=OrderSide.BUY,
+            quantity=5,
+            limit_price=Decimal(100),
+            created_at=self.now,
+            expires_at=self.now + timedelta(hours=1),
+        )
+        self.orders.add_ticket(ticket)
+        return ticket
+
+    def records(self) -> dict[str, TrackRecord]:
+        reader = StoredPerformance(self.orders, self.research, self.prices, index_symbol="INDX")
+        return {record.name: record for record in reader.track_records()}
+
+
+def test_ideas_are_grouped_by_what_happened_to_them(
+    database: sqlite3.Connection, now: datetime
+) -> None:
+    history = History(database, now)
+    bought = history.order(history.pitch("BUYS"))
+    history.orders.record_fill(bought.id, price=Decimal(100), fees=Decimal(2), filled_at=now)
+    history.order(history.pitch("SKIP"))
+    history.pitch("STOP")
+    history.pitch("GONE")
+    history.close(TUESDAY, INDX=100, BUYS=100, SKIP=100, STOP=100, GONE=100)
+    history.close(APRIL, INDX=110, BUYS=120, SKIP=90, STOP=100)
+
+    records = history.records()
+    # Fees to buy and sell 5 shares are 4 x US$0.995, rounded per part, over US$500.
+    approved = records["Ideas you approved"]
+    assert (approved.average_return, approved.index_return) == (Decimal("0.192"), Decimal("0.1"))
+    assert records["Ideas you passed on"].average_return == Decimal("-0.108")
+    blocked = records["Ideas the rules blocked"]
+    assert (blocked.finished_ideas, blocked.unscored_ideas) == (1, 1)
+    assert records["Every idea"].finished_ideas == 3
+
+
+def test_a_recent_idea_has_no_result_yet(database: sqlite3.Connection, now: datetime) -> None:
+    history = History(database, now)
+    history.pitch("ACME")
+    assert history.records()["Every idea"] == TrackRecord(name="Every idea", finished_ideas=0)
+    history.close(TUESDAY, INDX=100, ACME=5000)
+    record = history.records()["Every idea"]
+    assert (record.finished_ideas, record.unscored_ideas, record.average_return) == (0, 0, None)

@@ -1515,6 +1515,13 @@
               }
             ],
             "title": "Opened At"
+          },
+          "review_reasons": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Review Reasons"
           }
         },
         "type": "object",
@@ -1528,7 +1535,8 @@
           "market_value",
           "unrealized_gain",
           "weight",
-          "opened_at"
+          "opened_at",
+          "review_reasons"
         ],
         "title": "HoldingView"
       },
@@ -2556,6 +2564,11 @@
           "finished_ideas": {
             "type": "integer",
             "title": "Finished Ideas"
+          },
+          "unscored_ideas": {
+            "type": "integer",
+            "title": "Unscored Ideas",
+            "default": 0
           },
           "average_return": {
             "anyOf": [

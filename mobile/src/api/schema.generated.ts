@@ -125,6 +125,7 @@ export const HoldingView = z.object({
   unrealized_gain: z.string(),
   weight: z.string(),
   opened_at: z.union([z.iso.datetime(), z.null()]),
+  review_reasons: z.array(z.string()),
 });
 export type HoldingView = z.infer<typeof HoldingView>;
 
@@ -329,6 +330,7 @@ export type PreferencesProposal = z.infer<typeof PreferencesProposal>;
 export const TrackRecord = z.object({
   name: z.string().min(1),
   finished_ideas: z.int(),
+  unscored_ideas: z.int(),
   average_return: z.union([z.string(), z.null()]),
   index_return: z.union([z.string(), z.null()]),
 });

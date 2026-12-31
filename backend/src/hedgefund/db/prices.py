@@ -186,6 +186,23 @@ class PriceRepository:
             volume=Decimal(row["volume"]),
         )
 
+    def closes(self, symbol: str, start: date, end: date) -> dict[date, Decimal]:
+        """Closing prices by day, all on the share basis of `end`."""
+        since, splits = self._splits(start, end)
+        history = SplitHistory(since, end, splits.get(symbol, ()))
+        rows = self._connection.execute(
+            "SELECT day, close FROM price_bars WHERE symbol = ? AND day BETWEEN ? AND ? "
+            "ORDER BY day",
+            (symbol, *_iso(start, end)),
+        )
+        found = {}
+        for row in rows:
+            day = date.fromisoformat(row["day"])
+            factor = history.share_factor(day)
+            assert factor is not None  # noqa: S101 - `_splits` covers the whole range
+            found[day] = _from_scaled(row["close"]) / factor
+        return found
+
     def has_split(self, symbol: str, *, after: date, through: date) -> bool:
         """Whether a price from `after` is on a different share basis than `through`."""
         row = self._connection.execute(
@@ -210,6 +227,15 @@ class PriceRepository:
                 "INSERT OR REPLACE INTO split_coverage VALUES (1, ?, ?, ?)",
                 (*_iso(since, through), retrieved_at.isoformat()),
             )
+
+    def splits(self) -> tuple[Split, ...]:
+        """Every known split, including announced ones that have not happened yet."""
+        rows = self._connection.execute("SELECT * FROM stock_splits ORDER BY execution_date, id")
+        return tuple(_split(row) for row in rows)
+
+    def earliest_day(self) -> date | None:
+        row = self._connection.execute("SELECT min(day) AS day FROM price_days").fetchone()
+        return None if row["day"] is None else date.fromisoformat(row["day"])
 
     def summarize(
         self, as_of: date, windows: SummaryWindows | None = None
@@ -294,19 +320,20 @@ class PriceRepository:
         if since > start or through < as_of:
             raise PriceHistoryError(f"splits cover {since} to {through}, need {start} to {as_of}")
         found: defaultdict[str, tuple[Split, ...]] = defaultdict(tuple)
-        for row in self._connection.execute(
-            "SELECT * FROM stock_splits WHERE execution_date <= ? ORDER BY execution_date, id",
-            _iso(as_of),
-        ):
-            split = Split(
-                row["id"],
-                row["symbol"],
-                date.fromisoformat(row["execution_date"]),
-                Decimal(row["split_from"]),
-                Decimal(row["split_to"]),
-            )
-            found[split.symbol] += (split,)
+        for split in self.splits():
+            if split.execution_date <= as_of:
+                found[split.symbol] += (split,)
         return since, found
+
+
+def _split(row: sqlite3.Row) -> Split:
+    return Split(
+        row["id"],
+        row["symbol"],
+        date.fromisoformat(row["execution_date"]),
+        Decimal(row["split_from"]),
+        Decimal(row["split_to"]),
+    )
 
 
 def weekdays(start: date, end: date) -> list[date]:

@@ -1,8 +1,9 @@
 """Storage for paper tickets and the ledger of fills and cash."""
 
 import sqlite3
+from collections import deque
 from collections.abc import Iterable, Mapping
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from enum import StrEnum
 from typing import Annotated, Self
@@ -10,7 +11,9 @@ from uuid import UUID, uuid4
 
 from pydantic import Field, model_validator
 
+from hedgefund.clock import market_date
 from hedgefund.db.connection import transaction
+from hedgefund.db.prices import PriceRepository, Split
 from hedgefund.domain.base import DomainModel, Money, Price, Symbol, UtcDatetime
 from hedgefund.domain.portfolio import (
     AssetKind,
@@ -101,10 +104,15 @@ class Mark(DomainModel):
     sector: str | None = None
 
 
-def replay(fills: Iterable[Fill]) -> dict[str, Position]:
-    """Rebuild open positions from fills in the order they happened."""
+def replay(fills: Iterable[Fill], splits: Iterable[Split], *, through: date) -> dict[str, Position]:
+    """Rebuild open positions from fills in the order they happened.
+
+    A split takes effect before trading on its date, for shares held by then.
+    """
     positions: dict[str, Position] = {}
+    waiting = deque(sorted(splits, key=lambda split: split.execution_date))
     for fill in fills:
+        _apply_splits(positions, waiting, through=market_date(fill.filled_at))
         held = positions.get(fill.symbol)
         if fill.side is OrderSide.BUY:
             positions[fill.symbol] = Position(
@@ -122,7 +130,25 @@ def replay(fills: Iterable[Fill]) -> dict[str, Position]:
         else:
             cost = held.cost * remaining / held.quantity
             positions[fill.symbol] = held.model_copy(update={"quantity": remaining, "cost": cost})
+    _apply_splits(positions, waiting, through=through)
     return positions
+
+
+def _apply_splits(positions: dict[str, Position], waiting: deque[Split], *, through: date) -> None:
+    """Take the splits up to a day from `waiting`. The total cost does not change.
+
+    Part of a share is dropped. Brokers pay cash for it, which can be recorded by hand.
+    """
+    while waiting and waiting[0].execution_date <= through:
+        split = waiting.popleft()
+        held = positions.get(split.symbol)
+        if held is None:
+            continue
+        quantity = int(held.quantity * split.split_to / split.split_from)
+        if quantity == 0:
+            del positions[split.symbol]
+        else:
+            positions[split.symbol] = held.model_copy(update={"quantity": quantity})
 
 
 class OrderRepository:
@@ -185,7 +211,7 @@ class OrderRepository:
                 fees=fees,
                 filled_at=filled_at,
             )
-            replay((*fills, fill))
+            self._replay((*fills, fill), filled_at)
             self._require_cash(fill.cash_change)
             values = fill.model_dump(mode="json")
             self._connection.execute(
@@ -229,13 +255,14 @@ class OrderRepository:
         moved = sum((Decimal(row["amount"]) for row in rows), Decimal(0))
         return moved + sum((fill.cash_change for fill in self.fills()), Decimal(0))
 
-    def positions(self) -> dict[str, Position]:
-        return replay(self.fills())
+    def positions(self, as_of: datetime) -> dict[str, Position]:
+        """What is held, with every split known by then applied."""
+        return self._replay(self.fills(), as_of)
 
     def snapshot(self, *, as_of: datetime, marks: Mapping[str, Mark]) -> PortfolioSnapshot:
         """Value the account. Every open position needs a mark."""
         with transaction(self._connection):  # cash and positions from the same moment
-            positions, cash = self.positions(), self.cash()
+            positions, cash = self.positions(as_of), self.cash()
         missing = sorted(positions.keys() - marks.keys())
         if missing:
             raise ValueError(f"no market data for {', '.join(missing)}")
@@ -255,6 +282,10 @@ class OrderRepository:
                 for symbol, position in sorted(positions.items())
             ),
         )
+
+    def _replay(self, fills: Iterable[Fill], as_of: datetime) -> dict[str, Position]:
+        splits = PriceRepository(self._connection).splits()
+        return replay(fills, splits, through=market_date(as_of))
 
     def _require_cash(self, change: Decimal) -> None:
         available = self.cash()

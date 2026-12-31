@@ -12,7 +12,8 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal
 
-from hedgefund.collectors.massive import MARKET_TIME, final_at
+from hedgefund.clock import market_date
+from hedgefund.collectors.massive import final_at
 from hedgefund.db.prices import PriceSummary
 from hedgefund.screener.models import (
     Candidate,
@@ -126,7 +127,7 @@ def _price_day(summaries: Sequence[PriceSummary], known_by: datetime, config: Sc
     (day,) = days
     if final_at(day) > known_by:
         raise UnusableMarketDataError(f"prices for {day} are not final yet")
-    if (known_by.astimezone(MARKET_TIME).date() - day).days > config.max_price_age_days:
+    if (market_date(known_by) - day).days > config.max_price_age_days:
         raise UnusableMarketDataError(f"prices for {day} are stale")
     return day
 

@@ -7,8 +7,8 @@ creators and the fund's own ideas are measured the same way.
 from collections.abc import Mapping, Sequence
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal
-from zoneinfo import ZoneInfo
 
+from hedgefund.clock import MARKET_TIME
 from hedgefund.db.creators import CreatorCall, Stance
 from hedgefund.domain.base import DomainModel, Fraction, NonEmptyStr
 from hedgefund.scoring.ideas import Decision, Idea, IdeaScore, PriceBar, score_idea
@@ -16,7 +16,6 @@ from hedgefund.scoring.results import Horizon, MissingReason, NotEnoughData
 
 CREATOR_HORIZONS = (Horizon.ONE_MONTH, Horizon.THREE_MONTHS, Horizon.SIX_MONTHS)
 MIN_FINISHED_CALLS = 30
-_MARKET_TIME = ZoneInfo("America/New_York")
 # Shortened sessions close at 13:00. Prices carry no time, so a call logged later
 # starts from the next close and can never use one that was already known.
 _EARLIEST_CLOSE = time(13)
@@ -51,7 +50,7 @@ def score_call(
 
     No trading cost is charged, because this judges the opinion, not a trade.
     """
-    logged = call.logged_at.astimezone(_MARKET_TIME)
+    logged = call.logged_at.astimezone(MARKET_TIME)
     known_on = _day_before_first_close(logged)
     idea = Idea(id=call.id, symbol=call.symbol, decision=Decision.SKIPPED, decided_on=known_on)
     return score_idea(idea, prices, benchmark, horizon, cost=Decimal(0))
