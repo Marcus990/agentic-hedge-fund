@@ -1,0 +1,133 @@
+"""From collected data to a filled paper order, through the real service.
+
+Only the network, the models and the phone's hardware are fake.
+"""
+
+from contextlib import closing
+from dataclasses import dataclass
+from datetime import datetime
+from http import HTTPStatus
+from pathlib import Path
+from typing import Any
+
+import pytest
+from api_support import FakeClock, Phone
+from fastapi.testclient import TestClient
+
+from hedgefund.api.app import create_app
+from hedgefund.config import Settings
+from hedgefund.db.connection import connect
+from hedgefund.db.migrate import migrate
+from hedgefund.pipeline.cli import main
+from hedgefund.pipeline.service import api_dependencies
+from pipeline_support import DailyHarness
+
+
+@dataclass
+class PairedPhone:
+    phone: Phone
+    api: TestClient
+    headers: dict[str, str]
+    device_id: str
+
+    def get(self, path: str) -> Any:
+        response = self.api.get(f"/v1{path}", headers=self.headers)
+        assert response.status_code == HTTPStatus.OK
+        return response.json()
+
+    def post(self, path: str, body: object = None) -> Any:
+        return self.api.post(f"/v1{path}", headers=self.headers, json=body)
+
+    def approve(self, ticket_id: str) -> Any:
+        challenge = self.post(f"/tickets/{ticket_id}/challenge").json()
+        return self.post(f"/tickets/{ticket_id}/approve", self.phone.answer(challenge))
+
+
+class Fund:
+    """One database that already holds a finished daily run."""
+
+    def __init__(self, path: Path, clock: FakeClock, capsys: pytest.CaptureFixture[str]) -> None:
+        self.settings = Settings(_env_file=None, database_path=path)
+        self.clock = clock
+        self._capsys = capsys
+        with closing(connect(path)) as connection:
+            migrate(connection)
+            harness = DailyHarness(connection, clock.now())
+            harness.deposit()
+            harness.run()
+        self.api = TestClient(create_app(api_dependencies(self.settings, clock)))
+
+    def pair(self) -> PairedPhone:
+        self._capsys.readouterr()
+        main(["pair"], self.settings, self.clock)
+        code = self._capsys.readouterr().out.split("Pairing code: ")[1].split()[0]
+        phone = Phone()
+        body = {"code": code, "device_name": "Phone", "public_key": phone.public_key}
+        paired = self.api.post("/v1/pairing", json=body).json()
+        headers = {"Authorization": f"Bearer {paired['token']}"}
+        return PairedPhone(phone, self.api, headers, paired["device_id"])
+
+
+@pytest.fixture
+def fund(tmp_path: Path, now: datetime, capsys: pytest.CaptureFixture[str]) -> Fund:
+    return Fund(tmp_path / "fund.db", FakeClock(now), capsys)
+
+
+def test_an_idea_is_read_approved_and_held(fund: Fund) -> None:
+    owner = fund.pair()
+    [idea] = owner.get("/today")["ideas"]
+    ticket_id = idea["ticket"]["order"]["id"]
+    assert idea["ticket"]["state"] == "awaiting_decision"
+    research = owner.get(f"/pitches/{idea['pitch']['id']}")
+    assert len(research["scorecards"]) == 3
+    assert research["skeptic_memo"] is not None
+    assert owner.get("/portfolio")["holdings"] == []
+
+    assert owner.approve(ticket_id).json()["state"] == "submitted"
+    [holding] = owner.get("/portfolio")["holdings"]
+    assert (holding["symbol"], holding["quantity"]) == ("ACME", "49")
+    assert owner.get("/trade-counts") == {"last_7_days": 1, "last_365_days": 1}
+    assert owner.get("/activity")["items"]
+
+    again = owner.post(f"/tickets/{ticket_id}/challenge")
+    assert again.status_code == HTTPStatus.CONFLICT
+    assert owner.get("/trade-counts")["last_7_days"] == 1
+
+
+def test_only_the_paired_key_can_approve(fund: Fund) -> None:
+    """A stolen token shows data, but its thief does not have the key."""
+    owner, other = fund.pair(), fund.pair()
+    ticket_id = owner.get("/today")["ideas"][0]["ticket"]["order"]["id"]
+    approve = f"/tickets/{ticket_id}/approve"
+
+    challenge = owner.post(f"/tickets/{ticket_id}/challenge").json()
+    thief = owner.post(approve, Phone().answer(challenge))
+    borrowed = other.post(approve, other.phone.answer(challenge))
+    unsigned = owner.post(approve, {"nonce": challenge["nonce"], "signature": "A" * 86})
+    for response in (thief, borrowed, unsigned):
+        assert response.is_client_error
+    assert owner.get(f"/tickets/{ticket_id}")["state"] == "awaiting_decision"
+    assert owner.get("/portfolio")["holdings"] == []
+
+
+def test_a_revoked_phone_and_a_closed_market_stop_approval(fund: Fund) -> None:
+    owner, lost = fund.pair(), fund.pair()
+    ticket_id = owner.get("/today")["ideas"][0]["ticket"]["order"]["id"]
+    main(["revoke", lost.device_id], fund.settings, fund.clock)
+    assert lost.post(f"/tickets/{ticket_id}/challenge").status_code == HTTPStatus.UNAUTHORIZED
+
+    challenge = owner.post(f"/tickets/{ticket_id}/challenge").json()
+    fund.clock.advance(hours=7)
+    late = owner.post(f"/tickets/{ticket_id}/approve", owner.phone.answer(challenge))
+    assert late.is_client_error
+    assert owner.get(f"/tickets/{ticket_id}")["state"] == "expired"
+
+
+def test_the_kill_switch_stops_an_order_that_was_ready_to_sign(fund: Fund) -> None:
+    owner = fund.pair()
+    ticket_id = owner.get("/today")["ideas"][0]["ticket"]["order"]["id"]
+    challenge = owner.post(f"/tickets/{ticket_id}/challenge").json()
+    assert owner.post("/kill-switch/on").is_success
+    stopped = owner.post(f"/tickets/{ticket_id}/approve", owner.phone.answer(challenge))
+    assert stopped.status_code == HTTPStatus.CONFLICT
+    assert owner.get("/portfolio")["holdings"] == []
