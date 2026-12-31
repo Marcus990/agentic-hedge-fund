@@ -4,7 +4,6 @@ import logging
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import timedelta
-from http import HTTPStatus
 
 from pydantic import BaseModel
 
@@ -13,6 +12,7 @@ from hedgefund.collectors.http import SourceError
 from hedgefund.collectors.sec.client import SecClient, SecFormatError
 from hedgefund.collectors.sec.companies import Company, CompanyDirectory, ticker_key
 from hedgefund.collectors.sec.events import submissions_url
+from hedgefund.collectors.sec.failures import PageFailures
 from hedgefund.db.securities import SecurityRecord, SecurityRepository
 
 _log = logging.getLogger(__name__)
@@ -49,6 +49,7 @@ def refresh_securities(
     does not leave every symbol unknown.
     """
     updated, unknown, failed = [], [], []
+    failures = PageFailures()
     for symbol in dict.fromkeys(symbols):
         company = companies.find(symbol)
         if company is None:
@@ -64,11 +65,11 @@ def refresh_securities(
         try:
             entity = _fetch(client, company)
         except (SecFormatError, SourceError) as error:
-            if isinstance(error, SourceError) and error.status != HTTPStatus.NOT_FOUND:
-                raise
+            failures.skip_or_raise(error)
             _log.warning("could not read the SEC profile of %s: %s", symbol, error)
             failed.append(symbol)
             continue
+        failures.page_was_read()
         repository.save(
             SecurityRecord(
                 symbol=symbol,

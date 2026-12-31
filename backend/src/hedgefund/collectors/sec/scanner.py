@@ -11,6 +11,7 @@ from hedgefund.collectors.http import SourceError
 from hedgefund.collectors.sec.client import SecClient, SecFormatError
 from hedgefund.collectors.sec.companies import Company
 from hedgefund.collectors.sec.events import FilingHandler
+from hedgefund.collectors.sec.failures import PageFailures
 from hedgefund.collectors.sec.index import index_url, parse_index, published_days, quarter_of
 from hedgefund.db.facts import FactRepository
 from hedgefund.db.filings import Filing, FilingKind, FilingRepository
@@ -98,22 +99,23 @@ class FilingScanner:
     def process(self) -> Processing:
         """Read every pending filing that has a handler.
 
-        One unreadable filing does not hold up the others. Any other source failure stops
-        the run, because the SEC blocks clients that keep sending requests.
+        One unreadable filing does not hold up the others, today or on later days.
         """
         processed = 0
         failed = []
+        failures = PageFailures()
+        known_bad = {filing for filing, _ in self._filings.failures()}
         for filing in self._filings.pending(self._handlers):
             now = self._clock.now()
             try:
                 facts = self._handlers[filing.kind](self._client, filing, now)
             except (SecFormatError, SourceError) as error:
-                if isinstance(error, SourceError) and error.status != HTTPStatus.NOT_FOUND:
-                    raise
+                failures.skip_or_raise(error, failed_before=filing in known_bad)
                 _log.warning("could not read filing %s: %s", filing.accession_number, error)
                 self._filings.mark_failed(filing, str(error))
                 failed.append(filing)
                 continue
+            failures.page_was_read()
             # Facts first: storing them twice is harmless, but skipping them is not.
             self._facts.add_many(facts)
             self._filings.mark_processed(filing, now)

@@ -178,3 +178,14 @@ def test_a_block_stops_the_refresh_but_keeps_finished_work(harness: Harness) -> 
     with pytest.raises(SourceError, match="403"):
         harness.refresh("ACME", "WDG")
     assert harness.assets == {"ACME": 1000}
+
+
+def test_a_page_the_sec_cannot_serve_is_skipped_and_due_the_next_day(harness: Harness) -> None:
+    harness.edgar.pages[company_facts_url(ACME)] = httpx.Response(500)
+    assert harness.refresh("ACME", "WDG") == FiguresReport(2, 1, 0)
+    assert harness.assets == {"WDG": 1000}
+    assert harness.refresh("ACME") == FiguresReport(0, 0, 0)
+    harness.edgar.pages[company_facts_url(ACME)] = facts_page(ACME.cik)
+    harness.clock.time += timedelta(days=1, seconds=1)
+    assert harness.refresh("ACME", "WDG") == FiguresReport(1, 0, 0)
+    assert harness.assets == {"ACME": 1000, "WDG": 1000}

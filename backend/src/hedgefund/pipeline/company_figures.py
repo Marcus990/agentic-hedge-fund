@@ -15,7 +15,8 @@ from http import HTTPStatus
 from hedgefund.clock import Clock
 from hedgefund.collectors.http import SourceError
 from hedgefund.collectors.sec.client import SecClient, SecFormatError, public_at
-from hedgefund.collectors.sec.companies import Company, CompanyDirectory
+from hedgefund.collectors.sec.companies import CompanyDirectory
+from hedgefund.collectors.sec.failures import PageFailures
 from hedgefund.collectors.sec.fundamentals import Figure, Result, fundamentals_as_of
 from hedgefund.collectors.sec.metrics import Metric
 from hedgefund.collectors.sec.xbrl import Observation, fetch_observations
@@ -24,6 +25,7 @@ from hedgefund.screener.models import Fundamentals, ShareCount
 
 _log = logging.getLogger(__name__)
 _YEAR = timedelta(days=365)
+_RETRY_AFTER = timedelta(days=1)
 
 
 @dataclass(frozen=True)
@@ -54,7 +56,7 @@ def refresh_figures(
     Companies without any figures come before those whose figures are merely old.
     Each one is saved at once, so a failure keeps the work done so far. If a
     company becomes unreadable, its earlier figures stay until the screen finds
-    them too old.
+    them too old. A page that the SEC failed to send is due again after a day.
     """
     now = clock.now()
     known = [company for symbol in symbols if (company := companies.find(symbol)) is not None]
@@ -72,15 +74,26 @@ def refresh_figures(
     ]
     due = [*missing, *old]
     unusable = 0
+    failures = PageFailures()
     for company in due[: plan.max_companies]:
-        figures = _collect(client, company, clock.now())
+        figures, retrieved_at = None, clock.now()
+        try:
+            observations = fetch_observations(client, company)
+        except (SecFormatError, SourceError) as error:
+            failures.skip_or_raise(error)
+            _log.info("no usable figures for %s: %s", company.symbol, error)
+            if isinstance(error, SourceError) and error.status != HTTPStatus.NOT_FOUND:
+                retrieved_at -= plan.max_age - _RETRY_AFTER
+        else:
+            failures.page_was_read()
+            figures = to_fundamentals(company.symbol, observations, retrieved_at)
         unusable += figures is None
         if figures is not None:
             body: str | None = figures.model_dump_json()
         else:
             earlier = stored.get(company.symbol)
             body = None if earlier is None else earlier.body
-        repository.save(company.symbol, StoredFigures(company.cik, body, clock.now()))
+        repository.save(company.symbol, StoredFigures(company.cik, body, retrieved_at))
     refreshed = min(len(due), plan.max_companies)
     return FiguresReport(refreshed, unusable, len(due) - refreshed)
 
@@ -91,17 +104,6 @@ def stored_fundamentals(repository: CompanyFiguresRepository) -> tuple[Fundament
         for figures in repository.all().values()
         if figures.body is not None
     )
-
-
-def _collect(client: SecClient, company: Company, known_by: datetime) -> Fundamentals | None:
-    try:
-        observations = fetch_observations(client, company)
-    except (SecFormatError, SourceError) as error:
-        if isinstance(error, SourceError) and error.status != HTTPStatus.NOT_FOUND:
-            raise
-        _log.info("no usable figures for %s: %s", company.symbol, error)
-        return None
-    return to_fundamentals(company.symbol, observations, known_by)
 
 
 def to_fundamentals(
