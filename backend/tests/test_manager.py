@@ -82,7 +82,7 @@ def test_code_fills_in_everything_the_model_may_not_choose(desk: Desk, now: date
     research = desk.research.research_for_pitch(pitch.id)
     assert research is not None
     assert research.pitch == pitch
-    assert research.memo is not None
+    assert research.skeptic_memo is not None
 
 
 def test_three_ideas_are_allowed_but_not_four(desk: Desk, now: datetime) -> None:

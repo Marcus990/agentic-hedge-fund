@@ -90,7 +90,7 @@ class ResearchRepository:
         return PitchResearch(
             pitch=Pitch.model_validate_json(row["body"]),
             scorecards=self.scorecards(run_id, symbol),
-            memo=self.memo(run_id, symbol),
+            skeptic_memo=self.memo(run_id, symbol),
         )
 
     def _add(
