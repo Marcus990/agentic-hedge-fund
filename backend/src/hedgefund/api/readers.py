@@ -50,6 +50,8 @@ class TrackRecord(DomainModel):
 
     name: NonEmptyStr
     finished_ideas: int
+    unscored_ideas: int = 0
+    """Finished, but without a price, which can hide a large loss."""
     average_return: Decimal | None = None
     index_return: Decimal | None = None
 

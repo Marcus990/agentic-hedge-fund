@@ -80,6 +80,13 @@ class ResearchRepository:
         row = self._pitch_row(pitch_id)
         return None if row is None else Pitch.model_validate_json(row["body"])
 
+    def pitches(self) -> tuple[Pitch, ...]:
+        """Every pitch, oldest first."""
+        rows = self._connection.execute(
+            "SELECT body FROM research_records WHERE kind = 'pitch' ORDER BY created_at, rowid"
+        )
+        return tuple(Pitch.model_validate_json(row["body"]) for row in rows)
+
     def latest_pitches(self, limit: int) -> tuple[Pitch, ...]:
         """The most recent pitches, newest first."""
         if limit < 1:
