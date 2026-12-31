@@ -150,6 +150,13 @@ class OrderRepository:
         ).fetchone()
         return None if row is None else OrderTicket.model_validate(dict(row))
 
+    def tickets_since(self, moment: datetime) -> tuple[OrderTicket, ...]:
+        """Tickets created at or after `moment`, newest first."""
+        rows = self._connection.execute("SELECT * FROM order_tickets ORDER BY rowid DESC")
+        tickets = (OrderTicket.model_validate(dict(row)) for row in rows)
+        recent = [ticket for ticket in tickets if ticket.created_at >= moment]
+        return tuple(sorted(recent, key=lambda ticket: ticket.created_at, reverse=True))
+
     def get_fill(self, ticket_id: UUID) -> Fill | None:
         return next((fill for fill in self.fills() if fill.ticket_id == ticket_id), None)
 

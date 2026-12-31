@@ -51,4 +51,4 @@ class PitchResearch(DomainModel):
 
     pitch: Pitch
     scorecards: tuple[Scorecard, ...]
-    memo: SkepticMemo | None
+    skeptic_memo: SkepticMemo | None

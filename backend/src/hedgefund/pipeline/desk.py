@@ -1,0 +1,242 @@
+"""The paper trading account: what it holds, and what the risk rules say about it.
+
+New tickets and approved orders are judged here from the same inputs, so a
+ticket cannot be created under one set of rules and executed under another.
+"""
+
+import logging
+import sqlite3
+from dataclasses import dataclass
+from datetime import UTC, datetime, time, timedelta
+from decimal import ROUND_DOWN, Decimal
+from typing import Self
+from uuid import UUID
+
+from hedgefund.approvals.execution import (
+    ExecutionReceipt,
+    OrderRejectedError,
+    RiskVerdict,
+)
+from hedgefund.broker.base import (
+    AccountDataError,
+    OrderRejected,
+    QuoteSource,
+    RejectionCode,
+    SecurityDirectory,
+)
+from hedgefund.broker.market import Quote, SecurityProfile
+from hedgefund.broker.paper import PaperBroker
+from hedgefund.broker.sec_directory import SecSecurityDirectory
+from hedgefund.broker.stored import CombinedDirectory, ListedSecurities, StoredQuotes
+from hedgefund.clock import Clock
+from hedgefund.collectors.massive import MARKET_TIME
+from hedgefund.config import Settings
+from hedgefund.db.listings import ListingRepository
+from hedgefund.db.orders import OrderRepository
+from hedgefund.db.preferences import PreferencesRepository
+from hedgefund.db.prices import PriceRepository
+from hedgefund.db.research import ResearchRepository
+from hedgefund.db.securities import SecurityRepository
+from hedgefund.domain.portfolio import OrderTicket, PortfolioSnapshot, Preferences
+from hedgefund.domain.research import Pitch
+from hedgefund.risk.context import RiskPolicy, Trade, TradeContext
+from hedgefund.risk.engine import RiskEngine
+from hedgefund.risk.results import Outcome
+from hedgefund.risk.sizing import SizedPitch, size_pitch
+
+_log = logging.getLogger(__name__)
+
+TRADE_HISTORY = timedelta(days=366)
+"""At least as long as the longest trade-frequency rule looks back."""
+
+STORED_PRICE_AGE = timedelta(days=5)
+"""Covers a long weekend, because stored prices are from the last market close."""
+
+LISTING_AGE = timedelta(days=21)
+SECTOR_AGE = timedelta(days=45)
+
+LIMIT_ABOVE_PRICE = Decimal("0.01")
+"""How far above the last price a buy may still fill."""
+
+_CENT = Decimal("0.01")
+_CLOSE = time(16)
+_SATURDAY = 5
+_MAY_PASS = frozenset(
+    {RejectionCode.NO_PRICE, RejectionCode.STALE_PRICE, RejectionCode.LIMIT_NOT_MET}
+)
+"""Like a real limit order, the order waits for these until it expires."""
+
+
+def next_close(now: datetime) -> datetime:
+    """The next weekday 16:00 in New York. Holidays and short days are not known here."""
+    local = now.astimezone(MARKET_TIME)
+    day = local.date() + timedelta(days=0 if local.time() < _CLOSE else 1)
+    while day.weekday() >= _SATURDAY:
+        day += timedelta(days=1)
+    return datetime.combine(day, _CLOSE, MARKET_TIME).astimezone(UTC)
+
+
+@dataclass(frozen=True)
+class MarketView:
+    """Where prices and security details come from, and how old a price may be."""
+
+    quotes: QuoteSource
+    directory: SecurityDirectory
+    max_price_age: timedelta
+
+    @classmethod
+    def stored(cls, connection: sqlite3.Connection, clock: Clock) -> Self:
+        """Last closing prices, from what the collectors saved."""
+        return cls(
+            quotes=StoredQuotes(PriceRepository(connection), clock),
+            directory=CombinedDirectory(
+                ListedSecurities(ListingRepository(connection), clock, max_age=LISTING_AGE),
+                SecSecurityDirectory(SecurityRepository(connection), clock, max_age=SECTOR_AGE),
+            ),
+            max_price_age=STORED_PRICE_AGE,
+        )
+
+
+@dataclass(frozen=True)
+class _Inputs:
+    """What the rules look at, read at one moment."""
+
+    as_of: datetime
+    portfolio: PortfolioSnapshot
+    preferences: Preferences
+    trades: tuple[Trade, ...]
+    security: SecurityProfile | None
+    quote: Quote | None
+
+
+class PaperDesk:
+    """Implements what the API needs to check, execute and show paper orders."""
+
+    def __init__(
+        self,
+        connection: sqlite3.Connection,
+        clock: Clock,
+        settings: Settings,
+        market: MarketView | None = None,
+    ) -> None:
+        market = market or MarketView.stored(connection, clock)
+        self.orders = OrderRepository(connection)
+        self.research = ResearchRepository(connection)
+        self._preferences = PreferencesRepository(connection)
+        self._clock = clock
+        self._market = market
+        self._engine = RiskEngine()
+        self._policy = RiskPolicy(
+            core_symbols=settings.core_symbols, max_price_age=market.max_price_age
+        )
+        self._broker = PaperBroker(
+            self.orders,
+            market.quotes,
+            market.directory,
+            clock,
+            fees=self._policy.fees,
+            max_price_age=market.max_price_age,
+        )
+
+    @property
+    def preferences(self) -> Preferences:
+        return self._preferences.current()
+
+    def snapshot(self) -> PortfolioSnapshot:
+        """The account now, or `AccountDataError` if a holding cannot be valued."""
+        return self._broker.snapshot()
+
+    def propose(self, pitch: Pitch) -> SizedPitch:
+        """Size a pitch and store its ticket, if the rules allow one.
+
+        The ticket stays open until the market closes, because research runs before
+        the owner is likely to look. Everything is checked again at approval.
+        """
+        inputs = self._read(pitch.symbol)
+        if inputs.quote is None:
+            raise AccountDataError(f"no price for {pitch.symbol}")
+        limit = (inputs.quote.price * (1 + LIMIT_ABOVE_PRICE)).quantize(_CENT, ROUND_DOWN)
+        sized = size_pitch(
+            self._engine,
+            pitch,
+            limit_price=limit,
+            as_of=inputs.as_of,
+            portfolio=inputs.portfolio,
+            preferences=inputs.preferences,
+            policy=self._policy,
+            trades=inputs.trades,
+            security=inputs.security,
+            quote=inputs.quote,
+            lifetime=next_close(inputs.as_of) - inputs.as_of,
+        )
+        if sized.ticket is not None:
+            self.orders.add_ticket(sized.ticket)
+        return sized
+
+    def recheck(self, ticket: OrderTicket) -> RiskVerdict:
+        """Apply the rules to the account and prices as they are now."""
+        inputs = self._read(ticket.symbol)
+        pitch = None if ticket.pitch_id is None else self.research.get_pitch(ticket.pitch_id)
+        report = self._engine.evaluate(
+            TradeContext(
+                symbol=ticket.symbol,
+                side=ticket.side,
+                quantity=ticket.quantity,
+                limit_price=ticket.limit_price,
+                as_of=inputs.as_of,
+                portfolio=inputs.portfolio,
+                preferences=inputs.preferences,
+                policy=self._policy,
+                trades=inputs.trades,
+                pitch=pitch,
+                security=inputs.security,
+                quote=inputs.quote,
+            )
+        )
+        if report.is_executable:
+            return RiskVerdict(allowed=True)
+        stopping = (*report.with_outcome(Outcome.BLOCK), *report.with_outcome(Outcome.RESIZE))
+        return RiskVerdict(allowed=False, reasons=tuple(result.reason for result in stopping))
+
+    def find(self, ticket_id: UUID) -> ExecutionReceipt | None:
+        return None if self.orders.get_fill(ticket_id) is None else _receipt(ticket_id)
+
+    def submit(self, ticket: OrderTicket) -> ExecutionReceipt:
+        try:
+            self._broker.submit(ticket)
+        except OrderRejected as error:
+            if error.code in _MAY_PASS:
+                raise
+            raise OrderRejectedError(str(error)) from error
+        return _receipt(ticket.id)
+
+    def portfolio_snapshot(self) -> PortfolioSnapshot | None:
+        try:
+            return self.snapshot()
+        except AccountDataError:
+            _log.warning("the account cannot be valued", exc_info=True)
+            return None
+
+    def tickets_since(self, moment: datetime) -> tuple[OrderTicket, ...]:
+        return self.orders.tickets_since(moment)
+
+    def trades_since(self, moment: datetime) -> tuple[Trade, ...]:
+        return self.orders.trades_since(moment)
+
+    def _read(self, symbol: str) -> _Inputs:
+        portfolio = self.snapshot()
+        quote = self._market.quotes.quotes([symbol]).get(symbol)
+        security = self._market.directory.profiles([symbol]).get(symbol)
+        now = self._clock.now()  # last, so that nothing above can be dated after it
+        return _Inputs(
+            as_of=now,
+            portfolio=portfolio,
+            preferences=self.preferences,
+            trades=self.orders.trades_since(now - TRADE_HISTORY),
+            security=security,
+            quote=quote,
+        )
+
+
+def _receipt(ticket_id: UUID) -> ExecutionReceipt:
+    return ExecutionReceipt(reference=f"paper-{ticket_id}")

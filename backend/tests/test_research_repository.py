@@ -73,7 +73,7 @@ def test_research_for_pitch_uses_only_its_run_and_stock(
     repository.add_memo(run.id, memo)
     repository.add_pitch(run.id, pitch)
     assert repository.research_for_pitch(pitch.id) == PitchResearch(
-        pitch=pitch, scorecards=(filings, fundamentals), memo=memo
+        pitch=pitch, scorecards=(filings, fundamentals), skeptic_memo=memo
     )
 
 

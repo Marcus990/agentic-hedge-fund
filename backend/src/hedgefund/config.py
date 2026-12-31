@@ -6,7 +6,7 @@ from pathlib import Path
 from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-from hedgefund.domain.base import Money
+from hedgefund.domain.base import Money, Symbol
 
 
 class Settings(BaseSettings):
@@ -25,6 +25,9 @@ class Settings(BaseSettings):
     massive_api_key: SecretStr | None = None
     alpha_vantage_api_key: SecretStr | None = None
     anthropic_api_key: SecretStr | None = None
+
+    core_symbols: frozenset[Symbol] = frozenset({"IVV", "SPY", "VOO", "VT", "VTI"})
+    """Broad index ETFs that form the core. Every other holding counts as a pick."""
 
     research_model: str = "claude-sonnet-5-6"
     decision_model: str = "claude-opus-5-6"
