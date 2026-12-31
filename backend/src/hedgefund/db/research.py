@@ -1,0 +1,126 @@
+"""Storage for research runs, accepted records and rejected attempts."""
+
+import sqlite3
+from uuid import UUID
+
+from hedgefund.domain.records import PitchResearch, RejectedAttempt, ResearchRun
+from hedgefund.domain.research import AgentRole, Pitch, Scorecard, SkepticMemo
+
+
+class ResearchRepository:
+    """Records are added once and never changed.
+
+    Callers must verify a record before adding it.
+    """
+
+    def __init__(self, connection: sqlite3.Connection) -> None:
+        self._connection = connection
+
+    def add_run(self, run: ResearchRun) -> None:
+        self._connection.execute(
+            "INSERT INTO research_runs (id, started_at, cutoff) VALUES (?, ?, ?)",
+            (str(run.id), run.started_at.isoformat(), run.cutoff.isoformat()),
+        )
+
+    def get_run(self, run_id: UUID) -> ResearchRun | None:
+        row = self._connection.execute(
+            "SELECT id, started_at, cutoff FROM research_runs WHERE id = ?", (str(run_id),)
+        ).fetchone()
+        return None if row is None else ResearchRun.model_validate(dict(row))
+
+    def add_scorecard(self, run_id: UUID, scorecard: Scorecard) -> None:
+        self._add(run_id, "scorecard", scorecard.agent, scorecard)
+
+    def add_memo(self, run_id: UUID, memo: SkepticMemo) -> None:
+        self._add(run_id, "memo", AgentRole.SKEPTIC, memo)
+
+    def add_pitch(self, run_id: UUID, pitch: Pitch) -> None:
+        self._add(run_id, "pitch", AgentRole.PORTFOLIO_MANAGER, pitch)
+
+    def add_rejection(self, attempt: RejectedAttempt) -> None:
+        self._connection.execute(
+            "INSERT INTO rejected_attempts (id, run_id, created_at, body) VALUES (?, ?, ?, ?)",
+            (
+                str(attempt.id),
+                str(attempt.run_id),
+                attempt.created_at.isoformat(),
+                attempt.model_dump_json(),
+            ),
+        )
+
+    def scorecards(self, run_id: UUID, symbol: str) -> tuple[Scorecard, ...]:
+        """Every accepted scorecard for a stock in one run, ordered by agent."""
+        return tuple(
+            Scorecard.model_validate_json(body)
+            for body in self._bodies(run_id, "scorecard", symbol)
+        )
+
+    def memo(self, run_id: UUID, symbol: str) -> SkepticMemo | None:
+        bodies = self._bodies(run_id, "memo", symbol)
+        return SkepticMemo.model_validate_json(bodies[0]) if bodies else None
+
+    def rejections(self, run_id: UUID) -> tuple[RejectedAttempt, ...]:
+        rows = self._connection.execute(
+            "SELECT body FROM rejected_attempts WHERE run_id = ? ORDER BY created_at, rowid",
+            (str(run_id),),
+        )
+        return tuple(RejectedAttempt.model_validate_json(row["body"]) for row in rows)
+
+    def get_pitch(self, pitch_id: UUID) -> Pitch | None:
+        row = self._pitch_row(pitch_id)
+        return None if row is None else Pitch.model_validate_json(row["body"])
+
+    def latest_pitches(self, limit: int) -> tuple[Pitch, ...]:
+        """The most recent pitches, newest first."""
+        if limit < 1:
+            raise ValueError("limit must be at least 1")
+        rows = self._connection.execute(
+            "SELECT body FROM research_records WHERE kind = 'pitch' "
+            "ORDER BY created_at DESC, rowid DESC LIMIT ?",
+            (limit,),
+        )
+        return tuple(Pitch.model_validate_json(row["body"]) for row in rows)
+
+    def research_for_pitch(self, pitch_id: UUID) -> PitchResearch | None:
+        """The pitch with the scorecards and memo from the same run and stock."""
+        row = self._pitch_row(pitch_id)
+        if row is None:
+            return None
+        run_id, symbol = UUID(row["run_id"]), row["symbol"]
+        return PitchResearch(
+            pitch=Pitch.model_validate_json(row["body"]),
+            scorecards=self.scorecards(run_id, symbol),
+            memo=self.memo(run_id, symbol),
+        )
+
+    def _add(
+        self, run_id: UUID, kind: str, agent: AgentRole, record: Scorecard | SkepticMemo | Pitch
+    ) -> None:
+        self._connection.execute(
+            "INSERT INTO research_records (id, run_id, kind, agent, symbol, created_at, body) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (
+                str(record.id),
+                str(run_id),
+                kind,
+                agent.value,
+                record.symbol,
+                record.created_at.isoformat(),
+                record.model_dump_json(),
+            ),
+        )
+
+    def _bodies(self, run_id: UUID, kind: str, symbol: str) -> list[str]:
+        rows = self._connection.execute(
+            "SELECT body FROM research_records WHERE run_id = ? AND kind = ? AND symbol = ? "
+            "ORDER BY agent",
+            (str(run_id), kind, symbol),
+        )
+        return [row["body"] for row in rows]
+
+    def _pitch_row(self, pitch_id: UUID) -> sqlite3.Row | None:
+        row: sqlite3.Row | None = self._connection.execute(
+            "SELECT run_id, symbol, body FROM research_records WHERE id = ? AND kind = 'pitch'",
+            (str(pitch_id),),
+        ).fetchone()
+        return row
