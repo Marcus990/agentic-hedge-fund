@@ -11,11 +11,11 @@ from hedgefund.broker.stored import (
     LastKnownPrices,
     ListedSecurities,
     StoredQuotes,
-    closed_at,
 )
 from hedgefund.db.listings import Listing, ListingRepository, SuspiciousListError
 from hedgefund.db.prices import PriceBar, PriceRepository, Split
 from hedgefund.domain.portfolio import AssetKind
+from hedgefund.market_days import closed_at
 
 FRIDAY = date(2026, 1, 2)
 MONDAY_MORNING = datetime(2026, 1, 5, 14, tzinfo=UTC)

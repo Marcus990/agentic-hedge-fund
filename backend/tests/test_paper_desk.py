@@ -13,7 +13,7 @@ from hedgefund.db.orders import CashMovement, CashReason
 from hedgefund.domain.portfolio import AssetKind, OrderSide, OrderTicket
 from hedgefund.domain.records import ResearchRun
 from hedgefund.domain.research import EvidenceKind, Pitch
-from hedgefund.pipeline.desk import MarketView, PaperDesk, next_close
+from hedgefund.pipeline.desk import MarketView, PaperDesk
 from hedgefund.risk.results import Outcome, RiskCode
 from trade_factories import make_evidence, make_pitch
 
@@ -161,17 +161,3 @@ def test_newest_tickets_come_first(account: Account, now: datetime) -> None:
     second = account.ticket()
     assert account.desk.tickets_since(now) == (second, first)
     assert account.desk.tickets_since(second.created_at) == (second,)
-
-
-@pytest.mark.parametrize(
-    ("moment", "close"),
-    [
-        (datetime(2026, 1, 5, 20, 59, tzinfo=UTC), datetime(2026, 1, 5, 21, tzinfo=UTC)),
-        (datetime(2026, 1, 5, 21, tzinfo=UTC), datetime(2026, 1, 6, 21, tzinfo=UTC)),
-        (datetime(2026, 1, 9, 22, tzinfo=UTC), datetime(2026, 1, 12, 21, tzinfo=UTC)),
-        (datetime(2026, 7, 1, 13, tzinfo=UTC), datetime(2026, 7, 1, 20, tzinfo=UTC)),
-    ],
-    ids=["before the close", "at the close", "friday evening", "summer time"],
-)
-def test_next_close(moment: datetime, close: datetime) -> None:
-    assert next_close(moment) == close

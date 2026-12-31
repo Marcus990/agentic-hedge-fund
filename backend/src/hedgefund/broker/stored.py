@@ -5,26 +5,21 @@ fill can differ from what a real order would have paid.
 """
 
 from collections.abc import Collection, Mapping
-from datetime import UTC, date, datetime, time, timedelta
+from datetime import timedelta
 
 from hedgefund.broker.base import SecurityDirectory
 from hedgefund.broker.market import Quote, SecurityProfile
-from hedgefund.clock import MARKET_TIME, Clock, market_date
+from hedgefund.clock import Clock, market_date
 from hedgefund.db.listings import ListingRepository
 from hedgefund.db.prices import PriceRepository
 from hedgefund.domain.portfolio import AssetKind
+from hedgefund.market_days import closed_at
 
-_CLOSE = time(16)
 _KINDS = {"CS": AssetKind.STOCK, "ADRC": AssetKind.STOCK, "ETF": AssetKind.ETF}
 """Common shares, depositary receipts for common shares, and ETFs. Everything else,
 such as warrants, units, preferred shares and exchange-traded notes, stays unknown."""
 
 _LISTED_ON = frozenset({"XNYS", "XNAS", "XASE", "ARCX", "BATS"})
-
-
-def closed_at(day: date) -> datetime:
-    """When regular trading ends. On short days this is later than the real close."""
-    return datetime.combine(day, _CLOSE, MARKET_TIME).astimezone(UTC)
 
 
 class StoredQuotes:

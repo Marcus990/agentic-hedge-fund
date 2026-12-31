@@ -10,12 +10,12 @@ from datetime import date, datetime, timedelta
 from decimal import Decimal
 
 from hedgefund.broker.base import SecurityDirectory
-from hedgefund.broker.stored import closed_at
 from hedgefund.clock import Clock, market_date
 from hedgefund.db.orders import Fill, OrderRepository
 from hedgefund.db.prices import PriceHistoryError, PriceRepository
 from hedgefund.db.research import ResearchRepository
 from hedgefund.domain.portfolio import Holding, OrderSide, PortfolioSnapshot
+from hedgefund.market_days import closed_at
 from hedgefund.risk.context import RiskPolicy
 
 LOSS_TO_REVIEW = Decimal("0.20")

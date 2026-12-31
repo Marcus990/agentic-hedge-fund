@@ -8,7 +8,7 @@ import logging
 import sqlite3
 from collections.abc import Mapping
 from dataclasses import dataclass
-from datetime import UTC, datetime, time, timedelta
+from datetime import datetime, timedelta
 from decimal import ROUND_DOWN, Decimal
 from typing import Self
 from uuid import UUID
@@ -35,7 +35,7 @@ from hedgefund.broker.stored import (
     ListedSecurities,
     StoredQuotes,
 )
-from hedgefund.clock import MARKET_TIME, Clock
+from hedgefund.clock import Clock
 from hedgefund.config import Settings
 from hedgefund.db.listings import ListingRepository
 from hedgefund.db.orders import OrderRepository, PositionClosure
@@ -45,6 +45,7 @@ from hedgefund.db.research import ResearchRepository
 from hedgefund.db.securities import SecurityRepository
 from hedgefund.domain.portfolio import OrderTicket, PortfolioSnapshot, Preferences
 from hedgefund.domain.research import Pitch
+from hedgefund.market_days import next_close
 from hedgefund.pipeline.monitor import PositionMonitor
 from hedgefund.risk.context import RiskPolicy, Trade, TradeContext
 from hedgefund.risk.engine import RiskEngine
@@ -69,21 +70,10 @@ LIMIT_ABOVE_PRICE = Decimal("0.01")
 """How far above the last price a buy may still fill."""
 
 _CENT = Decimal("0.01")
-_CLOSE = time(16)
-_SATURDAY = 5
 _MAY_PASS = frozenset(
     {RejectionCode.NO_PRICE, RejectionCode.STALE_PRICE, RejectionCode.LIMIT_NOT_MET}
 )
 """Like a real limit order, the order waits for these until it expires."""
-
-
-def next_close(now: datetime) -> datetime:
-    """The next weekday 16:00 in New York. Holidays and short days are not known here."""
-    local = now.astimezone(MARKET_TIME)
-    day = local.date() + timedelta(days=0 if local.time() < _CLOSE else 1)
-    while day.weekday() >= _SATURDAY:
-        day += timedelta(days=1)
-    return datetime.combine(day, _CLOSE, MARKET_TIME).astimezone(UTC)
 
 
 @dataclass(frozen=True)
