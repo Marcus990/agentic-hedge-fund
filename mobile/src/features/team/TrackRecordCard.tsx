@@ -1,6 +1,5 @@
 import type { TrackRecord } from '@/api';
 import { AppText, Card, DetailRow } from '@/components';
-import { AGENTS } from '@/features/labels';
 import { percent } from '@/format';
 
 /** The plan's own estimate of how little a few results prove. */
@@ -11,7 +10,7 @@ export function TrackRecordCard({ record }: { record: TrackRecord }) {
   const { average_return: ours, index_return: index } = record;
   return (
     <Card>
-      <AppText variant="heading">{nameOf(record.name)}</AppText>
+      <AppText variant="heading">{record.name}</AppText>
       <DetailRow label="Finished ideas" value={String(finished)} />
       {unscored > 0 && (
         <DetailRow
@@ -35,9 +34,4 @@ export function TrackRecordCard({ record }: { record: TrackRecord }) {
       )}
     </Card>
   );
-}
-
-function nameOf(name: string): string {
-  if (name === 'team') return 'The whole team';
-  return (AGENTS as Record<string, string>)[name] ?? name;
 }

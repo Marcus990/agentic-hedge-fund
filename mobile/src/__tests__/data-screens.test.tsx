@@ -77,7 +77,7 @@ describe('Team', () => {
       body: {
         track_records: [
           {
-            name: 'team',
+            name: 'Every idea',
             finished_ideas: 2,
             unscored_ideas: 1,
             average_return: '-0.031',
@@ -88,7 +88,7 @@ describe('Team', () => {
       },
     });
     await open('/team');
-    expect(await screen.findByText('The whole team')).toBeOnTheScreen();
+    expect(await screen.findByText('Every idea')).toBeOnTheScreen();
     expect(screen.getByLabelText('Average result: −3.1%')).toBeOnTheScreen();
     expect(screen.getByLabelText(/Finished without a price: 1/)).toBeOnTheScreen();
     expect(screen.getByText(/skill from luck/)).toBeOnTheScreen();
