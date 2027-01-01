@@ -16,8 +16,13 @@ from hedgefund.collectors.alpha_vantage import date_change_fact, next_report_fac
 from hedgefund.collectors.sec.client import SecClient
 from hedgefund.collectors.sec.companies import Company
 from hedgefund.collectors.sec.events import read_report
-from hedgefund.collectors.sec.fundamentals import fundamental_facts, fundamentals_as_of
+from hedgefund.collectors.sec.fundamentals import (
+    RATIO_RULES,
+    fundamental_facts,
+    fundamentals_as_of,
+)
 from hedgefund.collectors.sec.insiders import ClusterRule, cluster_facts, find_clusters
+from hedgefund.collectors.sec.metrics import Metric
 from hedgefund.collectors.sec.xbrl import Observation, Period
 from hedgefund.collectors.sec.yearly import yearly_results
 from hedgefund.collectors.trends.signals import MEASURES, TrendMeasure
@@ -99,6 +104,30 @@ def test_past_years_can_back_evidence(role: RoleDefinition, now: datetime) -> No
     facts = fundamental_facts(ACME, results, now)
     assert [fact.metric for fact in facts] == ["fundamentals.yearly.revenue"]
     assert kinds(role, facts, now) == {EvidenceKind.FUNDAMENTALS}
+
+
+@pytest.mark.parametrize(
+    ("metric", "is_visible"),
+    [
+        *((f"fundamentals.{name}", True) for name in (*Metric, *(r.name for r in RATIO_RULES))),
+        ("fundamentals.yearly.operating_margin", True),
+        ("rating", False),
+        ("analyst.rating", False),
+        ("fundamentals.analyst_ratings", False),
+        ("fundamentals.rating_change", False),
+        ("fundamentals.price_target", False),
+    ],
+)
+def test_opinions_are_hidden_and_operating_figures_are_not(
+    now: datetime, metric: str, is_visible: bool
+) -> None:
+    times = {"published_at": now - timedelta(days=1), "retrieved_at": now}
+    facts = [
+        Fact(id=source, source=source, metric=metric, value=Decimal(1), **times)
+        for source in ("sec", "massive")
+    ]
+    visible = ROLES[AgentRole.FUNDAMENTALS].visible(facts, ACME.symbol, now)
+    assert bool(visible) is is_visible
 
 
 def test_filings_analyst_reads_insider_clusters(now: datetime) -> None:
