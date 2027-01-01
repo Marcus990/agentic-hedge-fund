@@ -1,6 +1,7 @@
 import { screen, userEvent } from '@testing-library/react-native';
 import { renderRouter } from 'expo-router/testing-library';
 
+import { PRACTICE } from '@/accounts';
 import { contentDigest } from '@/signing/digest';
 import { fakeServices } from '@/testing/fake-services';
 import { NONCE } from '@/testing/fixtures';
@@ -15,6 +16,7 @@ jest.mock('@/services', () => ({
 const ASK = 'POST /v1/positions/DEAD/close/challenge';
 const CLOSE = 'POST /v1/positions/DEAD/close';
 const change = {
+  account_id: PRACTICE.id,
   symbol: 'DEAD',
   quantity: 10,
   last_traded_on: '2025-12-01',

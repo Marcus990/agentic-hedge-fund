@@ -1,3 +1,4 @@
+import { PRACTICE } from '@/accounts';
 import type { Fetch } from '@/api';
 import type { Services } from '@/session';
 import type { KeyVault } from '@/signing';
@@ -23,9 +24,11 @@ export class FakeMac {
     return this.requests.filter((request) => request === route).length;
   }
 
+  /** Routes are written without the practice account, which is the usual one. */
   readonly fetch: Fetch = async (url, { method, body, headers }) => {
     const { pathname, search } = new URL(url);
-    const route = `${method} ${pathname}${search}`;
+    const query = search.replace(`?account_id=${PRACTICE.id}`, '');
+    const route = `${method} ${pathname}${query}`;
     this.requests.push(route);
     const answer = this.routes.get(route)?.({
       path: pathname,

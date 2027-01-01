@@ -11,6 +11,7 @@ from hedgefund.api.dependencies import DependencyProvider, current_device
 from hedgefund.api.errors import PRIVATE_HEADERS, ErrorResponse, install_error_handlers
 from hedgefund.api.recovery import recover_executions
 from hedgefund.api.routes import (
+    accounts,
     approvals,
     devices,
     kill_switch,
@@ -62,6 +63,7 @@ def create_app(dependencies: DependencyProvider) -> FastAPI:
 
     protected = APIRouter(prefix="/v1", responses=_ERRORS, dependencies=[Depends(current_device)])
     protected.include_router(devices.protected)
+    protected.include_router(accounts.router)
     protected.include_router(approvals.router)
     protected.include_router(kill_switch.router)
     protected.include_router(positions.router)

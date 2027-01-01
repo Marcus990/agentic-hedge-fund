@@ -17,7 +17,7 @@ export function Balance({ portfolio, loadedAt }: BalanceProps) {
   if (portfolio === null) {
     return (
       <Notice tone="info" title="No account figures yet">
-        They appear after the first run on your Mac.
+        They appear after the next run on your Mac.
       </Notice>
     );
   }
@@ -27,9 +27,6 @@ export function Balance({ portfolio, loadedAt }: BalanceProps) {
   return (
     <>
       <View style={styles.balance}>
-        <AppText accessibilityRole="header" tone="muted">
-          Practice account
-        </AppText>
         <AppText variant="display" numberOfLines={1} adjustsFontSizeToFit>
           {money(total)}
         </AppText>

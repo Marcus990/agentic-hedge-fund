@@ -1,6 +1,6 @@
 """How the ideas did, whether or not they were bought."""
 
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from datetime import UTC, date, datetime
 from decimal import Decimal
 
@@ -8,7 +8,7 @@ from hedgefund.api.readers import AgentRecord, Results, TrackRecord
 from hedgefund.clock import market_date
 from hedgefund.db.orders import OrderRepository
 from hedgefund.db.research import ResearchRepository
-from hedgefund.domain.research import AgentRole, Scorecard
+from hedgefund.domain.research import AgentRole, Pitch, Scorecard
 from hedgefund.pipeline.scorer import Score, StoredScorer
 from hedgefund.scoring.ideas import Decision, Idea, IdeaScore, add_months
 from hedgefund.scoring.results import PRIMARY_HORIZON, MissingReason
@@ -40,7 +40,7 @@ class StoredPerformance:
 
     def __init__(
         self,
-        orders: OrderRepository,
+        orders: Sequence[OrderRepository],
         research: ResearchRepository,
         scorer: StoredScorer,
     ) -> None:
@@ -78,19 +78,25 @@ class StoredPerformance:
         )
 
     def _ideas(self) -> tuple[Idea, ...]:
-        tickets = {ticket.pitch_id: ticket.id for ticket in self._orders.tickets_since(_BEGINNING)}
-        filled = {fill.ticket_id for fill in self._orders.fills()}
+        """An idea bought in any account counts as approved."""
+        ordered, bought = set(), set()
+        for orders in self._orders:
+            filled = {fill.ticket_id for fill in orders.fills()}
+            for ticket in orders.tickets_since(_BEGINNING):
+                ordered.add(ticket.pitch_id)
+                if ticket.id in filled:
+                    bought.add(ticket.pitch_id)
 
-        def decision(ticket_id: object) -> Decision:
-            if ticket_id is None:
+        def decision(pitch: Pitch) -> Decision:
+            if pitch.id not in ordered:
                 return Decision.REJECTED
-            return Decision.APPROVED if ticket_id in filled else Decision.SKIPPED
+            return Decision.APPROVED if pitch.id in bought else Decision.SKIPPED
 
         return tuple(
             Idea(
                 id=pitch.id,
                 symbol=pitch.symbol,
-                decision=decision(tickets.get(pitch.id)),
+                decision=decision(pitch),
                 decided_on=market_date(pitch.created_at),
             )
             for pitch in self._research.pitches()

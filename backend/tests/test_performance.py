@@ -71,7 +71,7 @@ class History:
 
     def reader(self) -> StoredPerformance:
         return StoredPerformance(
-            self.orders,
+            [self.orders],
             self.research,
             StoredScorer(
                 self.prices,

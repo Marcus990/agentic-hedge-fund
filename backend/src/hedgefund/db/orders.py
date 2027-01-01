@@ -267,21 +267,25 @@ class OrderRepository(TicketRepository):
     def add_cash(self, movement: CashMovement) -> None:
         """Record a deposit, withdrawal or dividend. Repeating the same one is harmless."""
         with transaction(self._connection):
-            row = self._connection.execute(
-                "SELECT id, reason, amount, occurred_at FROM cash_movements "
-                "WHERE account_id = ? AND id = ?",
-                (*self._account, str(movement.id)),
-            ).fetchone()
-            if row is not None:
-                if CashMovement.model_validate(dict(row)) != movement:
-                    raise ConflictingEntryError(f"cash movement {movement.id} differs")
-                return
-            self._require_cash(movement.amount)
-            self._connection.execute(
-                "INSERT INTO cash_movements (account_id, id, reason, amount, occurred_at) "
-                "VALUES (:account_id, :id, :reason, :amount, :occurred_at)",
-                {**movement.model_dump(mode="json"), "account_id": str(self.account_id)},
-            )
+            self.insert_cash(movement)
+
+    def insert_cash(self, movement: CashMovement) -> None:
+        """The same, inside the caller's transaction."""
+        row = self._connection.execute(
+            "SELECT id, reason, amount, occurred_at FROM cash_movements "
+            "WHERE account_id = ? AND id = ?",
+            (*self._account, str(movement.id)),
+        ).fetchone()
+        if row is not None:
+            if CashMovement.model_validate(dict(row)) != movement:
+                raise ConflictingEntryError(f"cash movement {movement.id} differs")
+            return
+        self._require_cash(movement.amount)
+        self._connection.execute(
+            "INSERT INTO cash_movements (account_id, id, reason, amount, occurred_at) "
+            "VALUES (:account_id, :id, :reason, :amount, :occurred_at)",
+            {**movement.model_dump(mode="json"), "account_id": str(self.account_id)},
+        )
 
     def has_cash(self, movement_id: UUID) -> bool:
         row = self._connection.execute(

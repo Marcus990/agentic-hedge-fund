@@ -84,5 +84,5 @@ def test_a_daily_run_collects_and_pays(owner: DailyHarness) -> None:
     owner.market.dividends = (dividend(),)
     run = owner.run(after=timedelta(days=3))
     steps = {step.name: step.detail for step in run.steps}
-    assert steps["dividend payments"] == "US$13.74 from ACME"
+    assert steps["dividend payments"] == "Practice: US$13.74 from ACME"
     assert owner.market.dividends_wanted[-1] >= {"ACME"}

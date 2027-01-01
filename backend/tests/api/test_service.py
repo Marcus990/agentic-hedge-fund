@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 import uvicorn
-from api_support import FakeClock, Phone
+from api_support import PRACTICE, FakeClock, Phone
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
@@ -26,6 +26,7 @@ def test_serve_connects_a_paired_phone_to_the_account(
     body = {"code": code, "device_name": "Phone", "public_key": Phone().public_key}
     token = api.post("/v1/pairing", json=body).json()["token"]
     headers = {"Authorization": f"Bearer {token}"}
+    api.params = PRACTICE  # type: ignore[assignment]
     assert api.get("/v1/portfolio", headers=headers).json()["total_value"] == "10000"
     for screen in ("today", "team", "activity", "trade-counts"):
         assert api.get(f"/v1/{screen}", headers=headers).status_code == 200

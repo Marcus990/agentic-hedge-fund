@@ -14,7 +14,8 @@ from hedgefund.domain.accounts import PRACTICE_ACCOUNT_ID
 from hedgefund.domain.portfolio import AssetKind, OrderSide, OrderTicket
 from hedgefund.domain.records import ResearchRun
 from hedgefund.domain.research import EvidenceKind, Pitch
-from hedgefund.pipeline.desk import MarketView, PaperDesk
+from hedgefund.pipeline.desk import MarketView
+from hedgefund.pipeline.desks import Desks
 from hedgefund.risk.results import Outcome, RiskCode
 from trade_factories import make_evidence, make_pitch
 
@@ -59,9 +60,8 @@ class Account:
         self.clock = MovableClock(now)
         self.market = FakeMarket(self.clock)
         view = MarketView(self.market, self.market, timedelta(minutes=15))
-        self.desk = PaperDesk(
-            database, self.clock, Settings(_env_file=None), view, account_id=PRACTICE_ACCOUNT_ID
-        )
+        desks = Desks(database, self.clock, Settings(_env_file=None), view)
+        self.desk = desks.of(PRACTICE_ACCOUNT_ID)
         self.desk.orders.add_cash(
             CashMovement(reason=CashReason.DEPOSIT, amount=Decimal(10_000), occurred_at=now)
         )
@@ -98,7 +98,7 @@ def test_a_blocked_pitch_leaves_no_ticket(account: Account, now: datetime) -> No
     assert sized.ticket is None
     blocks = tuple(block.reason for block in sized.report.with_outcome(Outcome.BLOCK))
     assert blocks
-    assert account.desk.research.block_reasons(pitch.id) == blocks
+    assert account.desk.research.block_reasons(PRACTICE_ACCOUNT_ID, pitch.id) == blocks
     assert RiskCode.EVIDENCE in {result.code for result in sized.report.results}
     assert account.desk.tickets_since(now) == ()
 

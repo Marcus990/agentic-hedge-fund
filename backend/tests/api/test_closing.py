@@ -8,6 +8,7 @@ from api_support import Backend, FakeClock, Phone
 from fastapi.testclient import TestClient
 
 from hedgefund.approvals.closing import SilentPosition
+from hedgefund.domain.accounts import PRACTICE_ACCOUNT_ID
 
 PATH = "/v1/positions/DEAD/close"
 
@@ -19,7 +20,10 @@ def dead(backend: Backend) -> None:
 
 def hold(backend: Backend, quantity: int) -> None:
     backend.positions.silent["DEAD"] = SilentPosition(
-        symbol="DEAD", quantity=quantity, last_traded_on=date(2025, 12, 1)
+        account_id=PRACTICE_ACCOUNT_ID,
+        symbol="DEAD",
+        quantity=quantity,
+        last_traded_on=date(2025, 12, 1),
     )
 
 
@@ -40,6 +44,7 @@ def test_a_signed_close_is_recorded_once(
 ) -> None:
     asked = ask(client).json()
     change = {
+        "account_id": str(PRACTICE_ACCOUNT_ID),
         "symbol": "DEAD",
         "quantity": 10,
         "last_traded_on": "2025-12-01",

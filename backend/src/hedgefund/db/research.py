@@ -109,18 +109,19 @@ class ResearchRepository:
         bodies = self._bodies(run_id, "memo", symbol)
         return SkepticMemo.model_validate_json(bodies[0]) if bodies else None
 
-    def set_block(self, pitch_id: UUID, reasons: Sequence[str]) -> None:
-        """Remember why a pitch got no order, replacing any earlier answer."""
+    def set_block(self, account_id: UUID, pitch_id: UUID, reasons: Sequence[str]) -> None:
+        """Remember why a pitch got no order in an account, replacing any earlier answer."""
         self._connection.execute(
-            "INSERT INTO pitch_blocks (pitch_id, reasons) VALUES (?, ?) "
-            "ON CONFLICT (pitch_id) DO UPDATE SET reasons = excluded.reasons",
-            (str(pitch_id), json.dumps(list(reasons))),
+            "INSERT INTO pitch_blocks (account_id, pitch_id, reasons) VALUES (?, ?, ?) "
+            "ON CONFLICT (account_id, pitch_id) DO UPDATE SET reasons = excluded.reasons",
+            (str(account_id), str(pitch_id), json.dumps(list(reasons))),
         )
 
-    def block_reasons(self, pitch_id: UUID) -> tuple[str, ...]:
+    def block_reasons(self, account_id: UUID, pitch_id: UUID) -> tuple[str, ...]:
         """Why a pitch got no order. Empty if it got one, or was never sized."""
         row = self._connection.execute(
-            "SELECT reasons FROM pitch_blocks WHERE pitch_id = ?", (str(pitch_id),)
+            "SELECT reasons FROM pitch_blocks WHERE account_id = ? AND pitch_id = ?",
+            (str(account_id), str(pitch_id)),
         ).fetchone()
         return () if row is None else tuple(json.loads(row["reasons"]))
 

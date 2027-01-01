@@ -7,10 +7,10 @@ export interface Home {
 }
 
 /** Ideas must still show when there are no account figures yet. */
-export async function loadHome(client: ApiClient): Promise<Home> {
+export async function loadHome(client: ApiClient, accountId: string): Promise<Home> {
   const [today, portfolio] = await Promise.all([
-    client.today(),
-    client.portfolio().catch((reason: unknown) => {
+    client.today(accountId),
+    client.portfolio(accountId).catch((reason: unknown) => {
       const error = asApiError(reason);
       if (error.is('portfolio_unavailable')) return null;
       throw error;

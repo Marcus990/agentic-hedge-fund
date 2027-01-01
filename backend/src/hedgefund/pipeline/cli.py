@@ -37,6 +37,7 @@ from hedgefund.pipeline.benchmark import Benchmark, describe, saved_cases
 from hedgefund.pipeline.collection import CollectionPlan
 from hedgefund.pipeline.daily import DailyWork, open_team
 from hedgefund.pipeline.desk import PaperDesk
+from hedgefund.pipeline.desks import Desks
 from hedgefund.pipeline.models import ModelShelf
 from hedgefund.pipeline.service import api_dependencies
 from hedgefund.pipeline.sources import MissingSettingError, open_sources
@@ -56,10 +57,12 @@ def _run_server(config: uvicorn.Config) -> None:  # pragma: no cover
 
 def _run_day(connection: sqlite3.Connection, settings: Settings, clock: Clock) -> DailyRun:
     team = open_team(connection, settings, clock)
-    desk = PaperDesk(connection, clock, settings, account_id=PRACTICE_ACCOUNT_ID)
+    desks = Desks(connection, clock, settings)
     with open_sources(settings, clock) as sources:
         plan = CollectionPlan(index_symbol=settings.index_symbol)
-        return DailyWork(connection, clock, desk=desk, sources=sources, team=team, plan=plan).run()
+        return DailyWork(
+            connection, clock, desks=desks, sources=sources, team=team, plan=plan
+        ).run()
 
 
 @dataclass(frozen=True)
@@ -83,13 +86,9 @@ def main(
         match options.command:
             case "deposit":
                 _deposit(connection, options.amount, clock)
-                result = _show_account(
-                    PaperDesk(connection, clock, settings, account_id=PRACTICE_ACCOUNT_ID)
-                )
+                result = _show_accounts(Desks(connection, clock, settings))
             case "account":
-                result = _show_account(
-                    PaperDesk(connection, clock, settings, account_id=PRACTICE_ACCOUNT_ID)
-                )
+                result = _show_accounts(Desks(connection, clock, settings))
             case "creator-call":
                 result = _log_call(connection, options, clock)
             case "status":
@@ -116,8 +115,10 @@ def _parser() -> argparse.ArgumentParser:
     benchmark.add_argument("--companies", type=_count, default=3)
     commands.add_parser("status", help="show what the latest run did")
     commands.add_parser("serve", help="let paired phones connect")
-    commands.add_parser("account", help="show the paper account")
-    deposit = commands.add_parser("deposit", help="add practice money, in US dollars")
+    commands.add_parser("account", help="show every account")
+    deposit = commands.add_parser(
+        "deposit", help="add money to the first practice account, in US dollars"
+    )
     deposit.add_argument("amount", type=_dollars)
     call = commands.add_parser("creator-call", help="log what a creator said about a stock")
     call.add_argument("creator")
@@ -213,13 +214,20 @@ def _deposit(connection: sqlite3.Connection, amount: Decimal, clock: Clock) -> N
     OrderRepository(connection, PRACTICE_ACCOUNT_ID).add_cash(movement)
 
 
+def _show_accounts(desks: Desks) -> int:
+    return max([_show_account(desk) for desk in desks.all()])
+
+
 def _show_account(desk: PaperDesk) -> int:
     try:
         account = desk.snapshot()
     except AccountDataError as error:
-        print(f"The account cannot be valued: {error}", file=sys.stderr)
+        print(f"{desk.account.name} cannot be valued: {error}", file=sys.stderr)
         return 1
-    print(f"Paper account: US${account.total_value:,.2f}, of which US${account.cash:,.2f} is cash.")
+    print(
+        f"{desk.account.name} ({desk.account.mode}): US${account.total_value:,.2f}, "
+        f"of which US${account.cash:,.2f} is cash."
+    )
     reviews = desk.reviews(account)
     for holding in account.holdings:
         print(f"{holding.symbol:6} {holding.quantity} shares, US${holding.market_value:,.2f}")

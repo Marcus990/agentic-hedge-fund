@@ -31,8 +31,8 @@ class ResearchReader(Protocol):
 
     def research_for_pitch(self, pitch_id: UUID) -> PitchResearch | None: ...
 
-    def block_reasons(self, pitch_id: UUID) -> Sequence[str]:
-        """Why a pitch got no order. Empty if it got one."""
+    def block_reasons(self, account_id: UUID, pitch_id: UUID) -> Sequence[str]:
+        """Why a pitch got no order in an account. Empty if it got one."""
         ...
 
 

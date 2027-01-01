@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { ApiError, asApiError, type OrderChallengeView, type TicketView } from '@/api';
+import {
+  ApiError,
+  asApiError,
+  type OrderChallengeView,
+  type OrderView,
+  type TicketView,
+} from '@/api';
 import { plural } from '@/format';
 import { messageOf } from '@/hooks/use-action';
 import { usePairedSession, useSession } from '@/session';
@@ -108,6 +114,12 @@ export function useApproval(ticketId: string) {
   const showTicket = (ticket: TicketView) => setApproval(resultOf(ticket));
 
   return { approval, approve, reload, checkOutcome, showTicket };
+}
+
+/** The order on the screen, if there is one. */
+export function orderOf(approval: Approval): OrderView | undefined {
+  if (approval.step === 'result') return approval.ticket.order;
+  return 'challenge' in approval ? approval.challenge.order : undefined;
 }
 
 function resultOf(ticket: Outcome): Approval {

@@ -35,6 +35,8 @@ const CALLS: Record<keyof ApiClient, (client: ApiClient) => Promise<unknown>> = 
   pair: (c) => c.pair({ code: 'ABCDE-FGHJK', device_name: 'Phone', public_key: 'k' }),
   devices: (c) => c.devices(),
   revokeDevice: (c) => c.revokeDevice(ID),
+  accounts: (c) => c.accounts(),
+  createPaperAccount: (c) => c.createPaperAccount('Bold ideas', '5000'),
   ticket: (c) => c.ticket(ID),
   challengeTicket: (c) => c.challengeTicket(ID),
   approveTicket: (c) => c.approveTicket(ID, ANSWER),
@@ -44,18 +46,18 @@ const CALLS: Record<keyof ApiClient, (client: ApiClient) => Promise<unknown>> = 
   turnKillSwitchOn: (c) => c.turnKillSwitchOn(),
   challengeKillSwitchOff: (c) => c.challengeKillSwitchOff(),
   turnKillSwitchOff: (c) => c.turnKillSwitchOff(ANSWER),
-  challengePositionClose: (c) => c.challengePositionClose('ACME', '0'),
-  closePosition: (c) => c.closePosition('ACME', '0', ANSWER),
-  prepareSale: (c) => c.prepareSale('ACME', 4),
+  challengePositionClose: (c) => c.challengePositionClose(ID, 'ACME', '0'),
+  closePosition: (c) => c.closePosition(ID, 'ACME', '0', ANSWER),
+  prepareSale: (c) => c.prepareSale(ID, 'ACME', 4),
   preferences: (c) => c.preferences(),
   challengePreferences: (c) => c.challengePreferences(PREFERENCES),
   changePreferences: (c) => c.changePreferences(PREFERENCES, null),
-  today: (c) => c.today(),
-  pitch: (c) => c.pitch(ID),
-  portfolio: (c) => c.portfolio(),
-  team: (c) => c.team(),
+  today: (c) => c.today(ID),
+  pitch: (c) => c.pitch(ID, ID),
+  portfolio: (c) => c.portfolio(ID),
+  team: (c) => c.team(ID),
   activity: (c) => c.activity(null),
-  tradeCounts: (c) => c.tradeCounts(),
+  tradeCounts: (c) => c.tradeCounts(ID),
 };
 
 async function routeOf(run: (client: ApiClient) => Promise<unknown>): Promise<string> {
@@ -63,7 +65,7 @@ async function routeOf(run: (client: ApiClient) => Promise<unknown>): Promise<st
   await run(createClient(fetch, { baseUrl: '', token: 't' })).catch(() => undefined);
   const { method, url } = requests[0]!;
   const path = Object.keys(DOCUMENT.paths).find((template) =>
-    new RegExp(`^${template.replace(/\{[^}]+\}/g, '[^/]+')}$`).test(url),
+    new RegExp(`^${template.replace(/\{[^}]+\}/g, '[^/]+')}$`).test(url.split('?')[0]!),
   );
   return `${method} ${path}`;
 }

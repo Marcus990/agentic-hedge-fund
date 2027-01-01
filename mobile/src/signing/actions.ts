@@ -49,14 +49,18 @@ export function preferencesMessage(
   );
 }
 
-/** `proceeds` is outside the digest. The price must be the one that the owner typed. */
+/** `proceeds` is outside the digest. The account must be the one on the screen, and the price must be the one that the owner typed. */
 export function positionCloseMessage(
   challenge: PositionChallengeView,
+  accountId: string,
   symbol: string,
   price: string,
 ): Uint8Array {
   const { change, proceeds } = challenge;
-  const isAsked = change.symbol === symbol && isSameNumber(change.price_per_share, price);
+  const isAsked =
+    change.account_id === accountId &&
+    change.symbol === symbol &&
+    isSameNumber(change.price_per_share, price);
   if (!isAsked || !isSameNumber(proceeds, valueOf(change.quantity, change.price_per_share))) {
     throw new UnsafeChallengeError();
   }

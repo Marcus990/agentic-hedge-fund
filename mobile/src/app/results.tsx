@@ -1,5 +1,7 @@
 import { router } from 'expo-router';
+import { useCallback } from 'react';
 
+import { useAccount } from '@/accounts';
 import { AppText, List, ListRow, ResourceView, Screen, Section, SessionNotice } from '@/components';
 import { AgentRecords } from '@/features/team/AgentRecords';
 import { TrackRecordCard } from '@/features/team/TrackRecordCard';
@@ -9,7 +11,8 @@ import { usePairedSession } from '@/session';
 
 export default function ResultsScreen() {
   const { client } = usePairedSession();
-  const resource = useResource(client.team);
+  const { account } = useAccount();
+  const resource = useResource(useCallback(() => client.team(account.id), [client, account.id]));
   return (
     <Screen title="Track record" isRefreshing={resource.isRefreshing} onRefresh={resource.refresh}>
       <SessionNotice />
