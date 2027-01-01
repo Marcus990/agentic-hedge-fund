@@ -18,6 +18,7 @@ from hedgefund.api.app import create_app
 from hedgefund.api.private_address import FindAddress, find_private_address
 from hedgefund.api.server import server_config
 from hedgefund.broker.base import AccountDataError
+from hedgefund.broker.moomoo_session import SignInError
 from hedgefund.clock import Clock, market_date
 from hedgefund.collectors.sec.client import SecConfigurationError
 from hedgefund.config import Settings
@@ -39,6 +40,7 @@ from hedgefund.pipeline.daily import DailyWork, open_team
 from hedgefund.pipeline.desk import PaperDesk
 from hedgefund.pipeline.desks import Desks
 from hedgefund.pipeline.models import ModelShelf
+from hedgefund.pipeline.moomoo import Connected, sign_in
 from hedgefund.pipeline.service import api_dependencies
 from hedgefund.pipeline.sources import MissingSettingError, open_sources
 
@@ -72,6 +74,7 @@ class Actions:
     serve: Callable[[uvicorn.Config], None] = _run_server
     run_day: Callable[[sqlite3.Connection, Settings, Clock], DailyRun] = _run_day
     find_address: FindAddress = find_private_address
+    sign_in: Callable[[Settings, Clock], Connected] = sign_in
 
 
 def main(
@@ -91,6 +94,8 @@ def main(
                 result = _show_accounts(Desks(connection, clock, settings))
             case "creator-call":
                 result = _log_call(connection, options, clock)
+            case "connect-moomoo":
+                result = _connect_moomoo(settings, clock, actions)
             case "status":
                 result = _show_run(DailyRunRepository(connection).latest())
             case "benchmark":
@@ -116,6 +121,7 @@ def _parser() -> argparse.ArgumentParser:
     commands.add_parser("status", help="show what the latest run did")
     commands.add_parser("serve", help="let paired phones connect")
     commands.add_parser("account", help="show every account")
+    commands.add_parser("connect-moomoo", help="sign in to moomoo, to read your accounts")
     deposit = commands.add_parser(
         "deposit", help="add money to the first practice account, in US dollars"
     )
@@ -206,6 +212,21 @@ def _log_call(connection: sqlite3.Connection, options: argparse.Namespace, clock
         return 1
     added = CreatorCallRepository(connection).add(call)
     print("Logged." if added else "This call was already logged.")
+    return 0
+
+
+def _connect_moomoo(settings: Settings, clock: Clock, actions: Actions) -> int:
+    try:
+        found = actions.sign_in(settings, clock)
+    except (SignInError, AccountDataError) as error:
+        print(f"Not connected: {error}", file=sys.stderr)
+        return 1
+    print("Connected to moomoo, for reading only.")
+    for account in found:
+        kind = "cash account" if account.is_cash else "account that can borrow"
+        print(f"  {account.name}, {kind}, number ending in {account.ending}")
+    if not found:
+        print("  It shows no Canadian account that can hold US stocks.")
     return 0
 
 

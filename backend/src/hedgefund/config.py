@@ -32,6 +32,9 @@ class Settings(BaseSettings):
     index_symbol: Symbol = "VOO"
     """The broad index ETF that picks are measured against."""
 
+    moomoo_session_path: Path = Path.home() / ".hedgefund" / "moomoo.json"
+    """The sign-in to moomoo. Outside the repository, and readable only by its owner."""
+
     models_file: Path | None = None
     """Describes models from other providers. See `models.example.toml`."""
 

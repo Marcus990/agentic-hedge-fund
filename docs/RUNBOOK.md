@@ -89,6 +89,16 @@ Expo Go does not work, because it cannot use Face ID for the approval key.
 
 `devices` lists paired phones and `revoke DEVICE_ID` blocks a lost one.
 
+## Connect moomoo
+
+`uv run python -m hedgefund connect-moomoo` opens moomoo's own sign-in page. Tick
+`quote:read` and `trade:read` only. The connection is refused if a `:write` permission
+is on, so it cannot place an order.
+
+The sign-in is kept in `~/.hedgefund/moomoo.json`, which only your user can read. It is
+not in the repository, the database or a backup of either. moomoo ends it after about two
+weeks, and then you run the same command again. You can also end it in moomoo's console.
+
 ## Run it automatically
 
 Save this as `~/Library/LaunchAgents/hedgefund.daily.plist`, replacing the paths, then
