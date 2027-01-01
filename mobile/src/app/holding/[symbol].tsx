@@ -75,9 +75,12 @@ function Holding({ holding, canSell }: { holding: HoldingView; canSell: boolean 
         <DetailRow label="Latest price" value={money(holding.market_price)} />
       </Card>
       {!canSell ? (
-        <AppText variant="small" tone="muted">
-          To sell it, use the moomoo app.
-        </AppText>
+        <>
+          <AppText variant="small" tone="muted">
+            To sell it here, turn on real orders in Settings. You can always use the moomoo app.
+          </AppText>
+          <Button label="Open Settings" kind="secondary" onPress={() => router.push('/settings')} />
+        </>
       ) : holding.stopped_trading ? (
         <Button
           label={`Close ${symbol}…`}

@@ -72,6 +72,13 @@ export function SellForm({ symbol, holding }: SellFormProps) {
       )}
       <Card>
         <DetailRow label="Shares you hold" value={shares(holding.quantity)} />
+        {holding.sellable_shares !== Number(holding.quantity) && (
+          <DetailRow
+            label="Shares you can sell"
+            value={shares(String(holding.sellable_shares))}
+            explanation="Only whole shares that are not in another order."
+          />
+        )}
         <DetailRow label="Average price paid" value={money(holding.average_cost)} />
         <DetailRow label="Price in this update" value={money(holding.market_price)} />
         <TextField
@@ -83,7 +90,8 @@ export function SellForm({ symbol, holding }: SellFormProps) {
         <Button
           label="Choose all of them"
           kind="secondary"
-          onPress={() => setAmount(holding.quantity)}
+          disabled={holding.sellable_shares === 0}
+          onPress={() => setAmount(String(holding.sellable_shares))}
         />
       </Card>
       <AppText tone="muted">
