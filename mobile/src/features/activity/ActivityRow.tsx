@@ -21,7 +21,7 @@ export function ActivityRow({ item }: { item: ActivityItem }) {
   const { kind, order, details } = item;
   return (
     <ListRow
-      title={TITLES[kind]}
+      title={order?.mode === 'live' ? `${TITLES[kind]} (real money)` : TITLES[kind]}
       detail={dateTime(item.occurred_at)}
       notes={kind === 'preferences_changed' ? details.map(settingLabel) : details}
       {...(order !== null && {

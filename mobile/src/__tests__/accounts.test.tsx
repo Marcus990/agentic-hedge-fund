@@ -120,13 +120,13 @@ test('a real account is marked as real money and cannot be traded', async () => 
   });
   await press('Show this account');
   expect(await screen.findByText('US$2,500.25')).toBeOnTheScreen();
-  expect(sent).toEqual({ name: 'TFSA', ending: '6543' });
+  expect(sent).toEqual({ name: 'My account', ending: '6543' });
   expect(screen.getAllByText('Real money')).not.toHaveLength(0);
   expect(screen.queryByText('Paper money')).toBeNull();
   expect(screen.getByText('450 CAD')).toBeOnTheScreen();
   expect(screen.getByText('No order in this account')).toBeOnTheScreen();
   await press(/^Acme Tools/);
-  expect(await screen.findByText('To sell it, use the moomoo app.')).toBeOnTheScreen();
+  expect(await screen.findByText(/turn on real orders in Settings/)).toBeOnTheScreen();
   expect(screen.queryByRole('button', { name: /^Sell/ })).toBeNull();
 });
 

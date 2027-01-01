@@ -33,7 +33,10 @@ export function OrderDetails({ order, notional }: { order: OrderView; notional: 
           }
         />
         <DetailRow label="Open until" value={dateTime(order.expires_at)} />
-        <DetailRow label={isBuy ? 'Paid with' : 'Paid in'} value="Practice money" />
+        <DetailRow
+          label={isBuy ? 'Paid with' : 'Paid in'}
+          value={order.mode === 'live' ? 'Your real money at moomoo' : 'Practice money'}
+        />
       </Card>
     </>
   );

@@ -128,5 +128,6 @@ function resultOf(ticket: Outcome): Approval {
 
 function promptFor({ order }: OrderChallengeView): string {
   const verb = order.side === 'buy' ? 'buying' : 'selling';
-  return `Approve ${verb} ${plural(order.quantity, 'share')} of ${order.symbol} with practice money`;
+  const kind = order.mode === 'live' ? 'REAL' : 'practice';
+  return `Approve ${verb} ${plural(order.quantity, 'share')} of ${order.symbol} with ${kind} money`;
 }

@@ -56,6 +56,14 @@ test('sells everything only after Face ID', async () => {
   expect(vault.sign).toHaveBeenCalledTimes(1);
 });
 
+test('leaves out shares that are in another order', async () => {
+  const held = { ...portfolio.holdings[0], sellable_shares: 7 };
+  mockServices.mac.on('GET /v1/portfolio', { body: { ...portfolio, holdings: [held] } });
+  await renderRouter('./src/app', { initialUrl: '/sell/ACME' });
+  await press('Choose all of them');
+  expect(screen.getByLabelText('Shares to sell')).toHaveDisplayValue('7');
+});
+
 test('shows warnings before the order', async () => {
   mockServices.mac.on(SELL, { body: sale(['Bought in the last 90 days.']) });
   await enter('12');

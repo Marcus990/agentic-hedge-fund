@@ -6,6 +6,8 @@ import { useAction } from '@/hooks/use-action';
 import { useResource } from '@/hooks/use-resource';
 import { usePairedSession } from '@/session';
 
+const LONGEST_NAME = 40;
+
 /** The owner signs in to moomoo on the Mac, so the phone never sees a password or a token. */
 export function MoomooAccounts({ onConnected }: { onConnected: (account: Account) => void }) {
   const { client } = usePairedSession();
@@ -36,7 +38,7 @@ function MoomooAccount({
   onConnected: (account: Account) => void;
 }) {
   const { client } = usePairedSession();
-  const [name, setName] = useState('TFSA');
+  const [name, setName] = useState(brokerName.slice(0, LONGEST_NAME));
   const connect = useAction(
     useCallback(async () => {
       if (name.trim() === '') throw new Error('Give the account a name.');
@@ -55,10 +57,15 @@ function MoomooAccount({
         <AppText tone="muted">
           Number ending in {ending} · {isCash ? 'Cash account' : 'Can borrow'}
         </AppText>
-        <TextField label="Name in this app" value={name} onChangeText={setName} maxLength={40} />
+        <TextField
+          label="Name in this app"
+          value={name}
+          onChangeText={setName}
+          maxLength={LONGEST_NAME}
+        />
         <Button label="Show this account" busy={connect.isBusy} onPress={connect.run} />
         <AppText variant="small" tone="muted">
-          Paper Fund can only look at it. It cannot buy or sell there.
+          This only shows it. Orders stay off until you turn them on in Settings.
         </AppText>
       </Card>
     </>

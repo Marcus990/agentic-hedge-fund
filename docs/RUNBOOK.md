@@ -107,6 +107,23 @@ The sign-in is kept in `~/.hedgefund/moomoo.json`, which only your user can read
 not in the repository, the database or a backup of either. moomoo ends it after about two
 weeks, and then you run the same command again. You can also end it in moomoo's console.
 
+## Real orders
+
+They are off until you do both of these:
+
+1. Run `connect-moomoo --allow-orders` and tick **Trade Execution** at moomoo.
+2. In the app, show the real account, open Settings, and turn on real orders. You choose
+   the most for one order and for one day, and confirm with Face ID.
+
+Then you can sell from a holding, and the next daily run also sizes its ideas for this
+account. Nothing is sent until you approve that exact order with Face ID. Ideas to buy
+also have to reach the smallest order in your preferences, which is US$400 at first. Start
+with one small sale or purchase, and compare it with the moomoo app.
+
+If an order says **Check this order in moomoo**, its result is unknown. Look for it there
+before you trade that stock again. To stop, turn real orders off or use the kill switch.
+Neither can cancel an order that moomoo already has; do that in the moomoo app.
+
 ## Run it automatically
 
 Save this as `~/Library/LaunchAgents/hedgefund.daily.plist`, replacing the paths, then
