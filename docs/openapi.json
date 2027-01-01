@@ -1666,6 +1666,53 @@
         ]
       }
     },
+    "/v1/runs/latest/activity": {
+      "get": {
+        "tags": [
+          "today"
+        ],
+        "summary": "Team Activity",
+        "description": "Where the data comes from, which agent reads it, and who is working right now.",
+        "operationId": "team_activity_v1_runs_latest_activity_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamActivity"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/v1/portfolio": {
       "get": {
         "tags": [
@@ -2147,6 +2194,73 @@
           "next_cursor"
         ],
         "title": "ActivityPage"
+      },
+      "ActivityState": {
+        "type": "string",
+        "enum": [
+          "waiting",
+          "working",
+          "done",
+          "failed",
+          "idle"
+        ],
+        "title": "ActivityState"
+      },
+      "AgentActivity": {
+        "properties": {
+          "agent": {
+            "$ref": "#/components/schemas/AgentRole"
+          },
+          "state": {
+            "$ref": "#/components/schemas/ActivityState"
+          },
+          "symbol": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Z][A-Z0-9]{0,5}([.-][A-Z]{1,2})?$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Symbol"
+          },
+          "accepted": {
+            "type": "integer",
+            "title": "Accepted"
+          },
+          "rejected": {
+            "type": "integer",
+            "title": "Rejected"
+          },
+          "reads": {
+            "items": {
+              "$ref": "#/components/schemas/Inflow"
+            },
+            "type": "array",
+            "title": "Reads"
+          },
+          "hears": {
+            "items": {
+              "$ref": "#/components/schemas/AgentRole"
+            },
+            "type": "array",
+            "title": "Hears"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "agent",
+          "state",
+          "symbol",
+          "accepted",
+          "rejected",
+          "reads",
+          "hears"
+        ],
+        "title": "AgentActivity"
       },
       "AgentRecord": {
         "properties": {
@@ -2669,6 +2783,34 @@
         ],
         "title": "Idea",
         "description": "A pitch, an order, or both. A pitch without an order was stopped by the rules."
+      },
+      "Inflow": {
+        "properties": {
+          "source": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Source"
+          },
+          "facts": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Facts"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "source",
+          "facts"
+        ],
+        "title": "Inflow",
+        "description": "Data that an agent reads."
       },
       "KillSwitchChallengeView": {
         "properties": {
@@ -4274,6 +4416,65 @@
         ],
         "title": "SkepticMemo"
       },
+      "SourceActivity": {
+        "properties": {
+          "source": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Source"
+          },
+          "state": {
+            "$ref": "#/components/schemas/ActivityState"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/SourceStep"
+            },
+            "type": "array",
+            "title": "Steps"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "source",
+          "state",
+          "steps"
+        ],
+        "title": "SourceActivity"
+      },
+      "SourceStep": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Name"
+          },
+          "detail": {
+            "type": "string",
+            "title": "Detail"
+          },
+          "failed": {
+            "type": "boolean",
+            "title": "Failed"
+          },
+          "finished_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Finished At"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "detail",
+          "failed",
+          "finished_at"
+        ],
+        "title": "SourceStep",
+        "description": "One thing that the run did with a source."
+      },
       "SourceView": {
         "properties": {
           "fact_id": {
@@ -4310,6 +4511,81 @@
         ],
         "title": "SourceView",
         "description": "Where a cited fact came from."
+      },
+      "TeamActivity": {
+        "properties": {
+          "outcome": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunOutcome"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "current_step": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Step"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/SourceActivity"
+            },
+            "type": "array",
+            "title": "Sources"
+          },
+          "agents": {
+            "items": {
+              "$ref": "#/components/schemas/AgentActivity"
+            },
+            "type": "array",
+            "title": "Agents"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "outcome",
+          "started_at",
+          "finished_at",
+          "current_step",
+          "sources",
+          "agents"
+        ],
+        "title": "TeamActivity",
+        "description": "The whole team in its latest run. Sources and agents are listed even before one."
       },
       "TeamView": {
         "properties": {

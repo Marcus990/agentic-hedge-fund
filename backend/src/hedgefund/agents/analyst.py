@@ -31,7 +31,7 @@ def run_analyst(
     visible = role.visible(facts, symbol, run.cutoff)
     if not role.can_report(visible):
         return Skipped(f"no facts for {role.agent}")
-    task = Assignment(run, role.agent, role.prompt, symbol)
+    task = Assignment(run, role.agent, role.prompt, symbol, tuple(visible.values()))
     draft = session.ask(
         task,
         {

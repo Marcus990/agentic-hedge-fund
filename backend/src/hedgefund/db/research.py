@@ -6,6 +6,7 @@ from collections.abc import Iterable, Sequence
 from datetime import datetime
 from uuid import UUID
 
+from hedgefund.db.agent_tasks import AgentTaskRepository
 from hedgefund.domain.records import PitchResearch, RejectedAttempt, ResearchRun
 from hedgefund.domain.research import AgentRole, Pitch, Scorecard, SkepticMemo
 
@@ -18,6 +19,7 @@ class ResearchRepository:
 
     def __init__(self, connection: sqlite3.Connection) -> None:
         self._connection = connection
+        self.tasks = AgentTaskRepository(connection)
 
     def add_run(self, run: ResearchRun) -> None:
         self._connection.execute(
@@ -73,6 +75,15 @@ class ResearchRepository:
             Scorecard.model_validate_json(body)
             for body in self._bodies(run_id, "scorecard", symbol)
         )
+
+    def count_accepted(self, run_id: UUID) -> dict[AgentRole, int]:
+        """How many answers of each agent passed the checks."""
+        rows = self._connection.execute(
+            "SELECT agent, COUNT(*) AS answers FROM research_records WHERE run_id = ? "
+            "GROUP BY agent",
+            (str(run_id),),
+        )
+        return {AgentRole(row["agent"]): row["answers"] for row in rows}
 
     def all_scorecards(self) -> tuple[Scorecard, ...]:
         """Every accepted scorecard, oldest first."""

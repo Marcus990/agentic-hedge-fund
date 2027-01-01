@@ -25,6 +25,7 @@ from hedgefund.broker.moomoo_orders import BrokerOrder
 from hedgefund.db.connection import connect
 from hedgefund.db.orders import PositionClosure
 from hedgefund.domain.accounts import PRACTICE_ACCOUNT_ID, Account
+from hedgefund.domain.activity import TeamActivity
 from hedgefund.domain.portfolio import OrderSide, OrderTicket, PortfolioSnapshot
 from hedgefund.domain.records import RunReport
 from hedgefund.domain.research import AgentRole, Pitch, Scorecard, SkepticMemo
@@ -240,6 +241,16 @@ class FakeRuns:
 
     def latest(self) -> RunReport | None:
         return self.report
+
+    def activity(self) -> TeamActivity:
+        return TeamActivity(
+            outcome=None,
+            started_at=None,
+            finished_at=None,
+            current_step=None,
+            sources=(),
+            agents=(),
+        )
 
 
 NO_RESULTS = Results(finished_ideas=0)

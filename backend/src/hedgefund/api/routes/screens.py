@@ -16,6 +16,7 @@ from hedgefund.api.routes.approvals import TicketView
 from hedgefund.api.schemas import OrderView, PlainDecimal, ResponseBody
 from hedgefund.db.approvals import ActivityKind
 from hedgefund.db.facts import FactRepository
+from hedgefund.domain.activity import TeamActivity
 from hedgefund.domain.base import UtcDatetime
 from hedgefund.domain.portfolio import AssetKind, Holding
 from hedgefund.domain.records import RunOutcome, RunReport
@@ -198,6 +199,12 @@ def latest_run(needs: Needs) -> RunReport:
     if report is None:
         raise ApiError(HTTPStatus.NOT_FOUND, "run_not_found", "The team has not run yet.")
     return report
+
+
+@router.get("/runs/latest/activity", tags=["today"])
+def team_activity(needs: Needs) -> TeamActivity:
+    """Where the data comes from, which agent reads it, and who is working right now."""
+    return needs.runs.activity()
 
 
 @router.get("/portfolio", tags=["portfolio"])

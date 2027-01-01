@@ -45,6 +45,11 @@ class RoleDefinition:
     def evidence_kinds(self) -> frozenset[EvidenceKind]:
         return frozenset(rule.kind for rule in self.rules if rule.kind is not None)
 
+    @property
+    def sources(self) -> tuple[str, ...]:
+        """Everywhere its facts come from, once each."""
+        return tuple(dict.fromkeys(rule.source for rule in self.rules))
+
     def visible(self, facts: Iterable[Fact], symbol: str, cutoff: datetime) -> dict[str, Fact]:
         """Facts this role may use for one company, by id."""
         return {

@@ -1,6 +1,7 @@
 """Asks an agent one question and keeps a record of anything that fails."""
 
-from collections.abc import Mapping
+from collections import Counter
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass
 
 from pydantic import BaseModel
@@ -15,8 +16,9 @@ from hedgefund.agents.model import (
 from hedgefund.agents.prompts import Prompt
 from hedgefund.clock import Clock
 from hedgefund.db.research import ResearchRepository
+from hedgefund.domain.activity import AgentTask
 from hedgefund.domain.records import RejectedAttempt, RejectionReason, ResearchRun
-from hedgefund.domain.research import AgentRole
+from hedgefund.domain.research import AgentRole, Fact
 
 
 @dataclass(frozen=True)
@@ -27,6 +29,8 @@ class Assignment:
     agent: AgentRole
     prompt: Prompt
     symbol: str | None = None
+    facts: Collection[Fact] = ()
+    """What the agent is given to read."""
 
 
 @dataclass(frozen=True)
@@ -67,6 +71,14 @@ class AgentSession:
         data: Mapping[str, object],
         output_type: type[Output],
     ) -> Output | Rejected:
+        question = AgentTask(
+            run_id=task.run.id,
+            agent=task.agent,
+            symbol=task.symbol,
+            sources=Counter(fact.source for fact in task.facts),
+            started_at=self.clock.now(),
+        )
+        self.research.tasks.start(question)
         try:
             return self._model.generate(
                 purpose=task.prompt.name,
@@ -76,6 +88,8 @@ class AgentSession:
             ).output
         except ModelError as error:
             return self.reject(task, _reason(error), (str(error),))
+        finally:
+            self.research.tasks.finish(question.id, self.clock.now())
 
     def reject(
         self,

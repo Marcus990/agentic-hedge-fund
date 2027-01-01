@@ -38,6 +38,8 @@ class DailyRun(DomainModel):
     started_at: UtcDatetime
     finished_at: UtcDatetime | None = None
     steps: tuple[Step, ...] = ()
+    current_step: str | None = None
+    """What it is doing now, or was doing when it crashed."""
     process_id: int | None = None
     """Shows whether an unfinished run is still going."""
 

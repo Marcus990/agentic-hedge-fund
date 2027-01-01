@@ -292,3 +292,9 @@ def test_an_idea_names_its_sources_and_why_it_was_stopped(
     assert (source["fact_id"], source["source"], source["url"]) == (cited, "sec", fact.source_url)
     [idea] = client.get("/v1/today").json()["ideas"]
     assert idea["blocked_because"] == ["The sector limit is reached."]
+
+
+def test_the_team_can_be_seen_before_its_first_run(client: TestClient) -> None:
+    response = client.get("/v1/runs/latest/activity")
+    assert response.is_success
+    assert response.json()["outcome"] is None
