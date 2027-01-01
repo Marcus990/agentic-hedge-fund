@@ -153,7 +153,7 @@ def test_the_command_reports_every_model(
     capsys: pytest.CaptureFixture[str],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The provider is down, so every question goes unanswered."""
+    """The provider never answers in time, so every question goes unanswered."""
     models = tmp_path / "models.toml"
     models.write_text(
         '[models.local]\nbase_url = "http://localhost/v1"\nmodel = "m"\n'
@@ -165,7 +165,7 @@ def test_the_command_reports_every_model(
         harness = DailyHarness(connection, now)
         harness.deposit()
         harness.run()
-    down = httpx.Client(transport=httpx.MockTransport(lambda _: httpx.Response(503)))
+    down = httpx.Client(transport=httpx.MockTransport(lambda _: httpx.Response(504)))
     monkeypatch.setattr(ModelShelf, "_http", down)
     assert main(["benchmark", "unknown"], settings, FixedClock(now)) == 1
     assert "unknown model" in capsys.readouterr().err

@@ -13,7 +13,7 @@ from hedgefund.db.daily_runs import DailyRun, RunStatus, StepStatus
 from hedgefund.db.listings import Listing
 from hedgefund.db.prices import PriceRepository
 from hedgefund.domain.portfolio import AssetKind
-from pipeline_support import ANALYST_REPLIES, LISTING_URL, DailyHarness, decision, memo
+from pipeline_support import ANALYST_REPLIES, LISTING_URL, DailyHarness, decision, memo, scorecard
 from sec_support import ACME
 
 
@@ -157,6 +157,16 @@ def test_a_silent_agent_is_reported(harness: DailyHarness, silent: str) -> None:
     else:
         harness.deciders = FakeLanguageModel([out_of_order])
     assert "no answer from the model" in failures(harness.run())[silent]
+    assert harness.desk.research.symbols_studied_since(harness.now) == frozenset()
+
+
+def test_an_answer_that_fails_the_checks_is_still_an_answer(harness: DailyHarness) -> None:
+    unfounded = scorecard("insider_activity", "fundamentals.")
+    harness.analysts = FakeLanguageModel((unfounded, out_of_order, out_of_order))
+    run = harness.run()
+    assert "analysts" not in failures(run)
+    [step] = [step for step in run.steps if step.name == "analysts"]
+    assert step.detail.startswith("1 rejected by checks, 2 unanswered")
     assert harness.desk.research.symbols_studied_since(harness.now) == frozenset()
 
 

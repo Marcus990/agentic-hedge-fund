@@ -118,6 +118,11 @@ def test_a_valid_answer_is_returned_and_its_cost_recorded(harness: Harness) -> N
     assert (call.model, call.usage, call.cost_usd) == ("mine", used, Decimal("0.00028"))
 
 
+def test_hidden_thinking_counts_as_output(harness: Harness) -> None:
+    result = harness.run(reply(usage=USAGE | {"total_tokens": 900}))
+    assert result.usage == TokenUsage(input=60, cache_read=40, output=800)
+
+
 def test_the_request_is_strict_and_treats_data_as_untrusted(harness: Harness) -> None:
     harness.run(reply(), options={"reasoning_effort": "low"})
     [request] = harness.requests

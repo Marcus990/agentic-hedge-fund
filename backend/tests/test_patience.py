@@ -2,7 +2,7 @@ import pytest
 from pydantic import BaseModel
 
 from hedgefund.agents.fake import FakeLanguageModel, Reply
-from hedgefund.agents.model import ModelTimeoutError, RateLimitedError
+from hedgefund.agents.model import ModelTimeoutError, ModelUnavailableError, RateLimitedError
 from hedgefund.agents.patience import PatientModel
 
 
@@ -27,6 +27,13 @@ def test_gives_up_after_the_last_attempt() -> None:
     with pytest.raises(RateLimitedError):
         ask(waits, RateLimitedError(None), RateLimitedError(None), attempts=2)
     assert waits == [20]
+
+
+def test_tries_again_after_an_outage() -> None:
+    waits: list[float] = []
+    outage = ModelUnavailableError("HTTP 503")
+    assert ask(waits, outage, outage, {"text": "done"}) == "done"
+    assert waits == [20, 40]
 
 
 def test_other_failures_are_not_repeated() -> None:

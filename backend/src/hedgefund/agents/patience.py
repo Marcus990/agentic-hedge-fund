@@ -1,18 +1,26 @@
-"""Waits and tries again when the provider asks us to slow down."""
+"""Waits and tries again when the provider is busy or briefly down."""
 
 import time
 from collections.abc import Callable, Mapping
 
 from pydantic import BaseModel
 
-from hedgefund.agents.model import LanguageModel, ModelResult, RateLimitedError
+from hedgefund.agents.model import (
+    LanguageModel,
+    ModelResult,
+    ModelUnavailableError,
+    RateLimitedError,
+)
 
 _FIRST_WAIT = 20.0
 _LONGEST_WAIT = 120.0
 
 
 class PatientModel:
-    """Retries only rate limits, because the provider never bills a refused request."""
+    """Retries rate limits and outages, but not timeouts, which have already taken long.
+
+    An outage may have been billed, so the budget keeps the full reservation of each try.
+    """
 
     def __init__(
         self,
@@ -40,10 +48,11 @@ class PatientModel:
                 return self._model.generate(
                     purpose=purpose, system=system, data=data, output_type=output_type
                 )
-            except RateLimitedError as error:
+            except (RateLimitedError, ModelUnavailableError) as error:
                 if attempt == self._attempts:
                     raise
-                self._sleep(_wait(error.retry_after, attempt))
+                asked_for = error.retry_after if isinstance(error, RateLimitedError) else None
+                self._sleep(_wait(asked_for, attempt))
         raise AssertionError("unreachable")  # pragma: no cover
 
 
