@@ -1,4 +1,7 @@
-"""The source has no way to change anything at a broker."""
+"""Only one small module can send an order, and nothing can change or cancel one.
+
+See ADR 0002. Widen these lists only together with that document.
+"""
 
 import ast
 import re
@@ -40,15 +43,40 @@ def test_scan_catches_every_way_to_name_a_call() -> None:
         assert any(FORBIDDEN.search(name) for name in names_and_strings(ast.parse(code))), code
 
 
-def test_source_has_no_order_or_unlock_calls() -> None:
+ALLOWED = {
+    "broker/moomoo_orders.py": {"/orders"},
+    "broker/moomoo_session.py": {"trade:write"},
+}
+
+
+def test_only_one_module_names_an_order_request() -> None:
     for path in SOURCE.rglob("*.py"):
         names = names_and_strings(ast.parse(path.read_text(encoding="utf-8")))
-        assert not {name for name in names if FORBIDDEN.search(name)}, path
+        found = {name for name in names if FORBIDDEN.search(name)}
+        assert found == ALLOWED.get(path.relative_to(SOURCE).as_posix(), set()), path
 
 
-def test_broker_code_posts_only_to_sign_in() -> None:
+def test_only_one_module_can_send_an_order() -> None:
+    users = {
+        path.relative_to(SOURCE).as_posix()
+        for path in SOURCE.rglob("*.py")
+        if {"post_once", "ORDERS"} & names_and_strings(ast.parse(path.read_text(encoding="utf-8")))
+    }
+    assert users == {
+        "broker/moomoo_cloud.py",  # defines the request
+        "broker/moomoo_orders.py",
+        "broker/moomoo_session.py",  # defines the permission
+    }
+
+
+def test_broker_code_posts_only_to_sign_in_or_once() -> None:
     """Every other request to moomoo is a GET, which cannot change an account."""
+    once = 'f"{HOST}{path}"'
     for path in (SOURCE / "broker").glob("*.py"):
         text = path.read_text(encoding="utf-8")
         posts = re.findall(r"\.(?:post|put|patch|delete|request)\(([^,]*)", text)
-        assert set(posts) <= {'f"{HOST}/oauth2/register"', 'f"{HOST}/oauth2/token"'}, path
+        allowed = {'f"{HOST}/oauth2/register"', 'f"{HOST}/oauth2/token"'}
+        if path.name == "moomoo_cloud.py":
+            allowed = {once}
+            assert posts == [once]
+        assert set(posts) <= allowed, path

@@ -46,8 +46,8 @@ def make_evidence(
     return Evidence(kind=kind, direction=direction, statement="Margins rose", fact_ids=("f1",))
 
 
-@pytest.mark.parametrize("mode", ["live", "LIVE", "", None])
-def test_only_paper_orders_can_exist(now: datetime, mode: object) -> None:
+@pytest.mark.parametrize("mode", ["LIVE", "", None])
+def test_an_order_is_paper_or_live(now: datetime, mode: object) -> None:
     with pytest.raises(ValidationError):
         make_ticket(now, mode=mode)
 

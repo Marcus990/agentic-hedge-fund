@@ -44,6 +44,10 @@ _Token = Annotated[
 class Scope(StrEnum):
     QUOTES = "quote:read"
     ACCOUNT = "trade:read"
+    ORDERS = "trade:write"
+
+
+READING = (Scope.QUOTES, Scope.ACCOUNT)
 
 
 _CHANGES_THINGS = ":write"
@@ -175,7 +179,7 @@ class SignIn:
             "response_types": ["code"],
             "client_name": CLIENT_NAME,
             # moomoo then offers nothing else on its page, where it ticks some for the owner.
-            "scope": " ".join(Scope),
+            "scope": " ".join(READING),
         }
         try:
             response = self._http.post(f"{HOST}/oauth2/register", json=body)
@@ -238,11 +242,12 @@ class SessionKeeper:
 _MEANING = {
     Scope.QUOTES: "share prices",
     Scope.ACCOUNT: "show the account",
+    Scope.ORDERS: "send orders",
 }
 
 
 def _check_scopes(scopes: frozenset[str]) -> None:
-    missing = sorted({scope.value for scope in Scope} - scopes)
+    missing = sorted({scope.value for scope in READING} - scopes)
     if missing:
         raise SignInError(f"tick {' and '.join(missing)} on moomoo's page, then try again")
     extra = sorted(scope for scope in scopes if scope.endswith(_CHANGES_THINGS))

@@ -4,11 +4,12 @@ import hashlib
 import json
 from decimal import Decimal
 from enum import StrEnum
-from typing import Annotated, Literal, Self
+from typing import Annotated, Self
 from uuid import UUID, uuid4
 
 from pydantic import Field, model_validator
 
+from hedgefund.domain.accounts import AccountMode
 from hedgefund.domain.base import (
     DomainModel,
     Fraction,
@@ -109,15 +110,14 @@ class OrderSide(StrEnum):
 class OrderTicket(DomainModel):
     """One exact order for a human to approve.
 
-    `mode` accepts only `"paper"`. Live trading would need a deliberate change
-    to this type, not a setting.
+    `mode` always equals the mode of its account, which the database also checks.
     """
 
     id: UUID = Field(default_factory=uuid4)
     account_id: UUID
     """Part of the digest, so an approval only ever fits one account."""
     pitch_id: UUID | None = None
-    mode: Literal["paper"] = "paper"
+    mode: AccountMode = AccountMode.PAPER
     symbol: Symbol
     side: OrderSide
     quantity: Annotated[int, Field(gt=0)]

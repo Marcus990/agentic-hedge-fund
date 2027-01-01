@@ -18,6 +18,12 @@ def connect(path: Path | str) -> sqlite3.Connection:
     return connection
 
 
+def survive_power_loss(connection: sqlite3.Connection) -> None:
+    """From now on, a commit is on the disk itself before the next step. It is slower."""
+    connection.execute("PRAGMA synchronous = FULL")
+    connection.execute("PRAGMA fullfsync = ON")
+
+
 @contextmanager
 def transaction(connection: sqlite3.Connection) -> Iterator[sqlite3.Connection]:
     """Commit everything in the block, or nothing if it raises."""

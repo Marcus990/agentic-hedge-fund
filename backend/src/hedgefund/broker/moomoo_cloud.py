@@ -1,4 +1,4 @@
-"""Reads accounts from moomoo's cloud API. Nothing here can place an order.
+"""Reads accounts from moomoo's cloud API. Orders are in `moomoo_orders`.
 
 Account numbers never appear in errors or logs, so moomoo's own messages are redacted,
 and so are the addresses that the HTTP library logs.
@@ -135,6 +135,19 @@ class MoomooTransport:
         if not response.is_success:
             raise AccountDataError(f"moomoo answered HTTP {response.status_code}")
         return read_answer(response, shape)
+
+    def post_once(self, path: str, body: Mapping[str, str], scope: Scope) -> httpx.Response:
+        """Never repeats a request, because a second one could be a second order.
+
+        After `AccountDataError` nobody knows whether moomoo received it.
+        """
+        token = self._keeper.token(scope)
+        self._limiter.wait()
+        headers = {"Authorization": f"Bearer {token.get_secret_value()}"}
+        try:
+            return self._http.post(f"{HOST}{path}", json=dict(body), headers=headers)
+        except httpx.TransportError as error:
+            raise AccountDataError(f"moomoo did not answer: {type(error).__name__}") from None
 
     def _send(
         self, path: str, params: Mapping[str, str] | None, token: SecretStr

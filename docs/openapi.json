@@ -2960,9 +2960,7 @@
             "title": "Pitch Id"
           },
           "mode": {
-            "type": "string",
-            "const": "paper",
-            "title": "Mode",
+            "$ref": "#/components/schemas/AccountMode",
             "default": "paper"
           },
           "symbol": {
