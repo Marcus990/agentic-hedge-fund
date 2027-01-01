@@ -57,7 +57,7 @@ def _run_day(connection: sqlite3.Connection, settings: Settings, clock: Clock) -
     team = open_team(connection, settings, clock)
     desk = PaperDesk(connection, clock, settings)
     with open_sources(settings, clock) as sources:
-        plan = CollectionPlan()
+        plan = CollectionPlan(index_symbol=settings.index_symbol)
         return DailyWork(connection, clock, desk=desk, sources=sources, team=team, plan=plan).run()
 
 

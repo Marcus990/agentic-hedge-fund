@@ -4,7 +4,7 @@ import logging
 import sqlite3
 from collections.abc import Collection, Iterable, Sequence
 from dataclasses import dataclass, field
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 from hedgefund.clock import Clock, market_date
 from hedgefund.collectors.alpha_vantage import (
@@ -62,9 +62,10 @@ from hedgefund.pipeline.company_figures import (
 from hedgefund.pipeline.desk import LISTING_AGE, SECTOR_AGE, MarketView
 from hedgefund.pipeline.run_log import Finished
 from hedgefund.pipeline.sources import Sources
-from hedgefund.screener.facts import price_facts
+from hedgefund.screener.facts import measure_facts, price_facts
 from hedgefund.screener.models import Candidate, Lead, ScreenConfig
 from hedgefund.screener.screen import screen, typical_price
+from hedgefund.screener.technicals import LOOKBACK, technicals
 from hedgefund.screener.valuation import typical_price_fact, valuation, valuation_facts
 
 _log = logging.getLogger(__name__)
@@ -76,6 +77,8 @@ class CollectionPlan:
 
     price_history: timedelta = timedelta(days=400)
     """A little more than the 253 trading days that momentum needs."""
+    index_symbol: str = "VOO"
+    """A fund of the whole market, which each share is compared with."""
     min_market_symbols: int = 5000
     filing_lookback: timedelta = timedelta(days=45)
     creator_lookback: timedelta = timedelta(days=14)
@@ -342,8 +345,10 @@ class Collector:
         """Prices and creator calls, which give context and never count as evidence."""
         now, symbols = self._clock.now(), {item.symbol for item in chosen}
         calls = self._creator_calls()
+        studied = [stock for stock in stocks if stock.symbol in symbols]
         facts = [
-            *price_facts([stock for stock in stocks if stock.symbol in symbols], retrieved_at=now),
+            *price_facts(studied, retrieved_at=now),
+            *(fact for stock in studied for fact in self._technicals(stock, now)),
             *(call_fact(call) for call in calls if call.symbol in symbols),
             *(
                 crowding_fact(warning)
@@ -352,6 +357,15 @@ class Collector:
             ),
         ]
         return Finished(tuple(facts), f"{len(facts)} facts")
+
+    def _technicals(self, stock: PriceSummary, now: datetime) -> tuple[Fact, ...]:
+        start, end = stock.as_of - LOOKBACK, stock.as_of
+        measures = technicals(
+            self._prices.trading(stock.symbol, start, end),
+            self._prices.closes(self._plan.index_symbol, start, end),
+            self._plan.index_symbol,
+        )
+        return measure_facts(stock.symbol, end, measures, retrieved_at=now)
 
     def file_away(
         self, chosen: Sequence[Company], todays: Iterable[Fact]
