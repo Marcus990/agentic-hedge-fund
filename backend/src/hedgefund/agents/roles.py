@@ -103,8 +103,16 @@ def _analyst(
     return RoleDefinition(agent, prompt, rules, hidden_metrics)
 
 
-_OPINIONS = ("*rating*", "*price_target*", "*recommendation*", "*consensus*")
-"""Models tend to repeat ratings they are shown, so the core case never sees them."""
+_OPINIONS = (
+    *(f"{start}rating{end}" for start in ("", "*[._]") for end in ("", "s", "[._]*", "s[._]*")),
+    "*price_target*",
+    "*recommendation*",
+    "*consensus*",
+)
+"""Models tend to repeat ratings they are shown, so the core case never sees them.
+
+"rating" must be a whole word, because "operating" contains it.
+"""
 
 ANALYSTS = (
     _analyst(
