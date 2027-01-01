@@ -19,6 +19,7 @@ from hedgefund.db.orders import (
     UnknownTicketError,
 )
 from hedgefund.db.prices import PriceRepository, Split
+from hedgefund.domain.accounts import PRACTICE_ACCOUNT_ID
 from hedgefund.domain.portfolio import AssetKind, OrderSide, OrderTicket
 
 FEE = Decimal("1.99")
@@ -26,7 +27,7 @@ FEE = Decimal("1.99")
 
 @pytest.fixture
 def orders(database: sqlite3.Connection, now: datetime) -> OrderRepository:
-    repository = OrderRepository(database)
+    repository = OrderRepository(database, PRACTICE_ACCOUNT_ID)
     repository.add_cash(deposit(now, 1000))
     return repository
 
@@ -37,6 +38,7 @@ def deposit(now: datetime, amount: int) -> CashMovement:
 
 def make_ticket(now: datetime, **changes: Any) -> OrderTicket:
     values: dict[str, Any] = {
+        "account_id": PRACTICE_ACCOUNT_ID,
         "symbol": "ACME",
         "side": OrderSide.BUY,
         "quantity": 10,

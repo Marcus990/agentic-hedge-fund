@@ -25,6 +25,7 @@ from hedgefund.db.dividends import Dividend
 from hedgefund.db.listings import Listing
 from hedgefund.db.orders import CashMovement, CashReason
 from hedgefund.db.prices import PriceBar, Split
+from hedgefund.domain.accounts import PRACTICE_ACCOUNT_ID
 from hedgefund.pipeline.collection import CollectionPlan
 from hedgefund.pipeline.daily import DailyWork, Team
 from hedgefund.pipeline.desk import PaperDesk
@@ -202,7 +203,12 @@ class DailyHarness:
         self.desk = self.desk_at(timedelta(0))
 
     def desk_at(self, after: timedelta) -> PaperDesk:
-        return PaperDesk(self.database, FixedClock(self.now + after), Settings(_env_file=None))
+        return PaperDesk(
+            self.database,
+            FixedClock(self.now + after),
+            Settings(_env_file=None),
+            account_id=PRACTICE_ACCOUNT_ID,
+        )
 
     def deposit(self, amount: int = 20_000) -> None:
         self.desk.orders.add_cash(

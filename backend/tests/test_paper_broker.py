@@ -15,6 +15,7 @@ from hedgefund.broker.paper import PaperBroker
 from hedgefund.db.connection import connect
 from hedgefund.db.migrate import migrate
 from hedgefund.db.orders import CashMovement, CashReason, OrderRepository
+from hedgefund.domain.accounts import PRACTICE_ACCOUNT_ID
 from hedgefund.domain.portfolio import AssetKind, OrderSide, OrderTicket
 
 MAX_AGE = timedelta(minutes=15)
@@ -48,7 +49,7 @@ def market(now: datetime) -> FakeMarket:
 
 @pytest.fixture
 def orders(database: sqlite3.Connection, now: datetime) -> OrderRepository:
-    repository = OrderRepository(database)
+    repository = OrderRepository(database, PRACTICE_ACCOUNT_ID)
     repository.add_cash(
         CashMovement(reason=CashReason.DEPOSIT, amount=Decimal(1000), occurred_at=now)
     )
@@ -66,6 +67,7 @@ def broker(orders: OrderRepository, market: FakeMarket) -> Broker:
 
 def store_ticket(orders: OrderRepository, now: datetime, **changes: Any) -> OrderTicket:
     values: dict[str, Any] = {
+        "account_id": PRACTICE_ACCOUNT_ID,
         "symbol": "ACME",
         "side": OrderSide.BUY,
         "quantity": 10,
@@ -125,7 +127,7 @@ def test_simultaneous_submissions_fill_once(tmp_path: Path, market: FakeMarket) 
     path = tmp_path / "fund.db"
     connections = [connect(path) for _ in range(4)]
     migrate(connections[0])
-    repositories = [OrderRepository(connection) for connection in connections]
+    repositories = [OrderRepository(connection, PRACTICE_ACCOUNT_ID) for connection in connections]
     repositories[0].add_cash(
         CashMovement(reason=CashReason.DEPOSIT, amount=Decimal(1000), occurred_at=market.time)
     )

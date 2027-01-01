@@ -19,6 +19,7 @@ export type OrderSide = z.infer<typeof OrderSide>;
 
 export const OrderView = z.object({
   id: z.guid(),
+  account_id: z.guid(),
   pitch_id: z.union([z.guid(), z.null()]),
   mode: z.literal('paper'),
   symbol: z.string().regex(new RegExp('^[A-Z][A-Z0-9]{0,5}([.-][A-Z]{1,2})?$')),
