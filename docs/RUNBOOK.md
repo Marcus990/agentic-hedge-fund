@@ -131,6 +131,20 @@ OpenAI-style chat API, including models that run on this Mac.
 Each provider sees the research it is sent, so read its data policy first. Every model has
 to pass the same checks. A Claude key is needed only while a Claude model is in use.
 
+### Use your Claude plan
+
+A Pro or Max plan can run the team through Claude Code on your own Mac, without an API key.
+
+1. Install Claude Code and sign in with `claude auth login --claudeai`.
+2. Set `HEDGEFUND_RESEARCH_MODEL=plan:claude-sonnet-5-6` and
+   `HEDGEFUND_DECISION_MODEL=plan:claude-opus-5-6`. If `claude` is not on your path, put its
+   full path in `HEDGEFUND_CLAUDE_COMMAND`.
+
+Runs share your plan's limits with everything else you do with Claude, and stop when the plan
+has no more to give. The budget counts them as free. This is only for your own use: if other
+people ever use the app, [Anthropic's terms](https://code.claude.com/docs/en/legal-and-compliance)
+ask for an API key.
+
 ### Compare models
 
 ```bash
