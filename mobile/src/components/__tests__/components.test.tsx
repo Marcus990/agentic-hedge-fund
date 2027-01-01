@@ -1,6 +1,7 @@
 import { render, screen, userEvent } from '@testing-library/react-native';
 
 import { AccountProvider } from '@/accounts';
+import { fakeServices } from '@/testing/fake-services';
 
 import { Button } from '../Button';
 import { Notice } from '../Notice';
@@ -9,7 +10,7 @@ import { Screen } from '../Screen';
 describe('Screen', () => {
   const show = (mode?: 'live') =>
     render(
-      <AccountProvider>
+      <AccountProvider saved={fakeServices().chosenAccount}>
         <Screen title="Welcome" mode={mode}>
           {null}
         </Screen>
@@ -18,13 +19,13 @@ describe('Screen', () => {
 
   test('says that the practice account holds paper money', async () => {
     await show();
-    expect(screen.getByText('Paper money')).toBeOnTheScreen();
+    expect(await screen.findByText('Paper money')).toBeOnTheScreen();
     expect(screen.getByRole('header', { name: 'Welcome' })).toBeOnTheScreen();
   });
 
   test('follows the order and not the chosen account when it is about one order', async () => {
     await show('live');
-    expect(screen.getByText('Real money')).toBeOnTheScreen();
+    expect(await screen.findByText('Real money')).toBeOnTheScreen();
     expect(screen.queryByText('Paper money')).toBeNull();
   });
 });

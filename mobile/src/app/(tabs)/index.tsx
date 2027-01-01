@@ -3,7 +3,7 @@ import { useCallback } from 'react';
 
 import { useAccount } from '@/accounts';
 import { IconButton, Notice, ResourceView, Screen, SessionNotice } from '@/components';
-import { AccountSwitch } from '@/features/home/AccountSwitch';
+import { AccountTabs } from '@/features/accounts/AccountTabs';
 import { Balance } from '@/features/home/Balance';
 import { Holdings } from '@/features/home/Holdings';
 import { IdeaCard } from '@/features/home/IdeaCard';
@@ -31,7 +31,7 @@ export default function HomeScreen() {
       onRefresh={resource.refresh}
     >
       <SessionNotice />
-      <AccountSwitch />
+      <AccountTabs />
       <ResourceView resource={resource}>
         {({
           today: { ideas, kill_switch_is_on: isStopped, latest_run: run },

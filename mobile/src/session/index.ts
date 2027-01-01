@@ -6,3 +6,4 @@ export {
   type PairedSession,
   type Services,
 } from './SessionProvider';
+export { createKeychainItem, type Keychain, type SavedItem } from './keychain-item';

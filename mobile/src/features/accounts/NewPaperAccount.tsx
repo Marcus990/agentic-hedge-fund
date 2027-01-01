@@ -5,6 +5,8 @@ import { Button, Card, Notice, TextField } from '@/components';
 import { useAction } from '@/hooks/use-action';
 import { usePairedSession } from '@/session';
 
+import { LONGEST_NAME } from './names';
+
 const DOLLARS = /^\d{1,8}(\.\d{1,2})?$/;
 
 /** Only ever opens an account with practice money. The Mac offers no other kind here. */
@@ -33,7 +35,7 @@ export function NewPaperAccount({ onCreated }: { onCreated: (account: Account) =
           value={name}
           onChangeText={setName}
           placeholder="Bold ideas"
-          maxLength={40}
+          maxLength={LONGEST_NAME}
         />
         <TextField
           label="Starting money, in US dollars"

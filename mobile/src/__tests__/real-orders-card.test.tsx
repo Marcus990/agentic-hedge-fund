@@ -5,7 +5,7 @@ import { PRACTICE } from '@/accounts';
 import type { Account, LiveTradingView } from '@/api';
 import { contentDigest } from '@/signing/digest';
 import { fakeServices } from '@/testing/fake-services';
-import { NONCE, portfolio, today } from '@/testing/fixtures';
+import { NONCE } from '@/testing/fixtures';
 
 let mockServices: ReturnType<typeof fakeServices>;
 jest.mock('@/services', () => ({
@@ -41,21 +41,13 @@ function challenge(limits = LIMITS) {
   };
 }
 
-async function openSettings(account: Account, view: LiveTradingView = OFF) {
+async function openAccount(account: Account, view: LiveTradingView = OFF) {
   mockServices = fakeServices();
-  const query = account.mode === 'live' ? `?account_id=${REAL.id}` : '';
   mockServices.mac
     .on('GET /v1/accounts', { body: [PRACTICE, REAL] })
-    .on('GET /v1/accounts/moomoo', { body: [] })
-    .on('GET /v1/today', { body: today })
-    .on('GET /v1/portfolio', { body: portfolio })
-    .on(`GET /v1/today${query}`, { body: today })
-    .on(`GET /v1/portfolio${query}`, { body: portfolio })
     .on(`GET ${PATH}`, { body: view })
     .on(`POST ${PATH}/on/challenge`, { body: challenge() });
-  await renderRouter('./src/app', { initialUrl: '/accounts' });
-  await press(new RegExp(`^${account.name}`));
-  await press('Settings');
+  await renderRouter('./src/app', { initialUrl: `/account/${account.id}` });
 }
 
 async function enterLimits(order = '500', day = '1000') {
@@ -66,13 +58,13 @@ async function enterLimits(order = '500', day = '1000') {
 }
 
 test('a practice account has no real orders to turn on', async () => {
-  await openSettings(PRACTICE);
-  expect(await screen.findByText('Kill switch')).toBeOnTheScreen();
+  await openAccount(PRACTICE);
+  expect(await screen.findByText('This app')).toBeOnTheScreen();
   expect(screen.queryByText(/^Real orders in/)).toBeNull();
 });
 
 test('turns on only after the limits and Face ID', async () => {
-  await openSettings(REAL);
+  await openAccount(REAL);
   expect(await screen.findByText('They are off')).toBeOnTheScreen();
   const { mac, vault } = mockServices;
   let sent: unknown;
@@ -96,7 +88,7 @@ test.each([
   ['0', '1000', /Enter two amounts/],
   ['500', '400', /cannot be below/],
 ])('does not ask the Mac for "%s" and "%s"', async (order, day, message) => {
-  await openSettings(REAL);
+  await openAccount(REAL);
   await press('Turn on real orders…');
   if (order !== '') {
     await userEvent.type(screen.getByLabelText('Most in one order, in US dollars'), order);
@@ -108,7 +100,7 @@ test.each([
 });
 
 test('never signs limits that the owner did not type', async () => {
-  await openSettings(REAL);
+  await openAccount(REAL);
   mockServices.mac.on(`POST ${PATH}/on/challenge`, {
     body: challenge({ ...LIMITS, largest_day: '90000' }),
   });
@@ -118,7 +110,7 @@ test('never signs limits that the owner did not type', async () => {
 });
 
 test('turns off with one tap and without Face ID', async () => {
-  await openSettings(REAL, ON);
+  await openAccount(REAL, ON);
   const { mac, vault } = mockServices;
   mac.on(`POST ${PATH}/off`, () => {
     mac.on(`GET ${PATH}`, { body: OFF });
@@ -131,13 +123,13 @@ test('turns off with one tap and without Face ID', async () => {
 });
 
 test('warns when turning off did not work', async () => {
-  await openSettings(REAL, ON);
+  await openAccount(REAL, ON);
   mockServices.mac.on(`POST ${PATH}/off`, new Error('offline'));
   await press('Turn off real orders');
   expect(await screen.findByText('Real orders may still be on')).toBeOnTheScreen();
 });
 
 test('says what is missing at moomoo', async () => {
-  await openSettings(REAL, { ...ON, allowed_by_broker: false });
+  await openAccount(REAL, { ...ON, allowed_by_broker: false });
   expect(await screen.findByText('moomoo does not allow orders yet')).toBeOnTheScreen();
 });

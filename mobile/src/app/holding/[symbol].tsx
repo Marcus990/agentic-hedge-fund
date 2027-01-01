@@ -46,6 +46,7 @@ export default function HoldingScreen() {
 }
 
 function Holding({ holding, canSell }: { holding: HoldingView; canSell: boolean }) {
+  const { account } = useAccount();
   const { symbol } = holding;
   return (
     <>
@@ -77,9 +78,14 @@ function Holding({ holding, canSell }: { holding: HoldingView; canSell: boolean 
       {!canSell ? (
         <>
           <AppText variant="small" tone="muted">
-            To sell it here, turn on real orders in Settings. You can always use the moomoo app.
+            To sell it here, turn on real orders for this account. You can always use the moomoo
+            app.
           </AppText>
-          <Button label="Open Settings" kind="secondary" onPress={() => router.push('/settings')} />
+          <Button
+            label="Open account settings"
+            kind="secondary"
+            onPress={() => router.push({ pathname: '/account/[id]', params: { id: account.id } })}
+          />
         </>
       ) : holding.stopped_trading ? (
         <Button

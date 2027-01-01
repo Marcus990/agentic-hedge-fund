@@ -6,7 +6,7 @@ import { useAction } from '@/hooks/use-action';
 import { useResource } from '@/hooks/use-resource';
 import { usePairedSession } from '@/session';
 
-const LONGEST_NAME = 40;
+import { LONGEST_NAME } from './names';
 
 /** The owner signs in to moomoo on the Mac, so the phone never sees a password or a token. */
 export function MoomooAccounts({ onConnected }: { onConnected: (account: Account) => void }) {
@@ -20,7 +20,7 @@ export function MoomooAccounts({ onConnected }: { onConnected: (account: Account
           return <AppText tone="muted">moomoo shows no account that can hold US stocks.</AppText>;
         }
         if (free.length === 0) {
-          return <AppText tone="muted">All of them are in the list above.</AppText>;
+          return <AppText tone="muted">All of them are in the app already.</AppText>;
         }
         return free.map((account) => (
           <MoomooAccount key={account.ending} account={account} onConnected={onConnected} />
@@ -65,7 +65,7 @@ function MoomooAccount({
         />
         <Button label="Show this account" busy={connect.isBusy} onPress={connect.run} />
         <AppText variant="small" tone="muted">
-          This only shows it. Orders stay off until you turn them on in Settings.
+          This only shows it. Orders stay off until you turn them on for this account.
         </AppText>
       </Card>
     </>
