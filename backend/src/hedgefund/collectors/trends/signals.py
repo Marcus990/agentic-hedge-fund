@@ -184,6 +184,7 @@ def _facts(
             source_url=measure.url.format(item=target.item),
             metric=f"{metric}_{name}",
             value=value,
+            text=f"as of {change.as_of}",
             unit=measure.unit,
             published_at=history[-1].observed_at,
             retrieved_at=max(entry.observed_at for entry in history),

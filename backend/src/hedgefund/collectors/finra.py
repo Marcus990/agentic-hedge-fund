@@ -92,12 +92,13 @@ class FinraShortInterest:
                 continue
             facts += (
                 Fact(
-                    id=f"finra:{symbol}:{metric}:{settlement}:{published_at:%Y%m%dT%H%M%SZ}",
+                    id=f"finra:{symbol}:{metric}:{settlement}:{published_at:%Y%m%dT%H%M%SZ}:{value:f}",
                     symbol=symbol,
                     source="finra",
                     source_url=str(response.url),
                     metric=metric,
                     value=value,
+                    text=f"positions settled by {settlement}",
                     unit=unit,
                     published_at=published_at,
                     retrieved_at=retrieved_at,

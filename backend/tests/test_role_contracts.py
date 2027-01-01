@@ -3,12 +3,14 @@
 A renamed metric would otherwise leave an analyst silently without data.
 """
 
+import re
 from collections.abc import Iterable
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 
 import pytest
 
+from hedgefund.agents.numbers import known_fact_dates
 from hedgefund.agents.roles import ANALYSTS, SKEPTIC, RoleDefinition
 from hedgefund.collectors.alpha_vantage import date_change_fact, next_report_fact
 from hedgefund.collectors.sec.client import SecClient
@@ -31,10 +33,17 @@ DAY = date(2025, 12, 15)
 ROLES = {role.agent: role for role in ANALYSTS}
 
 
+_ISO_DATE = re.compile(r"(?<!\d)\d{4}-\d{2}-\d{2}(?!\d)")
+
+
 def kinds(role: RoleDefinition, facts: Iterable[Fact], now: datetime) -> set[EvidenceKind | None]:
     """The evidence each visible fact can back. None marks context."""
     facts = tuple(facts)
     assert facts, "the collector produced nothing to check"
+    for fact in facts:
+        # Agents see the id, and code rejects any date that the fact itself does not state.
+        dates = {date.fromisoformat(found) for found in _ISO_DATE.findall(fact.id)}
+        assert dates <= known_fact_dates([fact]), f"{fact.id} does not state its dates"
     visible = role.visible(facts, ACME.symbol, now)
     assert set(visible) == {fact.id for fact in facts}, f"{role.agent} misses some facts"
     return {rule.kind for fact in facts for rule in role.rules if rule.allows(fact)}

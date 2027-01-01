@@ -82,6 +82,7 @@ def test_a_rise_becomes_facts_and_a_lead(
     ]
     assert {f.source_url for f in result.facts} == {"https://store.steampowered.com/app/10"}
     assert {f.published_at for f in result.facts} == {now}
+    assert {f.text for f in result.facts} == {f"as of {now.date()}"}
 
     facts = FactRepository(database)
     assert facts.add_many(result.facts) == 2

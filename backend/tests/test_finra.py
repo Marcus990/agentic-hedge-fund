@@ -5,6 +5,7 @@ from decimal import Decimal
 import httpx
 import pytest
 
+from hedgefund.agents.numbers import known_fact_dates
 from hedgefund.collectors.finra import FinraShortInterest, ShortInterestReport
 from hedgefund.collectors.http import RateLimiter, SourceClient, SourceError
 
@@ -70,6 +71,7 @@ def test_facts_use_publication_time_and_exact_values() -> None:
         "https://cdn.finra.org/equity/otcmarket/biweekly/shrt20250613.csv"
     )
     assert report.missing == ()
+    assert all(SETTLEMENT in known_fact_dates([fact]) for fact in report.facts)
 
 
 def test_replaced_file_gets_new_fact_ids() -> None:
