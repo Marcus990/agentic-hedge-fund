@@ -2,6 +2,8 @@ import { Decimal } from 'decimal.js';
 
 import type {
   KillSwitchChallengeView,
+  LiveLimitsOutput,
+  LiveTradingChallengeView,
   OrderChallengeView,
   PositionChallengeView,
   PreferencesChallengeView,
@@ -33,6 +35,23 @@ export function killSwitchOffMessage(challenge: KillSwitchChallengeView): Uint8A
       decision: 'turn-off',
     },
     challenge.change,
+  );
+}
+
+/** The account must be the one on the screen, and the limits the ones the owner typed. */
+export function liveTradingOnMessage(
+  challenge: LiveTradingChallengeView,
+  accountId: string,
+  limits: LiveLimitsOutput,
+): Uint8Array {
+  const { change } = challenge;
+  if (change.account_id !== accountId || !isSameValue(change.limits, limits)) {
+    throw new UnsafeChallengeError();
+  }
+  return messageToSign(
+    challenge,
+    { purpose: 'live-trading-on', subject: accountId, decision: 'turn-on' },
+    change,
   );
 }
 

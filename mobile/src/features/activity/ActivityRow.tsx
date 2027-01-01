@@ -10,6 +10,8 @@ const TITLES: Record<ActivityKind, string> = {
   order_rejected: 'Order stopped',
   kill_switch_on: 'Kill switch turned on',
   kill_switch_off: 'Kill switch turned off',
+  live_trading_on: 'Real orders turned on',
+  live_trading_off: 'Real orders turned off',
   preferences_changed: 'Settings changed',
   dividend_paid: 'Dividend paid',
   position_closed: 'Position closed',

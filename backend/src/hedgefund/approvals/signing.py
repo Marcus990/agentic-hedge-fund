@@ -24,6 +24,7 @@ class Purpose(StrEnum):
     KILL_SWITCH_OFF = "kill-switch-off"
     PREFERENCES_CHANGE = "preferences-change"
     POSITION_CLOSE = "position-close"
+    LIVE_TRADING_ON = "live-trading-on"
 
 
 @dataclass(frozen=True)

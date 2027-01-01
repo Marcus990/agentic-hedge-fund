@@ -30,6 +30,8 @@ const PREFERENCES = {
   },
 };
 
+const LIMITS = { largest_order: '500', largest_day: '1000' };
+
 const CALLS: Record<keyof ApiClient, (client: ApiClient) => Promise<unknown>> = {
   health: (c) => c.health(),
   pair: (c) => c.pair({ code: 'ABCDE-FGHJK', device_name: 'Phone', public_key: 'k' }),
@@ -48,6 +50,10 @@ const CALLS: Record<keyof ApiClient, (client: ApiClient) => Promise<unknown>> = 
   turnKillSwitchOn: (c) => c.turnKillSwitchOn(),
   challengeKillSwitchOff: (c) => c.challengeKillSwitchOff(),
   turnKillSwitchOff: (c) => c.turnKillSwitchOff(ANSWER),
+  liveTrading: (c) => c.liveTrading(ID),
+  challengeLiveTradingOn: (c) => c.challengeLiveTradingOn(ID, LIMITS),
+  turnLiveTradingOn: (c) => c.turnLiveTradingOn(ID, LIMITS, ANSWER),
+  turnLiveTradingOff: (c) => c.turnLiveTradingOff(ID),
   challengePositionClose: (c) => c.challengePositionClose(ID, 'ACME', '0'),
   closePosition: (c) => c.closePosition(ID, 'ACME', '0', ANSWER),
   prepareSale: (c) => c.prepareSale(ID, 'ACME', 4),

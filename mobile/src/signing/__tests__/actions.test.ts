@@ -1,6 +1,11 @@
 import type { OrderView, PreferencesContentOutput } from '@/api';
 
-import { killSwitchOffMessage, orderApprovalMessage, preferencesMessage } from '../actions';
+import {
+  killSwitchOffMessage,
+  liveTradingOnMessage,
+  orderApprovalMessage,
+  preferencesMessage,
+} from '../actions';
 import { UnsafeChallengeError } from '../challenge';
 import { contentDigest } from '../digest';
 import { vectors } from './vectors';
@@ -106,5 +111,39 @@ describe('changing preferences', () => {
     ['an exclusion', { ...preferences, excluded_symbols: ['ACME'] }],
   ])('refuses when the Mac changed %s', (_, proposed) => {
     expect(() => preferencesMessage(challenge, proposed)).toThrow(UnsafeChallengeError);
+  });
+});
+
+describe('allowing real orders', () => {
+  const limits = { largest_order: '500', largest_day: '1000' };
+  const change = { account_id: '33333333-3333-4333-8333-333333333333', after_change: 4, limits };
+  const challenge = {
+    purpose: 'live-trading-on',
+    nonce: NONCE,
+    subject: change.account_id,
+    digest: contentDigest(change),
+    decision: 'turn-on',
+    expires_at: EXPIRES,
+    change,
+  };
+
+  test('signs the limits that the owner typed', () => {
+    const typed = { ...limits, largest_order: '500.00' };
+    const message = text(liveTradingOnMessage(challenge, change.account_id, typed));
+    expect(message).toContain(contentDigest(change));
+  });
+
+  test.each([
+    ['other limits', change.account_id, { ...limits, largest_day: '9000' }],
+    ['another account', NONCE, limits],
+  ])('refuses %s', (_, accountId, typed) => {
+    expect(() => liveTradingOnMessage(challenge, accountId, typed)).toThrow(UnsafeChallengeError);
+  });
+
+  test('refuses a digest of something else', () => {
+    const forged = { ...challenge, digest: contentDigest(limits) };
+    expect(() => liveTradingOnMessage(forged, change.account_id, limits)).toThrow(
+      UnsafeChallengeError,
+    );
   });
 });

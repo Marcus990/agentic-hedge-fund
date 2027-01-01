@@ -19,6 +19,8 @@ export const ActivityKind = z.enum([
   'order_rejected',
   'kill_switch_on',
   'kill_switch_off',
+  'live_trading_on',
+  'live_trading_off',
   'preferences_changed',
   'position_closed',
   'dividend_paid',
@@ -293,6 +295,48 @@ export const LiveAccountRequest = z.object({
 });
 export type LiveAccountRequest = z.infer<typeof LiveAccountRequest>;
 
+export const LiveLimitsInput = z.object({
+  largest_order: z.union([z.number().max(1000000).gt(0), z.string()]),
+  largest_day: z.union([z.number().max(1000000).gt(0), z.string()]),
+});
+export type LiveLimitsInput = z.infer<typeof LiveLimitsInput>;
+
+export const LiveLimitsOutput = z.object({ largest_order: z.string(), largest_day: z.string() });
+export type LiveLimitsOutput = z.infer<typeof LiveLimitsOutput>;
+
+export const LiveTradingProposal = z.object({
+  account_id: z.guid(),
+  after_change: z.int(),
+  limits: LiveLimitsOutput,
+});
+export type LiveTradingProposal = z.infer<typeof LiveTradingProposal>;
+
+export const LiveTradingChallengeView = z.object({
+  purpose: z.string(),
+  nonce: z.string(),
+  subject: z.string(),
+  digest: z.string(),
+  decision: z.string(),
+  expires_at: z.iso.datetime(),
+  change: LiveTradingProposal,
+});
+export type LiveTradingChallengeView = z.infer<typeof LiveTradingChallengeView>;
+
+export const LiveTradingRequest = z.object({ limits: LiveLimitsInput });
+export type LiveTradingRequest = z.infer<typeof LiveTradingRequest>;
+
+export const SignedAnswer = z.object({ nonce: z.string(), signature: z.string() });
+export type SignedAnswer = z.infer<typeof SignedAnswer>;
+
+export const LiveTradingStart = z.object({ limits: LiveLimitsInput, answer: SignedAnswer });
+export type LiveTradingStart = z.infer<typeof LiveTradingStart>;
+
+export const LiveTradingView = z.object({
+  limits: z.union([LiveLimitsOutput, z.null()]),
+  changed_at: z.union([z.iso.datetime(), z.null()]),
+});
+export type LiveTradingView = z.infer<typeof LiveTradingView>;
+
 export const OrderChallengeView = z.object({
   purpose: z.string(),
   nonce: z.string(),
@@ -378,9 +422,6 @@ export const PositionChallengeView = z.object({
   proceeds: z.string(),
 });
 export type PositionChallengeView = z.infer<typeof PositionChallengeView>;
-
-export const SignedAnswer = z.object({ nonce: z.string(), signature: z.string() });
-export type SignedAnswer = z.infer<typeof SignedAnswer>;
 
 export const PositionClose = z.object({
   price_per_share: z.union([z.number().min(0).max(1000000), z.string()]),

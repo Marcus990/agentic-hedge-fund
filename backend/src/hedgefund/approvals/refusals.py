@@ -27,6 +27,7 @@ class Refusal(StrEnum):
     ACCOUNT_NAME_TAKEN = "account_name_taken"
     BROKER_ACCOUNT_NOT_FOUND = "broker_account_not_found"
     BROKER_ACCOUNT_TAKEN = "broker_account_taken"
+    ACCOUNT_IS_PAPER = "account_is_paper"
     ACCOUNT_IS_READ_ONLY = "account_is_read_only"
     TOO_MANY_ACCOUNTS = "too_many_accounts"
     KILL_SWITCH_ON = "kill_switch_on"

@@ -106,6 +106,10 @@ REFUSALS: dict[Refusal, tuple[HTTPStatus, str]] = {
         HTTPStatus.CONFLICT,
         "This moomoo account is already connected.",
     ),
+    Refusal.ACCOUNT_IS_PAPER: (
+        HTTPStatus.CONFLICT,
+        "This is a practice account, so it has no real orders.",
+    ),
     Refusal.ACCOUNT_IS_READ_ONLY: (
         HTTPStatus.CONFLICT,
         "This account can only be read here. Use moomoo to change it.",

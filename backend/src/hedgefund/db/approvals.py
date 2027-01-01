@@ -55,6 +55,8 @@ class ActivityKind(StrEnum):
     ORDER_REJECTED = "order_rejected"
     KILL_SWITCH_ON = "kill_switch_on"
     KILL_SWITCH_OFF = "kill_switch_off"
+    LIVE_TRADING_ON = "live_trading_on"
+    LIVE_TRADING_OFF = "live_trading_off"
     PREFERENCES_CHANGED = "preferences_changed"
     POSITION_CLOSED = "position_closed"
     DIVIDEND_PAID = "dividend_paid"
