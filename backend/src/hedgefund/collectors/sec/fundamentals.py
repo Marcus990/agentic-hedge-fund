@@ -21,11 +21,11 @@ from hedgefund.collectors.sec.xbrl import (
 from hedgefund.db.prices import SplitHistory
 from hedgefund.domain.research import Fact
 
-_YEAR_DAYS = range(350, 381)  # 52 or 53 weeks, or a calendar year.
+YEAR_DAYS = range(350, 381)  # 52 or 53 weeks, or a calendar year.
 _REPORT_DAYS = range(70, 381)  # From a 12-week quarter to a full year.
-_CALENDAR_SLACK = 10  # Fiscal periods ending on a weekday move by up to a week.
-_MAX_AGE = timedelta(days=200)  # A third quarter stays current until a late annual report.
-_RATIO_PLACES = Decimal("0.000001")
+CALENDAR_SLACK = 10  # Fiscal periods ending on a weekday move by up to a week.
+MAX_AGE = timedelta(days=200)  # A third quarter stays current until a late annual report.
+RATIO_PLACES = Decimal("0.000001")
 
 
 class Reason(StrEnum):
@@ -34,6 +34,7 @@ class Reason(StrEnum):
     RESTATED = "part of the year was restated and the rest was not"
     STALE = "the latest report is too old"
     PERIOD_MISMATCH = "the inputs cover different periods"
+    TAG_CHANGED = "the company reported it under another name the year before"
     NOT_POSITIVE = "the denominator is zero or negative"
 
 
@@ -89,14 +90,22 @@ def fundamentals_as_of(
     """
     history = history_as_of(observations, known_by)
     end = max((period.end for period in history.get("Assets", {})), default=None)
-    results: dict[str, Result] = {}
-    for metric, rule in METRIC_RULES.items():
-        if end is None:
-            results[metric] = Insufficient(metric, Reason.NOT_REPORTED)
-        elif known_by.date() - end > _MAX_AGE:
-            results[metric] = Insufficient(metric, Reason.STALE)
-        else:
-            results[metric] = measure(history, metric, rule, end)
+    if end is None:
+        return _with_ratios({name: Insufficient(name, Reason.NOT_REPORTED) for name in Metric})
+    if known_by.date() - end > MAX_AGE:
+        return _with_ratios({name: Insufficient(name, Reason.STALE) for name in Metric})
+    return results_at(history, end)
+
+
+def results_at(history: History, end: date) -> Mapping[str, Result]:
+    """Every standard metric and ratio for the period ending on `end`."""
+    return _with_ratios(
+        {metric: measure(history, metric, rule, end) for metric, rule in METRIC_RULES.items()}
+    )
+
+
+def _with_ratios(metrics: Mapping[Metric, Result]) -> Mapping[str, Result]:
+    results: dict[str, Result] = {str(name): result for name, result in metrics.items()}
     results[FREE_CASH_FLOW] = subtract(
         FREE_CASH_FLOW, results[Metric.OPERATING_CASH_FLOW], results[Metric.CAPITAL_SPENDING]
     )
@@ -161,15 +170,15 @@ def _trailing_year(amounts: Mapping[Period, Amount], end: date) -> _Found:
     if not ending:
         return Reason.NOT_REPORTED
     to_date = max(ending, key=lambda candidate: candidate.days)
-    if to_date.days in _YEAR_DAYS:
+    if to_date.days in YEAR_DAYS:
         return to_date, amounts[to_date]
     year = _closest(
-        (p for p in amounts if p.days in _YEAR_DAYS), end=to_date.start - timedelta(days=1)
+        (p for p in amounts if p.days in YEAR_DAYS), end=to_date.start - timedelta(days=1)
     )
     if year is None:
         return Reason.INCOMPLETE_YEAR
     prior = _closest(
-        (p for p in amounts if abs((p.start - year.start).days) <= _CALENDAR_SLACK),
+        (p for p in amounts if abs((p.start - year.start).days) <= CALENDAR_SLACK),
         end=year.start + timedelta(days=to_date.days - 1),
     )
     if prior is None:
@@ -189,7 +198,7 @@ def _trailing_year(amounts: Mapping[Period, Amount], end: date) -> _Found:
 
 
 def _closest(periods: Iterable[Period], *, end: date) -> Period | None:
-    near = [p for p in periods if abs((p.end - end).days) <= _CALENDAR_SLACK]
+    near = [p for p in periods if abs((p.end - end).days) <= CALENDAR_SLACK]
     return min(near, key=lambda p: (abs((p.end - end).days), p), default=None)
 
 
@@ -216,7 +225,7 @@ def divide(name: str, numerator: Result, denominator: Result) -> Result:
     top, bottom = checked
     if bottom.value <= 0:
         return Insufficient(name, Reason.NOT_POSITIVE)
-    return _derive(name, (top.value / bottom.value).quantize(_RATIO_PLACES), "ratio", top, bottom)
+    return _derive(name, (top.value / bottom.value).quantize(RATIO_PLACES), "ratio", top, bottom)
 
 
 def _comparable(name: str, left: Result, right: Result) -> tuple[Figure, Figure] | Insufficient:

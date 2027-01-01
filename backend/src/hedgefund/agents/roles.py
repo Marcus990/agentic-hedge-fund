@@ -97,9 +97,9 @@ class RoleDefinition:
 
 
 def _analyst(
-    agent: AgentRole, *rules: FactRule, hidden_metrics: tuple[str, ...] = ()
+    agent: AgentRole, *rules: FactRule, hidden_metrics: tuple[str, ...] = (), version: int = 1
 ) -> RoleDefinition:
-    prompt = Prompt((f"{agent}.v1", "scorecard.v1", "evidence.v2"))
+    prompt = Prompt((f"{agent}.v{version}", "scorecard.v1", "evidence.v2"))
     return RoleDefinition(agent, prompt, rules, hidden_metrics)
 
 
@@ -113,6 +113,7 @@ ANALYSTS = (
         FactRule("sec", "sec.report"),
         FactRule("massive", "*"),
         hidden_metrics=_OPINIONS,
+        version=2,
     ),
     _analyst(
         AgentRole.FILINGS,

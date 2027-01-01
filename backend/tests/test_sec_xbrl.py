@@ -64,6 +64,12 @@ def test_fetch_keeps_only_periodic_reports_in_the_expected_unit() -> None:
     )
 
 
+def test_fetch_tells_annual_reports_from_quarterly_ones() -> None:
+    forms = ("10-K", "10-K/A", "20-F", "10-Q")
+    found = fetch(company_facts({"USD": [entry(form=form) for form in forms]}))
+    assert [observation.in_annual_report for observation in found] == [True, True, True, False]
+
+
 def test_company_without_us_gaap_facts_has_no_observations() -> None:
     assert fetch({"cik": ACME.cik, "facts": {"ifrs-full": {}}}) == ()
 

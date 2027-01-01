@@ -32,6 +32,7 @@ from hedgefund.collectors.sec.insiders import ClusterRule, cluster_facts, find_c
 from hedgefund.collectors.sec.scanner import FilingScanner
 from hedgefund.collectors.sec.securities import refresh_securities
 from hedgefund.collectors.sec.xbrl import fetch_observations
+from hedgefund.collectors.sec.yearly import yearly_results
 from hedgefund.collectors.trends.signals import find_trends
 from hedgefund.collectors.trends.source import collect_trends
 from hedgefund.creators.attention import (
@@ -295,7 +296,8 @@ class Collector:
                 continue
             failures.page_was_read()
             figures = restate_shares(fundamentals_as_of(observations, now), splits[company.symbol])
-            facts += fundamental_facts(company, figures, now)
+            for results in (figures, *yearly_results(observations, now)):
+                facts += fundamental_facts(company, results, now)
         return Finished(tuple(facts), f"{len(facts)} figures")
 
     def short_interest(self, chosen: Sequence[Company]) -> Finished[tuple[Fact, ...]]:
