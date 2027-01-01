@@ -30,6 +30,8 @@ from hedgefund.domain.base import DomainModel, UtcDatetime
 HOST = "https://webapi.moomoo.com"
 CALLBACK_PORT = 60355
 CALLBACK = f"http://localhost:{CALLBACK_PORT}/callback"
+CALLBACK_TIMEOUT = 20 * 60
+"""Seconds. moomoo may first ask the owner to verify the browser on their phone."""
 CLIENT_NAME = "Paper Fund"
 _EARLY = timedelta(minutes=5)
 """Refresh a little early, so a token never runs out in the middle of a request."""
@@ -172,6 +174,8 @@ class SignIn:
             "grant_types": ["authorization_code", "refresh_token"],
             "response_types": ["code"],
             "client_name": CLIENT_NAME,
+            # moomoo then offers nothing else on its page, where it ticks some for the owner.
+            "scope": " ".join(Scope),
         }
         try:
             response = self._http.post(f"{HOST}/oauth2/register", json=body)
@@ -263,7 +267,7 @@ def _why(error: Exception) -> str:
     return type(error).__name__
 
 
-def receive_callback(port: int = CALLBACK_PORT, timeout: float = 300) -> str:
+def receive_callback(port: int = CALLBACK_PORT, timeout: float = CALLBACK_TIMEOUT) -> str:
     """Wait on this computer alone for the browser to come back from moomoo."""
     received: list[str] = []
 

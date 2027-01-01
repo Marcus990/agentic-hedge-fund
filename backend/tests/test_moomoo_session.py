@@ -1,5 +1,6 @@
 import base64
 import hashlib
+import json
 import threading
 import time
 from datetime import datetime, timedelta
@@ -56,6 +57,14 @@ def test_signing_in_proves_that_this_computer_asked(
     assert owner.page["code_challenge_method"] == "S256"
     assert form["redirect_uri"] == owner.page["redirect_uri"]
     assert SessionKeeper(http, clock, store).token(Scope.ACCOUNT).get_secret_value() == "access-1"
+
+
+def test_asks_only_for_permission_to_read(
+    http: httpx.Client, clock: SetClock, store: SessionStore, moomoo: FakeMoomoo
+) -> None:
+    sign_in(http, clock, store, Owner())
+    (request,) = [one for one in moomoo.requests if one.url.path.endswith("/register")]
+    assert json.loads(request.content)["scope"] == "quote:read trade:read"
 
 
 def test_only_the_owner_can_read_the_file(
