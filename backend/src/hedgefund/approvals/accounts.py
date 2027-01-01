@@ -59,6 +59,16 @@ class AccountService:
             self._accounts.link(account.id, matches[0].id, now)
         return account
 
+    def rename(self, account_id: UUID, name: str) -> Account:
+        """Only the label changes. Orders, money and the link to the broker stay."""
+        with transaction(self._connection):
+            account = self.get(account_id).model_copy(update={"name": name})
+            try:
+                self._accounts.rename(account)
+            except DuplicateAccountNameError as error:
+                raise RefusedError(Refusal.ACCOUNT_NAME_TAKEN) from error
+        return account
+
     def connected_to(self, broker_account: BrokerAccount) -> Account | None:
         return self._accounts.find_link(broker_account.id)
 

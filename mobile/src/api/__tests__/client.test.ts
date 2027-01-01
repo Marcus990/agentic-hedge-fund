@@ -39,6 +39,7 @@ const CALLS: Record<keyof ApiClient, (client: ApiClient) => Promise<unknown>> = 
   revokeDevice: (c) => c.revokeDevice(ID),
   accounts: (c) => c.accounts(),
   createPaperAccount: (c) => c.createPaperAccount('Bold ideas', '5000'),
+  renameAccount: (c) => c.renameAccount(ID, 'FHSA'),
   moomooAccounts: (c) => c.moomooAccounts(),
   connectMoomooAccount: (c) => c.connectMoomooAccount('TFSA', '6543'),
   ticket: (c) => c.ticket(ID),

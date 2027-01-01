@@ -51,13 +51,23 @@ class AccountRepository:
         return None if row is None else self.get(UUID(row["account_id"]))
 
     def add(self, account: Account) -> None:
-        taken = self._connection.execute(
-            "SELECT 1 FROM accounts WHERE name = ?", (account.name,)
-        ).fetchone()
-        if taken is not None:
-            raise DuplicateAccountNameError(f"there is already an account named {account.name}")
+        self._check_name(account)
         self._connection.execute(
             "INSERT INTO accounts (id, name, mode, created_at) "
             "VALUES (:id, :name, :mode, :created_at)",
             account.model_dump(mode="json"),
         )
+
+    def rename(self, account: Account) -> None:
+        """Store the name that `account` has now. Nothing else about it can change."""
+        self._check_name(account)
+        self._connection.execute(
+            "UPDATE accounts SET name = ? WHERE id = ?", (account.name, str(account.id))
+        )
+
+    def _check_name(self, account: Account) -> None:
+        taken = self._connection.execute(
+            "SELECT 1 FROM accounts WHERE name = ? AND id != ?", (account.name, str(account.id))
+        ).fetchone()
+        if taken is not None:
+            raise DuplicateAccountNameError(f"there is already an account named {account.name}")
