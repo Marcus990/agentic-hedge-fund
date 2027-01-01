@@ -79,4 +79,6 @@ def test_broker_code_posts_only_to_sign_in_or_once() -> None:
         if path.name == "moomoo_cloud.py":
             allowed = {once}
             assert posts == [once]
+            inside = re.findall(r"self\._post\(([^,]*)", text)
+            assert inside == ['"/api/v1.0/quote/snapshot"', "path"]  # prices, and `post_once`
         assert set(posts) <= allowed, path

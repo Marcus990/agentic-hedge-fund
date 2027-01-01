@@ -7,7 +7,7 @@ from pydantic import SecretStr
 
 from agent_desk import FixedClock
 from hedgefund.broker.moomoo_cloud import BrokerAccount
-from hedgefund.broker.moomoo_session import SignInError
+from hedgefund.broker.moomoo_session import READING, TRADING, SignInError
 from hedgefund.clock import Clock
 from hedgefund.config import Settings
 from hedgefund.db.daily_runs import DailyRun, DailyRunRepository, Step, StepStatus
@@ -158,6 +158,23 @@ def test_connecting_moomoo_shows_only_the_end_of_a_number(
     assert "2817" not in shown
     assert main(["connect-moomoo"], settings, FixedClock(now), Actions(sign_in=lambda *_: ())) == 0
     assert "no Canadian account" in capsys.readouterr().out
+
+
+def test_connecting_asks_for_orders_only_when_told_to(
+    settings: Settings, now: datetime, capsys: pytest.CaptureFixture[str]
+) -> None:
+    asked: list[object] = []
+
+    def sign_in(*options: object) -> tuple[BrokerAccount, ...]:
+        asked.append(options[2])
+        return ()
+
+    for command in (["connect-moomoo"], ["connect-moomoo", "--allow-orders"]):
+        assert main(command, settings, FixedClock(now), Actions(sign_in=sign_in)) == 0
+    assert asked == [READING, TRADING]
+    shown = capsys.readouterr().out
+    assert "reading only" in shown
+    assert "need turning on in the app" in shown
 
 
 def test_a_failed_moomoo_sign_in_is_explained(

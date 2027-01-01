@@ -11,6 +11,7 @@ import pytest
 
 from hedgefund.broker.base import AccountDataError
 from hedgefund.broker.moomoo_session import (
+    TRADING,
     NotConnectedError,
     Scope,
     SessionKeeper,
@@ -84,6 +85,22 @@ def test_signing_in_again_does_not_register_again(
     sign_in(http, clock, store, Owner())
     sign_in(http, clock, store, Owner())
     assert moomoo.count("/register") == 1
+
+
+def test_orders_are_allowed_only_when_the_owner_asks_for_it(
+    http: httpx.Client, clock: SetClock, store: SessionStore, moomoo: FakeMoomoo
+) -> None:
+    sign_in(http, clock, store, Owner())
+    owner = Owner()
+    with pytest.raises(SignInError, match="tick trade:write"):
+        SignIn(http, clock, store).connect(owner.show, owner.answer, TRADING)
+    moomoo.scope = f"{READ_SCOPES} trade:write"
+    SignIn(http, clock, store).connect(owner.show, owner.answer, TRADING)
+    registered = [r for r in moomoo.requests if r.url.path.endswith("/register")]
+    scopes = [json.loads(request.content)["scope"] for request in registered]
+    assert scopes[0] == "quote:read trade:read"
+    assert set(scopes[1:]) == {"quote:read trade:read trade:write"}
+    assert SessionKeeper(http, clock, store).token(Scope.ORDERS)
 
 
 @pytest.mark.parametrize(

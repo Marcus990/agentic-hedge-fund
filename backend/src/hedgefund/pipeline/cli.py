@@ -3,7 +3,7 @@
 import argparse
 import sqlite3
 import sys
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Collection, Sequence
 from contextlib import closing
 from dataclasses import dataclass
 from datetime import date
@@ -18,7 +18,7 @@ from hedgefund.api.app import create_app
 from hedgefund.api.private_address import FindAddress, find_private_address
 from hedgefund.api.server import server_config
 from hedgefund.broker.base import AccountDataError
-from hedgefund.broker.moomoo_session import SignInError
+from hedgefund.broker.moomoo_session import READING, TRADING, Scope, SignInError
 from hedgefund.clock import Clock, market_date
 from hedgefund.collectors.sec.client import SecConfigurationError
 from hedgefund.config import Settings
@@ -74,7 +74,7 @@ class Actions:
     serve: Callable[[uvicorn.Config], None] = _run_server
     run_day: Callable[[sqlite3.Connection, Settings, Clock], DailyRun] = _run_day
     find_address: FindAddress = find_private_address
-    sign_in: Callable[[Settings, Clock], Connected] = sign_in
+    sign_in: Callable[[Settings, Clock, Collection[Scope]], Connected] = sign_in
 
 
 def main(
@@ -95,7 +95,9 @@ def main(
             case "creator-call":
                 result = _log_call(connection, options, clock)
             case "connect-moomoo":
-                result = _connect_moomoo(settings, clock, actions)
+                result = _connect_moomoo(
+                    settings, clock, actions, allow_orders=options.allow_orders
+                )
             case "status":
                 result = _show_run(DailyRunRepository(connection).latest())
             case "benchmark":
@@ -121,7 +123,10 @@ def _parser() -> argparse.ArgumentParser:
     commands.add_parser("status", help="show what the latest run did")
     commands.add_parser("serve", help="let paired phones connect")
     commands.add_parser("account", help="show every account")
-    commands.add_parser("connect-moomoo", help="sign in to moomoo, to read your accounts")
+    moomoo = commands.add_parser("connect-moomoo", help="sign in to moomoo, to read your accounts")
+    moomoo.add_argument(
+        "--allow-orders", action="store_true", help="also let orders be sent that you approve"
+    )
     deposit = commands.add_parser(
         "deposit", help="add money to the first practice account, in US dollars"
     )
@@ -215,13 +220,19 @@ def _log_call(connection: sqlite3.Connection, options: argparse.Namespace, clock
     return 0
 
 
-def _connect_moomoo(settings: Settings, clock: Clock, actions: Actions) -> int:
+def _connect_moomoo(
+    settings: Settings, clock: Clock, actions: Actions, *, allow_orders: bool
+) -> int:
     try:
-        found = actions.sign_in(settings, clock)
+        found = actions.sign_in(settings, clock, TRADING if allow_orders else READING)
     except (SignInError, AccountDataError) as error:
         print(f"Not connected: {error}", file=sys.stderr)
         return 1
-    print("Connected to moomoo, for reading only.")
+    print(
+        "Connected to moomoo. Real orders still need turning on in the app, and your Face ID."
+        if allow_orders
+        else "Connected to moomoo, for reading only."
+    )
     for account in found:
         kind = "cash account" if account.is_cash else "account that can borrow"
         print(f"  {account.name}, {kind}, number ending in {account.ending}")

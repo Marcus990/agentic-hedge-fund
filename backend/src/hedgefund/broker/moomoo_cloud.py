@@ -7,7 +7,7 @@ and so are the addresses that the HTTP library logs.
 import logging
 import re
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Collection, Mapping, Sequence
 from datetime import UTC, datetime
 from decimal import Decimal
 from http import HTTPStatus
@@ -24,7 +24,7 @@ from pydantic import (
 )
 
 from hedgefund.broker.base import AccountDataError, SecurityDirectory
-from hedgefund.broker.market import SecurityProfile
+from hedgefund.broker.market import Quote, SecurityProfile
 from hedgefund.broker.moomoo_session import HOST, NotConnectedError, Scope, SessionKeeper
 from hedgefund.clock import Clock
 from hedgefund.collectors.http import RateLimiter
@@ -97,6 +97,7 @@ class _Accounts(BaseModel):
 class _Funds(BaseModel):
     currency: str
     us_cash: _Amount
+    us_net_cash_power: _MaybeAmount = None
     total_assets: _Amount
 
 
@@ -106,12 +107,30 @@ class _PositionRow(BaseModel):
     stock_name: str = ""
     security_type: str = ""
     qty: _Amount
+    can_sell_qty: _MaybeAmount = None
     currency: str
     nominal_price: _MaybeAmount = None
     cost_price: _MaybeAmount = None
     cost_price_valid: bool = True
     market_val: _MaybeAmount = None
     open_time: int | None = None
+
+
+class _PriceRow(BaseModel):
+    code: str
+    last_price: _Amount
+    update_time: int = 0
+    """In milliseconds, unlike other times at moomoo."""
+    suspension: bool = False
+
+
+class _Prices(BaseModel):
+    snapshot_list: list[_PriceRow]
+
+
+class _PriceAnswer(BaseModel):
+    ret_code: int
+    data: _Prices | None = None
 
 
 class MoomooTransport:
@@ -136,11 +155,29 @@ class MoomooTransport:
             raise AccountDataError(f"moomoo answered HTTP {response.status_code}")
         return read_answer(response, shape)
 
+    def prices(self, codes: Sequence[str]) -> Sequence[_PriceRow]:
+        """Only reads, although moomoo takes the codes in a POST."""
+        response = self._post("/api/v1.0/quote/snapshot", {"code_list": codes}, Scope.QUOTES)
+        try:
+            answer = _PriceAnswer.model_validate_json(response.content)
+        except ValidationError:
+            raise AccountDataError(f"moomoo sent no prices, HTTP {response.status_code}") from None
+        if answer.ret_code == _TOO_MANY_REQUESTS:
+            raise AccountDataError("moomoo is busy, so try again in a minute")
+        return () if answer.data is None else answer.data.snapshot_list
+
     def post_once(self, path: str, body: Mapping[str, str], scope: Scope) -> httpx.Response:
         """Never repeats a request, because a second one could be a second order.
 
         After `AccountDataError` nobody knows whether moomoo received it.
         """
+        return self._post(path, body, scope)
+
+    def require(self, scope: Scope) -> None:
+        """Raise `NotConnectedError` unless the owner has allowed this at moomoo."""
+        self._keeper.token(scope)
+
+    def _post(self, path: str, body: Mapping[str, object], scope: Scope) -> httpx.Response:
         token = self._keeper.token(scope)
         self._limiter.wait()
         headers = {"Authorization": f"Bearer {token.get_secret_value()}"}
@@ -158,6 +195,37 @@ class MoomooTransport:
             return self._http.get(f"{HOST}{path}", params=params, headers=headers)
         except httpx.TransportError as error:
             raise AccountDataError(f"moomoo did not answer: {type(error).__name__}") from None
+
+
+class MoomooQuotes:
+    """Current prices. They never leave this computer except to the owner's own phone."""
+
+    def __init__(self, transport: MoomooTransport, clock: Clock) -> None:
+        self._transport = transport
+        self._clock = clock
+
+    def quotes(self, symbols: Collection[str]) -> Mapping[str, Quote]:
+        """Leaves out what has no price, is halted, or is unknown to moomoo."""
+        if not symbols:
+            return {}
+        codes = {us_code(symbol): symbol for symbol in symbols}
+        rows = self._transport.prices(sorted(codes))
+        now = self._clock.now()
+        return {
+            codes[row.code]: Quote(
+                symbol=codes[row.code],
+                price=row.last_price,
+                # moomoo's clock may be slightly ahead of this one.
+                as_of=min(datetime.fromtimestamp(row.update_time / 1000, UTC), now),
+            )
+            for row in rows
+            if row.code in codes and row.last_price > 0 and row.update_time and not row.suspension
+        }
+
+
+def us_code(symbol: str) -> str:
+    """moomoo writes share classes with a dot."""
+    return f"{_US_PREFIX}{symbol.replace('-', '.')}"
 
 
 def read_answer[Result](response: httpx.Response, shape: type[Result]) -> Result:
@@ -225,6 +293,9 @@ class MoomooReader:
             return PortfolioSnapshot(
                 as_of=as_of,
                 cash=funds.us_cash,
+                free_cash=None
+                if funds.us_net_cash_power is None
+                else max(funds.us_net_cash_power, Decimal(0)),
                 holdings=tuple(
                     Holding(
                         symbol=symbol,
@@ -235,6 +306,7 @@ class MoomooReader:
                         market_price=_known(row.nominal_price),
                         sector=_sector(profiles.get(symbol)),
                         opened_at=_opened(row),
+                        free_quantity=row.can_sell_qty,
                     )
                     for symbol, row in sorted(plain.items())
                 ),

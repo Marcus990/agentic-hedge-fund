@@ -93,8 +93,12 @@ Expo Go does not work, because it cannot use Face ID for the approval key.
 
 `uv run python -m hedgefund connect-moomoo` opens moomoo's own sign-in page. Choose
 your accounts, tick **Market Quote** and **Trade Query**, and confirm within 20 minutes.
-moomoo may first ask you to verify the browser in its iPhone app. The app asks only for
+moomoo may first ask you to verify the browser in its iPhone app. This asks only for
 permission to read, and refuses a connection that could place an order.
+
+`uv run python -m hedgefund connect-moomoo --allow-orders` also asks for **Trade
+Execution**. Real orders still need turning on in the app, and your Face ID on each one.
+Run the command without `--allow-orders` to go back to reading only.
 
 If moomoo's page answers with code `-12009`, open the link in another browser or in a
 private window.

@@ -211,7 +211,7 @@ def minimum_order(trade: TradeContext) -> RuleResult:
 def cash(trade: TradeContext) -> RuleResult:
     code = RiskCode.CASH
     fee = trade.policy.fees.fee
-    available = trade.portfolio.cash
+    available = trade.portfolio.spendable
     if not trade.is_buy:
         if available + trade.notional < fee(trade.quantity):
             return _block(code, "The proceeds and cash would not cover the fees.")
@@ -225,9 +225,9 @@ def shares_held(trade: TradeContext) -> RuleResult:
     code = RiskCode.SHARES_HELD
     if trade.is_buy:
         return _pass(code, "Applies only to sells.")
-    held = sum((holding.quantity for holding in trade.held), Decimal(0))
-    if trade.quantity > held:
-        return _block(code, f"Cannot sell {trade.quantity} shares when {held:f} are held.")
+    free = sum((holding.sellable for holding in trade.held), Decimal(0))
+    if trade.quantity > free:
+        return _block(code, f"Cannot sell {trade.quantity} shares when {free:f} are held.")
     return _pass(code, "Enough shares are held.")
 
 
