@@ -139,11 +139,16 @@ export const SkepticMemo = z.object({
 });
 export type SkepticMemo = z.infer<typeof SkepticMemo>;
 
+export const YearlyAmount = z.object({ year_ends_on: z.iso.date(), amount: z.int() });
+export type YearlyAmount = z.infer<typeof YearlyAmount>;
+
 export const CompanyStudy = z.object({
   symbol: z.string().regex(new RegExp('^[A-Z][A-Z0-9]{0,5}([.-][A-Z]{1,2})?$')),
+  company_name: z.union([z.string(), z.null()]),
   scorecards: z.array(Scorecard),
   skeptic_memo: z.union([SkepticMemo, z.null()]),
   gaps: z.array(Gap),
+  yearly_profits: z.array(YearlyAmount),
 });
 export type CompanyStudy = z.infer<typeof CompanyStudy>;
 
@@ -174,6 +179,7 @@ export type Health = z.infer<typeof Health>;
 
 export const HoldingView = z.object({
   symbol: z.string(),
+  name: z.union([z.string(), z.null()]),
   kind: AssetKind,
   sector: z.union([z.string(), z.null()]),
   quantity: z.string(),

@@ -69,6 +69,8 @@ class TodayView(ResponseBody):
 
 class HoldingView(ResponseBody):
     symbol: str
+    name: str | None
+    """Of the company or fund. Empty if it is no longer on the list of US stocks."""
     kind: AssetKind
     sector: str | None
     quantity: PlainDecimal
@@ -200,6 +202,7 @@ def portfolio(needs: Needs) -> PortfolioView:
                 holding,
                 total,
                 reviews.get(holding.symbol, ()),
+                name=needs.listings.company_name(holding.symbol),
                 stopped_trading=needs.positions.silent_position(holding.symbol) is not None,
             )
             for holding in snapshot.holdings
@@ -212,11 +215,17 @@ def _gain(holding: Holding) -> Decimal:
 
 
 def _holding_view(
-    holding: Holding, total: Decimal, reasons: Sequence[str], *, stopped_trading: bool
+    holding: Holding,
+    total: Decimal,
+    reasons: Sequence[str],
+    *,
+    name: str | None,
+    stopped_trading: bool,
 ) -> HoldingView:
     weight = holding.market_value / total if total else Decimal(0)
     return HoldingView(
         **holding.model_dump(),
+        name=name,
         market_value=holding.market_value,
         unrealized_gain=_gain(holding),
         weight=weight.quantize(Decimal("0.0001")),

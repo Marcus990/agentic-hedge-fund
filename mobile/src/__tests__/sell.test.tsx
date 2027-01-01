@@ -17,6 +17,7 @@ const APPROVE = `POST /v1/tickets/${order.id}/approve`;
 const sellOrder: OrderView = { ...order, pitch_id: null, side: 'sell', quantity: 12 };
 const holding = {
   symbol: 'ACME',
+  name: 'Acme Tools, Inc.',
   kind: 'stock',
   sector: null,
   quantity: '12',

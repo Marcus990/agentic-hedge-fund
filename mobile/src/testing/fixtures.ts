@@ -120,9 +120,15 @@ export const run: RunReport = {
   companies: [
     {
       symbol: 'ACME',
+      company_name: 'Acme Tools, Inc.',
       scorecards: research.scorecards,
       skeptic_memo: research.skeptic_memo,
       gaps: [],
+      yearly_profits: [
+        { year_ends_on: '2023-12-31', amount: 120_000_000 },
+        { year_ends_on: '2024-12-31', amount: -45_000_000 },
+        { year_ends_on: '2025-12-31', amount: 310_000_000 },
+      ],
     },
   ],
 };

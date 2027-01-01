@@ -274,6 +274,12 @@ def restate_shares(results: Mapping[str, Result], splits: SplitHistory) -> Mappi
     return others | {Metric.DILUTED_SHARES: restated}
 
 
+def period_end(fact: Fact) -> date:
+    """The last day that a fact made by `fundamental_facts` covers."""
+    _, _, _, _, end, _ = fact.id.split(":")
+    return date.fromisoformat(end)
+
+
 def fundamental_facts(
     company: Company, results: Mapping[str, Result], retrieved_at: datetime
 ) -> tuple[Fact, ...]:

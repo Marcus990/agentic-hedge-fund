@@ -1,5 +1,6 @@
 """How research is grouped, and what happened to work that was not accepted."""
 
+from datetime import date
 from enum import StrEnum
 from typing import Annotated, Self
 from uuid import UUID, uuid4
@@ -61,13 +62,24 @@ class Gap(DomainModel):
     reason: RejectionReason
 
 
+class YearlyAmount(DomainModel):
+    """Whole US dollars in one fiscal year. Negative for a loss."""
+
+    year_ends_on: date
+    amount: int
+
+
 class CompanyStudy(DomainModel):
     """What the team found out about one company in one run."""
 
     symbol: Symbol
+    company_name: str | None = None
+    """Empty if the company is no longer on the list of US stocks."""
     scorecards: tuple[Scorecard, ...]
     skeptic_memo: SkepticMemo | None
     gaps: tuple[Gap, ...]
+    yearly_profits: tuple[YearlyAmount, ...] = ()
+    """What the team knew at the time, oldest first. Empty if it had no yearly reports."""
 
     @property
     def reached_a_decision(self) -> bool:

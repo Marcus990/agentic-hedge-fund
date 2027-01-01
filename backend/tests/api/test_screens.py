@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 
 from hedgefund.api.openapi import render_schema
 from hedgefund.api.readers import TrackRecord
+from hedgefund.db.listings import Listing, ListingRepository
 from hedgefund.domain.portfolio import AssetKind, Holding, PortfolioSnapshot
 from hedgefund.domain.records import (
     CompanyStudy,
@@ -140,10 +141,14 @@ def test_portfolio_writes_exact_decimals_and_utc_times(
         as_of=clock.now(), cash=Decimal("60.10"), holdings=(holding,)
     )
     backend.orders.review_reasons = {"ACME": ("Down 33%.",)}
+    with backend() as needs:
+        listing = Listing(symbol="ACME", name="Acme, Inc. Common Stock")
+        ListingRepository(needs.connection, min_size=1).replace([listing], clock.now())
     body = client.get("/v1/portfolio").json()
     assert body["holdings"][0]["review_reasons"] == ["Down 33%."]
     assert body["as_of"] == "2026-01-05T14:00:00Z"
     assert (body["cash"], body["total_value"], body["unrealized_gain"]) == ("60.1", "90.1", "-15")
+    assert body["holdings"][0]["name"] == "Acme, Inc."
     assert body["holdings"][0]["weight"] == "0.333"
     assert body["holdings"][0]["market_value"] == "30"
 
@@ -164,7 +169,8 @@ def test_empty_and_missing_portfolios_are_different(
     backend.orders.snapshot = PortfolioSnapshot(
         as_of=clock.now(), cash=Decimal(0), holdings=(worthless,)
     )
-    assert client.get("/v1/portfolio").json()["holdings"][0]["weight"] == "0"
+    [only] = client.get("/v1/portfolio").json()["holdings"]
+    assert (only["weight"], only["name"]) == ("0", None)
 
 
 def test_team_shows_findings_and_results(

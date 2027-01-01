@@ -1,11 +1,19 @@
 """Storage for the list of US-listed securities."""
 
+import re
 import sqlite3
 from collections.abc import Collection
 from datetime import datetime
 
 from hedgefund.db.connection import transaction
 from hedgefund.domain.base import DomainModel, NonEmptyStr, Symbol, UtcDatetime
+
+_SHARE_KIND = re.compile(
+    r",?\s+(class [a-z]\b.*|(common|ordinary|subordinate) (stock|shares?|units|voting)\b.*"
+    r"|(american )?deposit[ao]ry .*|ads\b.*)$",
+    re.IGNORECASE,
+)
+"""What an exchange adds after the name of the company, such as "Common Stock"."""
 
 
 class Listing(DomainModel):
@@ -15,6 +23,10 @@ class Listing(DomainModel):
     name: NonEmptyStr
     type_code: NonEmptyStr | None = None
     exchange: NonEmptyStr | None = None
+
+    @property
+    def company_name(self) -> str:
+        return _SHARE_KIND.sub("", self.name) or self.name
 
 
 class SuspiciousListError(ValueError):
@@ -56,6 +68,10 @@ class ListingRepository:
             "SELECT symbol, name, type_code, exchange FROM listings WHERE symbol = ?", (symbol,)
         ).fetchone()
         return None if row is None else Listing.model_validate(dict(row))
+
+    def company_name(self, symbol: str) -> str | None:
+        listing = self.get(symbol)
+        return None if listing is None else listing.company_name
 
 
 def _utc(text: str) -> UtcDatetime:
