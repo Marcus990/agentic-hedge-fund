@@ -1,4 +1,5 @@
-import { screen, userEvent } from '@testing-library/react-native';
+import { act, screen, userEvent } from '@testing-library/react-native';
+import { router } from 'expo-router';
 import { renderRouter } from 'expo-router/testing-library';
 
 import { fakeServices } from '@/testing/fake-services';
@@ -28,6 +29,40 @@ test('pairs, and then shows Today', async () => {
   await userEvent.type(screen.getByLabelText('Pairing code'), 'ABCDE-FGHJK');
   await userEvent.press(screen.getByRole('button', { name: 'Pair this phone' }));
   expect(await screen.findByRole('header', { name: 'Today' })).toBeOnTheScreen();
+});
+
+test('a scanned code fills in the form, and the owner still decides', async () => {
+  mockServices = fakeServices({ isPaired: false });
+  const link = new URLSearchParams({ address: 'https://mac.example.ts.net', code: 'ABCDE-FGHJK' });
+  await renderRouter('./src/app', { initialUrl: `/pair?${link}` });
+  expect(await screen.findByText('Filled in from a link')).toBeOnTheScreen();
+  expect(screen.getByLabelText('Address of your Mac')).toHaveDisplayValue(
+    'https://mac.example.ts.net',
+  );
+  expect(screen.getByLabelText('Pairing code')).toHaveDisplayValue('ABCDE-FGHJK');
+  expect(mockServices.vault.create).not.toHaveBeenCalled();
+});
+
+test('a code scanned while the screen is open replaces the details', async () => {
+  await openApp({ isPaired: false });
+  await userEvent.type(await screen.findByLabelText('Pairing code'), 'OLD');
+  await act(() => router.navigate('/pair?address=https%3A%2F%2Fmac.example.ts.net&code=NEW'));
+  expect(await screen.findByLabelText('Pairing code')).toHaveDisplayValue('NEW');
+});
+
+test('a link with repeated details is ignored', async () => {
+  mockServices = fakeServices({ isPaired: false });
+  await renderRouter('./src/app', { initialUrl: '/pair?code=ONE&code=TWO' });
+  expect(await screen.findByLabelText('Pairing code')).toHaveDisplayValue('');
+});
+
+test('a link does nothing on a phone that is already paired', async () => {
+  mockServices = fakeServices();
+  await renderRouter('./src/app', {
+    initialUrl: '/pair?address=https%3A%2F%2Fevil.example&code=X',
+  });
+  expect(await screen.findByRole('header', { name: 'Today' })).toBeOnTheScreen();
+  expect(screen.queryByText('Connect to your Mac')).toBeNull();
 });
 
 test('explains a failure and stays on the pairing screen', async () => {

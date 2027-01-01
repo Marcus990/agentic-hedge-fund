@@ -36,8 +36,12 @@ def test_a_deposit_must_be_a_positive_amount(
 def test_phone_commands_work_from_the_same_entry_point(
     settings: Settings, now: datetime, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    assert main(["pair"], settings, FixedClock(now)) == 0
-    assert "Pairing code:" in capsys.readouterr().out
+    actions = Actions(find_address=lambda: "https://mac.example.ts.net")
+    assert main(["pair"], settings, FixedClock(now), actions) == 0
+    shown = capsys.readouterr().out
+    assert "Pairing code:" in shown
+    assert "Address: https://mac.example.ts.net" in shown
+    assert "camera" in shown
 
 
 def finished_run(started_at: datetime, *, failed: bool = False) -> DailyRun:

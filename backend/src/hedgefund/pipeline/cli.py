@@ -15,6 +15,7 @@ from pydantic import ValidationError
 from hedgefund.agents.model import ModelSetupError
 from hedgefund.api import cli as api_cli
 from hedgefund.api.app import create_app
+from hedgefund.api.private_address import FindAddress, find_private_address
 from hedgefund.api.server import server_config
 from hedgefund.broker.base import AccountDataError
 from hedgefund.clock import Clock, market_date
@@ -62,18 +63,19 @@ def _run_day(connection: sqlite3.Connection, settings: Settings, clock: Clock) -
 
 @dataclass(frozen=True)
 class Actions:
-    """The long-running work, replaceable in tests."""
+    """What reaches beyond the database, replaceable in tests."""
 
     serve: Callable[[uvicorn.Config], None] = _run_server
     run_day: Callable[[sqlite3.Connection, Settings, Clock], DailyRun] = _run_day
+    find_address: FindAddress = find_private_address
 
 
 def main(
     arguments: Sequence[str], settings: Settings, clock: Clock, actions: Actions | None = None
 ) -> int:
-    if arguments and arguments[0] in _PHONE_COMMANDS:
-        return api_cli.main(arguments, settings, clock)
     actions = actions or Actions()
+    if arguments and arguments[0] in _PHONE_COMMANDS:
+        return api_cli.main(arguments, settings, clock, actions.find_address)
     options = _parser().parse_args(arguments)
     with closing(connect(settings.database_path)) as connection:
         migrate(connection)
