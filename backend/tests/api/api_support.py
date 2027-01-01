@@ -22,6 +22,7 @@ from hedgefund.approvals.execution import ExecutionReceipt, RiskVerdict
 from hedgefund.approvals.selling import PlannedSale
 from hedgefund.db.connection import connect
 from hedgefund.db.orders import PositionClosure
+from hedgefund.domain.accounts import PRACTICE_ACCOUNT_ID
 from hedgefund.domain.portfolio import OrderSide, OrderTicket, PortfolioSnapshot
 from hedgefund.domain.records import RunReport
 from hedgefund.domain.research import AgentRole, Pitch, Scorecard, SkepticMemo
@@ -78,6 +79,7 @@ class FakeTickets:
 
     def add(self, now: datetime, **changes: Any) -> OrderTicket:
         values: dict[str, Any] = {
+            "account_id": PRACTICE_ACCOUNT_ID,
             "symbol": "ACME",
             "side": OrderSide.BUY,
             "quantity": 10,
@@ -206,6 +208,7 @@ class FakeSales:
             return None
         now = self.clock.now()
         ticket = OrderTicket(
+            account_id=PRACTICE_ACCOUNT_ID,
             symbol=symbol,
             side=OrderSide.SELL,
             quantity=quantity,

@@ -32,6 +32,7 @@ from hedgefund.db.daily_runs import (
 )
 from hedgefund.db.migrate import migrate
 from hedgefund.db.orders import CashMovement, CashReason, OrderRepository
+from hedgefund.domain.accounts import PRACTICE_ACCOUNT_ID
 from hedgefund.pipeline.benchmark import Benchmark, describe, saved_cases
 from hedgefund.pipeline.collection import CollectionPlan
 from hedgefund.pipeline.daily import DailyWork, open_team
@@ -55,7 +56,7 @@ def _run_server(config: uvicorn.Config) -> None:  # pragma: no cover
 
 def _run_day(connection: sqlite3.Connection, settings: Settings, clock: Clock) -> DailyRun:
     team = open_team(connection, settings, clock)
-    desk = PaperDesk(connection, clock, settings)
+    desk = PaperDesk(connection, clock, settings, account_id=PRACTICE_ACCOUNT_ID)
     with open_sources(settings, clock) as sources:
         plan = CollectionPlan(index_symbol=settings.index_symbol)
         return DailyWork(connection, clock, desk=desk, sources=sources, team=team, plan=plan).run()
@@ -82,9 +83,13 @@ def main(
         match options.command:
             case "deposit":
                 _deposit(connection, options.amount, clock)
-                result = _show_account(PaperDesk(connection, clock, settings))
+                result = _show_account(
+                    PaperDesk(connection, clock, settings, account_id=PRACTICE_ACCOUNT_ID)
+                )
             case "account":
-                result = _show_account(PaperDesk(connection, clock, settings))
+                result = _show_account(
+                    PaperDesk(connection, clock, settings, account_id=PRACTICE_ACCOUNT_ID)
+                )
             case "creator-call":
                 result = _log_call(connection, options, clock)
             case "status":
@@ -205,7 +210,7 @@ def _log_call(connection: sqlite3.Connection, options: argparse.Namespace, clock
 
 def _deposit(connection: sqlite3.Connection, amount: Decimal, clock: Clock) -> None:
     movement = CashMovement(reason=CashReason.DEPOSIT, amount=amount, occurred_at=clock.now())
-    OrderRepository(connection).add_cash(movement)
+    OrderRepository(connection, PRACTICE_ACCOUNT_ID).add_cash(movement)
 
 
 def _show_account(desk: PaperDesk) -> int:

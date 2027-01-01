@@ -8,6 +8,7 @@ from hedgefund.db.dividends import Dividend, DividendRepository
 from hedgefund.db.orders import CashMovement, CashReason, OrderRepository
 from hedgefund.db.prices import PriceBar, PriceRepository
 from hedgefund.db.research import ResearchRepository
+from hedgefund.domain.accounts import PRACTICE_ACCOUNT_ID
 from hedgefund.domain.portfolio import OrderSide, OrderTicket
 from hedgefund.domain.records import ResearchRun
 from hedgefund.domain.research import AgentRole, Pitch
@@ -24,7 +25,7 @@ class History:
 
     def __init__(self, database: sqlite3.Connection, now: datetime) -> None:
         self.now = now
-        self.orders = OrderRepository(database)
+        self.orders = OrderRepository(database, PRACTICE_ACCOUNT_ID)
         self.research = ResearchRepository(database)
         self.prices = PriceRepository(database)
         self.dividends = DividendRepository(database)
@@ -56,6 +57,7 @@ class History:
 
     def order(self, pitch: Pitch) -> OrderTicket:
         ticket = OrderTicket(
+            account_id=PRACTICE_ACCOUNT_ID,
             pitch_id=pitch.id,
             symbol=pitch.symbol,
             side=OrderSide.BUY,

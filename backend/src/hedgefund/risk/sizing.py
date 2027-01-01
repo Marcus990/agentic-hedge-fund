@@ -4,6 +4,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from decimal import Decimal
+from uuid import UUID
 
 from hedgefund.broker.market import Quote, SecurityProfile
 from hedgefund.domain.portfolio import OrderSide, OrderTicket, PortfolioSnapshot, Preferences
@@ -27,6 +28,7 @@ def size_pitch(
     engine: RiskEngine,
     pitch: Pitch,
     *,
+    account_id: UUID,
     limit_price: Decimal,
     as_of: datetime,
     portfolio: PortfolioSnapshot,
@@ -64,6 +66,7 @@ def size_pitch(
     if report.outcome is Outcome.BLOCK:
         return SizedPitch(report, None)
     ticket = OrderTicket(
+        account_id=account_id,
         pitch_id=pitch.id,
         symbol=pitch.symbol,
         side=OrderSide.BUY,

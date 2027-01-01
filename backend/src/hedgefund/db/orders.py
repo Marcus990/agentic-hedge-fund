@@ -1,4 +1,4 @@
-"""Storage for paper tickets and the ledger of fills and cash."""
+"""Storage for the tickets, fills and cash of one account."""
 
 import sqlite3
 from collections import deque
@@ -176,12 +176,34 @@ def _apply_splits(positions: dict[str, Position], waiting: deque[Split], *, thro
             positions[split.symbol] = held.model_copy(update={"quantity": quantity})
 
 
-class OrderRepository:
+class WrongAccountError(LedgerError):
+    """The ticket belongs to another account."""
+
+
+class TicketRepository:
+    """Finds a ticket of any account."""
+
     def __init__(self, connection: sqlite3.Connection) -> None:
         self._connection = connection
 
+    def get_ticket(self, ticket_id: UUID) -> OrderTicket | None:
+        row = self._connection.execute(
+            "SELECT * FROM order_tickets WHERE id = ?", (str(ticket_id),)
+        ).fetchone()
+        return None if row is None else OrderTicket.model_validate(dict(row))
+
+
+class OrderRepository(TicketRepository):
+    """Apart from finding a ticket by id, everything here is about one account."""
+
+    def __init__(self, connection: sqlite3.Connection, account_id: UUID) -> None:
+        super().__init__(connection)
+        self.account_id = account_id
+        self._account = (str(account_id),)
+
     def add_ticket(self, ticket: OrderTicket) -> None:
         """Store a ticket. Storing the same one again is harmless."""
+        self._require_own(ticket)
         with transaction(self._connection):
             existing = self.get_ticket(ticket.id)
             if existing is None:
@@ -195,15 +217,11 @@ class OrderRepository:
             elif existing != ticket:
                 raise ConflictingEntryError(f"ticket {ticket.id} is already stored differently")
 
-    def get_ticket(self, ticket_id: UUID) -> OrderTicket | None:
-        row = self._connection.execute(
-            "SELECT * FROM order_tickets WHERE id = ?", (str(ticket_id),)
-        ).fetchone()
-        return None if row is None else OrderTicket.model_validate(dict(row))
-
     def tickets_since(self, moment: datetime) -> tuple[OrderTicket, ...]:
         """Tickets created at or after `moment`, newest first."""
-        rows = self._connection.execute("SELECT * FROM order_tickets ORDER BY rowid DESC")
+        rows = self._connection.execute(
+            "SELECT * FROM order_tickets WHERE account_id = ? ORDER BY rowid DESC", self._account
+        )
         tickets = (OrderTicket.model_validate(dict(row)) for row in rows)
         recent = [ticket for ticket in tickets if ticket.created_at >= moment]
         return tuple(sorted(recent, key=lambda ticket: ticket.created_at, reverse=True))
@@ -223,6 +241,7 @@ class OrderRepository:
             ticket = self.get_ticket(ticket_id)
             if ticket is None:
                 raise UnknownTicketError(f"ticket {ticket_id} is not stored")
+            self._require_own(ticket)
             fills = self.fills()
             for existing in fills:
                 if existing.ticket_id == ticket_id:
@@ -249,7 +268,9 @@ class OrderRepository:
         """Record a deposit, withdrawal or dividend. Repeating the same one is harmless."""
         with transaction(self._connection):
             row = self._connection.execute(
-                "SELECT * FROM cash_movements WHERE id = ?", (str(movement.id),)
+                "SELECT id, reason, amount, occurred_at FROM cash_movements "
+                "WHERE account_id = ? AND id = ?",
+                (*self._account, str(movement.id)),
             ).fetchone()
             if row is not None:
                 if CashMovement.model_validate(dict(row)) != movement:
@@ -257,14 +278,15 @@ class OrderRepository:
                 return
             self._require_cash(movement.amount)
             self._connection.execute(
-                "INSERT INTO cash_movements (id, reason, amount, occurred_at) "
-                "VALUES (:id, :reason, :amount, :occurred_at)",
-                movement.model_dump(mode="json"),
+                "INSERT INTO cash_movements (account_id, id, reason, amount, occurred_at) "
+                "VALUES (:account_id, :id, :reason, :amount, :occurred_at)",
+                {**movement.model_dump(mode="json"), "account_id": str(self.account_id)},
             )
 
     def has_cash(self, movement_id: UUID) -> bool:
         row = self._connection.execute(
-            "SELECT 1 FROM cash_movements WHERE id = ?", (str(movement_id),)
+            "SELECT 1 FROM cash_movements WHERE account_id = ? AND id = ?",
+            (*self._account, str(movement_id)),
         ).fetchone()
         return row is not None
 
@@ -272,14 +294,19 @@ class OrderRepository:
         """Record the end of a position. Call it inside a transaction."""
         self._replay((*self.fills(), _closing_fill(closure)), closure.closed_at)
         self._connection.execute(
-            "INSERT INTO position_closures (id, symbol, quantity, price, closed_at, nonce) "
-            "VALUES (:id, :symbol, :quantity, :price, :closed_at, :nonce)",
-            closure.model_dump(mode="json"),
+            "INSERT INTO position_closures "
+            "(id, account_id, symbol, quantity, price, closed_at, nonce) "
+            "VALUES (:id, :account_id, :symbol, :quantity, :price, :closed_at, :nonce)",
+            {**closure.model_dump(mode="json"), "account_id": str(self.account_id)},
         )
 
     def fills(self) -> tuple[Fill, ...]:
         """Everything that changed a position, in the order it happened."""
-        rows = self._connection.execute("SELECT * FROM position_closures ORDER BY rowid")
+        rows = self._connection.execute(
+            "SELECT id, symbol, quantity, price, closed_at, nonce FROM position_closures "
+            "WHERE account_id = ? ORDER BY rowid",
+            self._account,
+        )
         closures = [_closing_fill(PositionClosure.model_validate(dict(row))) for row in rows]
         return tuple(sorted((*self._trades(), *closures), key=lambda fill: fill.filled_at))
 
@@ -287,7 +314,8 @@ class OrderRepository:
         rows = self._connection.execute(
             "SELECT ticket_id, symbol, side, quantity, price, fees, filled_at "
             "FROM fills JOIN order_tickets ON order_tickets.id = fills.ticket_id "
-            "ORDER BY sequence"
+            "WHERE account_id = ? ORDER BY sequence",
+            self._account,
         )
         return tuple(Fill.model_validate(dict(row)) for row in rows)
 
@@ -296,7 +324,9 @@ class OrderRepository:
         return tuple(fill for fill in self._trades() if fill.filled_at >= since)
 
     def cash(self) -> Decimal:
-        rows = self._connection.execute("SELECT amount FROM cash_movements")
+        rows = self._connection.execute(
+            "SELECT amount FROM cash_movements WHERE account_id = ?", self._account
+        )
         moved = sum((Decimal(row["amount"]) for row in rows), Decimal(0))
         return moved + sum((fill.cash_change for fill in self.fills()), Decimal(0))
 
@@ -336,6 +366,10 @@ class OrderRepository:
     def _replay(self, fills: Iterable[Fill], as_of: datetime) -> dict[str, Position]:
         splits = PriceRepository(self._connection).splits()
         return replay(fills, splits, through=market_date(as_of))
+
+    def _require_own(self, ticket: OrderTicket) -> None:
+        if ticket.account_id != self.account_id:
+            raise WrongAccountError(f"ticket {ticket.id} belongs to another account")
 
     def _require_cash(self, change: Decimal) -> None:
         available = self.cash()

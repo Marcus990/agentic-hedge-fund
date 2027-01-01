@@ -7,6 +7,7 @@ from pydantic import ValidationError
 
 from hedgefund.clock import SystemClock
 from hedgefund.config import Settings
+from hedgefund.domain.accounts import PRACTICE_ACCOUNT_ID
 from hedgefund.domain.portfolio import (
     AssetKind,
     Holding,
@@ -28,6 +29,7 @@ from hedgefund.domain.research import (
 
 def make_ticket(now: datetime, **changes: Any) -> OrderTicket:
     values: dict[str, Any] = {
+        "account_id": PRACTICE_ACCOUNT_ID,
         "symbol": "ACME",
         "side": OrderSide.BUY,
         "quantity": 10,

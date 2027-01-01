@@ -6,6 +6,7 @@ from typing import Any
 import pytest
 from pydantic import ValidationError
 
+from hedgefund.domain.accounts import PRACTICE_ACCOUNT_ID
 from hedgefund.domain.portfolio import OrderSide
 from hedgefund.risk.context import RiskPolicy, TradeContext
 from hedgefund.risk.engine import RiskEngine
@@ -152,6 +153,7 @@ def size(weight: str = "0.05", **changes: Any) -> SizedPitch:
     return size_pitch(
         RiskEngine(),
         make_pitch(suggested_weight=Decimal(weight)),
+        account_id=PRACTICE_ACCOUNT_ID,
         limit_price=base.limit_price,
         as_of=base.as_of,
         portfolio=base.portfolio,

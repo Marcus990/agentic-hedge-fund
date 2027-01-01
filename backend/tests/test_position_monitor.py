@@ -11,6 +11,7 @@ from hedgefund.db.dividends import Dividend, DividendRepository
 from hedgefund.db.orders import CashMovement, CashReason, Mark, OrderRepository
 from hedgefund.db.prices import PriceBar, PriceRepository, Split
 from hedgefund.db.research import ResearchRepository
+from hedgefund.domain.accounts import PRACTICE_ACCOUNT_ID
 from hedgefund.domain.portfolio import AssetKind, OrderSide, OrderTicket, PortfolioSnapshot
 from hedgefund.domain.records import ResearchRun
 from hedgefund.pipeline.dividends import DividendBook
@@ -35,7 +36,7 @@ class Fund:
 
     def __init__(self, database: sqlite3.Connection, now: datetime) -> None:
         self.now = now
-        self.orders = OrderRepository(database)
+        self.orders = OrderRepository(database, PRACTICE_ACCOUNT_ID)
         self.research = ResearchRepository(database)
         self.prices = PriceRepository(database)
         self.dividends = DividendRepository(database)
@@ -62,6 +63,7 @@ class Fund:
         self.research.add_run(run)
         self.research.add_pitch(run.id, pitch)
         ticket = OrderTicket(
+            account_id=PRACTICE_ACCOUNT_ID,
             pitch_id=pitch.id,
             symbol=symbol,
             side=side,

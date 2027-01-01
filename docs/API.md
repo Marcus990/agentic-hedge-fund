@@ -132,11 +132,11 @@ equality, and check signatures by verifying them. A backend test reads this bloc
 {
   "private_key_hex": "c9afa9d845ba75166b5c215767b1d6934e50c3db36e89b127b8a622b120f6721",
   "public_key": "BGD-1LolWp0xyWHrdMY1bWjASbiSO2H6bOZpYi5g8p-2eQP-EAi4vJmkGunpVii8ZPLxsgwtfp9Rd6PClNRGIpk",
-  "canonical_order": "{\"created_at\":\"2026-01-05T14:00:00Z\",\"expires_at\":\"2026-01-05T14:15:00Z\",\"id\":\"6f1c2b1e-8f0a-4c8e-9b57-0d5c1f2a3b4c\",\"limit_price\":\"42.5\",\"mode\":\"paper\",\"pitch_id\":null,\"quantity\":10,\"side\":\"buy\",\"symbol\":\"ACME\"}",
-  "message": "agentic-hedge-fund/signed-action/v1\norder-approval\nAAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8\n6f1c2b1e-8f0a-4c8e-9b57-0d5c1f2a3b4c\ne930434f3b4acf367a948b790c283bb410cf21837a637dc1e70962beb9d02a30\napprove",
-  "message_sha256": "92bdb728959f73edab4989d3961dfdf333a8826d35960f6c7461134c13127d86",
-  "valid_signature": "gw0kjNn_--0VcMp2tJ9RKKifGD61Mq5jGE0NzryJUJsH-FmRREzJqp7VRY4hwoaNVZjv8Kh9li1klauXJLzwBA",
-  "rejected_high_s_signature": "gw0kjNn_--0VcMp2tJ9RKKifGD61Mq5jGE0NzryJUJv4B6Ztu7M2VmEqunHePXlyZ04KvP6aCFePJB8r16Y1TQ"
+  "canonical_order": "{\"account_id\":\"00000000-0000-4000-8000-000000000001\",\"created_at\":\"2026-01-05T14:00:00Z\",\"expires_at\":\"2026-01-05T14:15:00Z\",\"id\":\"6f1c2b1e-8f0a-4c8e-9b57-0d5c1f2a3b4c\",\"limit_price\":\"42.5\",\"mode\":\"paper\",\"pitch_id\":null,\"quantity\":10,\"side\":\"buy\",\"symbol\":\"ACME\"}",
+  "message": "agentic-hedge-fund/signed-action/v1\norder-approval\nAAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8\n6f1c2b1e-8f0a-4c8e-9b57-0d5c1f2a3b4c\n32bb2541a67aa1ecb3d52cf103c5fac50a6f9439ce5eb02875f0742922761e3f\napprove",
+  "message_sha256": "10510cd294f899e2f410716aba00a117688d4dfb059b7e2577241130b4babdf2",
+  "valid_signature": "47koKQsZV4vlsyHLlaqc0H6YrGWm6YnES6x_sMA4BzF2In4CMkTwkFBKvLGXBP3CBOmlTV8LYxJ-ONwk2fALTQ",
+  "rejected_high_s_signature": "47koKQsZV4vlsyHLlaqc0H6YrGWm6YnES6x_sMA4BzGJ3YH8zbsPcK-1Q05o-wI9t_1VYEgMO3J1gO6eInMaBA"
 }
 ```
 

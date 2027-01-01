@@ -10,6 +10,7 @@ from hedgefund.broker.base import AccountDataError, OrderRejected
 from hedgefund.broker.market import Quote, SecurityProfile
 from hedgefund.config import Settings
 from hedgefund.db.orders import CashMovement, CashReason
+from hedgefund.domain.accounts import PRACTICE_ACCOUNT_ID
 from hedgefund.domain.portfolio import AssetKind, OrderSide, OrderTicket
 from hedgefund.domain.records import ResearchRun
 from hedgefund.domain.research import EvidenceKind, Pitch
@@ -58,7 +59,9 @@ class Account:
         self.clock = MovableClock(now)
         self.market = FakeMarket(self.clock)
         view = MarketView(self.market, self.market, timedelta(minutes=15))
-        self.desk = PaperDesk(database, self.clock, Settings(_env_file=None), view)
+        self.desk = PaperDesk(
+            database, self.clock, Settings(_env_file=None), view, account_id=PRACTICE_ACCOUNT_ID
+        )
         self.desk.orders.add_cash(
             CashMovement(reason=CashReason.DEPOSIT, amount=Decimal(10_000), occurred_at=now)
         )
@@ -129,6 +132,7 @@ def test_recheck_uses_the_account_as_it_is_now(account: Account) -> None:
 def test_recheck_blocks_an_order_without_its_pitch(account: Account) -> None:
     now = account.clock.now()
     ticket = OrderTicket(
+        account_id=PRACTICE_ACCOUNT_ID,
         symbol="ACME",
         side=OrderSide.BUY,
         quantity=45,

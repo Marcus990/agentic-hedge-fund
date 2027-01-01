@@ -2102,6 +2102,11 @@
             "format": "uuid",
             "title": "Id"
           },
+          "account_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Account Id"
+          },
           "pitch_id": {
             "anyOf": [
               {
@@ -2152,6 +2157,7 @@
         "type": "object",
         "required": [
           "id",
+          "account_id",
           "pitch_id",
           "mode",
           "symbol",

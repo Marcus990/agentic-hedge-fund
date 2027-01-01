@@ -1,4 +1,4 @@
-"""The paper trading account: what it holds, and what the risk rules say about it.
+"""One paper account: what it holds, and what the risk rules say about it.
 
 New tickets and approved orders are judged here from the same inputs, so a
 ticket cannot be created under one set of rules and executed under another.
@@ -129,9 +129,11 @@ class PaperDesk:
         clock: Clock,
         settings: Settings,
         market: MarketView | None = None,
+        *,
+        account_id: UUID,
     ) -> None:
         market = market or MarketView.stored(connection, clock)
-        self.orders = OrderRepository(connection)
+        self.orders = OrderRepository(connection, account_id)
         self.research = ResearchRepository(connection)
         self._prices = PriceRepository(connection)
         self._dividends = DividendBook(DividendRepository(connection), self.orders, self._prices)
@@ -185,6 +187,7 @@ class PaperDesk:
         sized = size_pitch(
             self._engine,
             pitch,
+            account_id=self.orders.account_id,
             limit_price=limit,
             as_of=inputs.as_of,
             portfolio=inputs.portfolio,
@@ -227,6 +230,7 @@ class PaperDesk:
             return None
         lowest = (quote.price * (1 - LIMIT_BELOW_PRICE)).quantize(_CENT, ROUND_UP)
         ticket = OrderTicket(
+            account_id=self.orders.account_id,
             symbol=symbol,
             side=OrderSide.SELL,
             quantity=quantity,

@@ -9,6 +9,7 @@ from hedgefund.config import Settings
 from hedgefund.db.connection import connect
 from hedgefund.db.dividends import DividendRepository
 from hedgefund.db.prices import PriceRepository
+from hedgefund.domain.accounts import PRACTICE_ACCOUNT_ID
 from hedgefund.pipeline.desk import PaperDesk
 from hedgefund.pipeline.dividends import DividendBook
 from hedgefund.pipeline.performance import StoredPerformance
@@ -22,7 +23,7 @@ def api_dependencies(settings: Settings, clock: Clock) -> DependencyProvider:
     @contextmanager
     def provide() -> Iterator[Dependencies]:
         with closing(connect(settings.database_path)) as connection:
-            desk = PaperDesk(connection, clock, settings)
+            desk = PaperDesk(connection, clock, settings, account_id=PRACTICE_ACCOUNT_ID)
             prices = PriceRepository(connection)
             yield Dependencies(
                 connection=connection,

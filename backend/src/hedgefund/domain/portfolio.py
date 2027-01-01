@@ -99,6 +99,8 @@ class OrderTicket(DomainModel):
     """
 
     id: UUID = Field(default_factory=uuid4)
+    account_id: UUID
+    """Part of the digest, so an approval only ever fits one account."""
     pitch_id: UUID | None = None
     mode: Literal["paper"] = "paper"
     symbol: Symbol
