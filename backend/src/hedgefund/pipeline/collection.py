@@ -64,7 +64,8 @@ from hedgefund.pipeline.run_log import Finished
 from hedgefund.pipeline.sources import Sources
 from hedgefund.screener.facts import price_facts
 from hedgefund.screener.models import Candidate, Lead, ScreenConfig
-from hedgefund.screener.screen import screen
+from hedgefund.screener.screen import screen, typical_price
+from hedgefund.screener.valuation import typical_price_fact, valuation, valuation_facts
 
 _log = logging.getLogger(__name__)
 
@@ -278,7 +279,13 @@ class Collector:
         """Figures and insider buying. One unreadable company does not stop the others."""
         facts: list[Fact] = []
         failures = PageFailures()
-        splits = {stock.symbol: stock.splits for stock in stocks}
+        prices = {stock.symbol: stock for stock in stocks}
+        typical = typical_price(
+            stocks,
+            stored_fundamentals(self._figures),
+            known_by=self._clock.now(),
+            config=self._plan.screen,
+        )
         for company in chosen:
             now = self._clock.now()
             clusters = find_clusters(
@@ -295,10 +302,22 @@ class Collector:
                 _log.warning("no figures for %s: %s", company.symbol, error)
                 continue
             failures.page_was_read()
-            figures = restate_shares(fundamentals_as_of(observations, now), splits[company.symbol])
-            for results in (figures, *yearly_results(observations, now)):
+            price = prices[company.symbol]
+            figures = restate_shares(fundamentals_as_of(observations, now), price.splits)
+            years = yearly_results(observations, now)
+            for results in (figures, *years):
                 facts += fundamental_facts(company, results, now)
+            if self._trades_as_whole_shares(company.symbol):
+                measures = valuation(figures, years, price.close)
+                facts += valuation_facts(company, measures, price, now)
+                if typical is not None:
+                    facts.append(typical_price_fact(company.symbol, typical, price))
         return Finished(tuple(facts), f"{len(facts)} figures")
+
+    def _trades_as_whole_shares(self, symbol: str) -> bool:
+        """A depositary receipt may stand for any number of shares, so its price misleads."""
+        listing = self._listings.get(symbol)
+        return listing is not None and listing.type_code == "CS"
 
     def short_interest(self, chosen: Sequence[Company]) -> Finished[tuple[Fact, ...]]:
         report = self._sources.short_interest.collect_latest([item.symbol for item in chosen])

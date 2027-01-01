@@ -19,7 +19,7 @@ Dependencies point down this list. `domain` imports nothing else from the app.
 | `api` | HTTP interface for the app |
 | `pipeline` | Runs the daily workflow and wires parts together |
 | `agents` | Prompts, model access, structured output and number checks |
-| `screener` | Pure functions that rank and filter the market |
+| `screener` | Pure functions that rank, filter and value the market |
 | `risk` | Pure functions that pass, resize or block |
 | `broker` | Account data and paper fills behind one interface |
 | `scoring` | Pure functions that compare ideas with a benchmark |
