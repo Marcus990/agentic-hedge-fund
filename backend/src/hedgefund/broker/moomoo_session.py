@@ -11,7 +11,7 @@ import hmac
 import os
 import secrets
 import threading
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from datetime import timedelta
 from enum import StrEnum
 from http.server import BaseHTTPRequestHandler
@@ -48,6 +48,8 @@ class Scope(StrEnum):
 
 
 READING = (Scope.QUOTES, Scope.ACCOUNT)
+TRADING = (*READING, Scope.ORDERS)
+"""Only when the owner asks for it. Each order still needs its own signature."""
 
 
 _CHANGES_THINGS = ":write"
@@ -72,6 +74,8 @@ class Session(DomainModel):
     refresh_token: _Token
     scopes: frozenset[str]
     access_ends_at: UtcDatetime
+    registered_for: frozenset[str] = frozenset()
+    """What moomoo's page offers to this client. Other permissions need a new one."""
 
 
 class SessionStore:
@@ -117,13 +121,18 @@ class SignIn:
         self._clock = clock
         self._store = store
 
-    def connect(self, show: Callable[[str], None], wait_for_callback: Callable[[], str]) -> Session:
+    def connect(
+        self,
+        show: Callable[[str], None],
+        wait_for_callback: Callable[[], str],
+        wanted: Collection[Scope] = READING,
+    ) -> Session:
         """Show the sign-in page, wait for its answer, and keep what was allowed.
 
         The owner ticks the permissions on moomoo's page, so they are checked here. A
-        sign-in that could change anything is refused, because this app only reads.
+        sign-in that allows more changes than were `wanted` is refused.
         """
-        client_id = self._client_id()
+        client_id = self._client_id(wanted)
         verifier, state = secrets.token_urlsafe(64), secrets.token_urlsafe(32)
         digest = hashlib.sha256(verifier.encode()).digest()
         query = {
@@ -159,18 +168,19 @@ class SignIn:
             refresh_token=tokens.refresh_token,
             scopes=frozenset(tokens.scope.split()),
             access_ends_at=self._clock.now() + timedelta(seconds=tokens.expires_in),
+            registered_for=frozenset(wanted),
         )
-        _check_scopes(session.scopes)
+        _check_scopes(session.scopes, wanted)
         self._store.save(session)
         return session
 
-    def _client_id(self) -> str:
+    def _client_id(self, wanted: Collection[Scope]) -> str:
         """Reuse the registration of an earlier sign-in, if there is one."""
         try:
             earlier = self._store.load()
         except NotConnectedError:
             earlier = None
-        if earlier is not None:
+        if earlier is not None and earlier.registered_for == frozenset(wanted):
             return earlier.client_id
         body = {
             "redirect_uris": [CALLBACK],
@@ -179,7 +189,7 @@ class SignIn:
             "response_types": ["code"],
             "client_name": CLIENT_NAME,
             # moomoo then offers nothing else on its page, where it ticks some for the owner.
-            "scope": " ".join(READING),
+            "scope": " ".join(wanted),
         }
         try:
             response = self._http.post(f"{HOST}/oauth2/register", json=body)
@@ -246,13 +256,13 @@ _MEANING = {
 }
 
 
-def _check_scopes(scopes: frozenset[str]) -> None:
-    missing = sorted({scope.value for scope in READING} - scopes)
+def _check_scopes(scopes: frozenset[str], wanted: Collection[Scope]) -> None:
+    missing = sorted({scope.value for scope in wanted} - scopes)
     if missing:
         raise SignInError(f"tick {' and '.join(missing)} on moomoo's page, then try again")
-    extra = sorted(scope for scope in scopes if scope.endswith(_CHANGES_THINGS))
+    extra = sorted(scope for scope in scopes - set(wanted) if scope.endswith(_CHANGES_THINGS))
     if extra:
-        raise SignInError(f"leave {' and '.join(extra)} off, because this app only reads")
+        raise SignInError(f"leave {' and '.join(extra)} off, because nothing here needs it")
 
 
 def _tokens(http: httpx.Client, form: dict[str, str]) -> _Tokens:

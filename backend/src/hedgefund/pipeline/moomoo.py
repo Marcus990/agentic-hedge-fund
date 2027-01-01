@@ -1,8 +1,9 @@
-"""Connects to the owner's moomoo accounts, from the settings. It can only read."""
+"""Connects to the owner's moomoo accounts, from the settings."""
 
 import sqlite3
 import webbrowser
-from collections.abc import Callable
+from collections.abc import Callable, Collection
+from functools import partial
 
 import httpx
 
@@ -14,6 +15,10 @@ from hedgefund.broker.moomoo_cloud import (
     moomoo_limiter,
 )
 from hedgefund.broker.moomoo_session import (
+    READING,
+    TRADING,
+    NotConnectedError,
+    Scope,
     SessionKeeper,
     SessionStore,
     SignIn,
@@ -46,8 +51,21 @@ class MoomooConnection:
         keeper = SessionKeeper(self._http, clock, self._store)
         self._transport = MoomooTransport(self._http, keeper, limiter or moomoo_limiter())
 
-    def sign_in(self, show: Callable[[str], None], wait_for_callback: Callable[[], str]) -> None:
-        SignIn(self._http, self._clock, self._store).connect(show, wait_for_callback)
+    def sign_in(
+        self,
+        show: Callable[[str], None],
+        wait_for_callback: Callable[[], str],
+        wanted: Collection[Scope] = READING,
+    ) -> None:
+        SignIn(self._http, self._clock, self._store).connect(show, wait_for_callback, wanted)
+
+    def allows_orders(self) -> bool:
+        """Whether the owner has allowed orders at moomoo. Reads only the saved sign-in."""
+        try:
+            session = self._store.load()
+        except NotConnectedError:
+            return False
+        return session is not None and session.scopes.issuperset(TRADING)
 
     def accounts(self) -> Connected:
         return MoomooReader(self._transport, _NoDirectory(), self._clock).accounts()
@@ -64,13 +82,18 @@ class _NoDirectory:
         return {}  # pragma: no cover
 
 
-def sign_in(settings: Settings, clock: Clock) -> Connected:  # pragma: no cover - needs a person
+def sign_in(  # pragma: no cover - needs a person
+    settings: Settings, clock: Clock, wanted: Collection[Scope]
+) -> Connected:
     connection = MoomooConnection(settings, clock)
-    connection.sign_in(_open_page, receive_callback)
+    connection.sign_in(partial(_open_page, wanted), receive_callback, wanted)
     return connection.accounts()
 
 
-def _open_page(address: str) -> None:  # pragma: no cover - opens a browser
+def _open_page(wanted: Collection[Scope], address: str) -> None:  # pragma: no cover
     print(f"Sign in on moomoo's own page. If it does not open, use this link:\n\n{address}\n")
-    print("Choose your accounts, and tick Market Quote and Trade Query.")
+    extra = (
+        ", Trade Query and Trade Execution" if set(wanted) == set(TRADING) else " and Trade Query"
+    )
+    print(f"Choose your accounts, and tick Market Quote{extra}.")
     webbrowser.open(address)

@@ -11,7 +11,7 @@ from hedgefund.clock import MARKET_TIME
 
 _MONDAY, _THURSDAY, _SATURDAY, _SUNDAY = 0, 3, 5, 6
 _DAY = timedelta(days=1)
-_CLOSE, _EARLY_CLOSE = time(16), time(13)
+_OPEN, _CLOSE, _EARLY_CLOSE = time(9, 30), time(16), time(13)
 
 LONGEST_OPEN = timedelta(days=5)
 """An order stays open until the next close, at most over a long holiday weekend."""
@@ -33,6 +33,21 @@ def next_close(now: datetime) -> datetime:
     while not is_trading_day(day) or closed_at(day) <= now:
         day += _DAY
     return closed_at(day)
+
+
+def last_close(now: datetime) -> datetime:
+    """The end of the latest finished trading session."""
+    day = now.astimezone(MARKET_TIME).date()
+    while not is_trading_day(day) or closed_at(day) > now:
+        day -= _DAY
+    return closed_at(day)
+
+
+def is_open(now: datetime) -> bool:
+    """During regular hours, which are the only ones this app trades in."""
+    day = now.astimezone(MARKET_TIME).date()
+    opened = datetime.combine(day, _OPEN, MARKET_TIME)
+    return is_trading_day(day) and opened <= now < closed_at(day)
 
 
 @cache

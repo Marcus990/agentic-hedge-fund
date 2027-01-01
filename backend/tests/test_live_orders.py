@@ -69,7 +69,7 @@ class Desk:
             self.set_limits(LIMITS)
         http = httpx.Client(transport=self.moomoo.transport)
         transport = MoomooTransport(http, SessionKeeper(http, self.clock, self.store), no_waiting())
-        self.sender = MoomooOrders(transport, ACCOUNT_NUMBER)
+        self.sender = MoomooOrders(transport, ACCOUNT_NUMBER, self.clock)
         self.executor = LiveExecutor(database, self.clock, self.sender)
         self.orders = OrderRepository(database, self.account.id)
         self.service = ExecutionService(
@@ -309,7 +309,9 @@ def test_nothing_is_sent_while_real_orders_are_off(desk: Desk) -> None:
 
 def test_nothing_is_sent_without_permission_from_moomoo(desk: Desk) -> None:
     desk.allow(READ_SCOPES)
-    with pytest.raises(NotConnectedError, match="not allowed to send orders"):
+    outcome = desk.send()
+    assert outcome.reasons == ("Nothing was sent, because moomoo was not allowed to send orders.",)
+    with pytest.raises(NotConnectedError):
         desk.sender.place(desk.draft())
     assert desk.book.sent == []
 

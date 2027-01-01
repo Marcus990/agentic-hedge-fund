@@ -2,7 +2,7 @@ from datetime import UTC, date, datetime, timedelta
 
 import pytest
 
-from hedgefund.market_days import closed_at, is_trading_day, next_close
+from hedgefund.market_days import closed_at, is_open, is_trading_day, last_close, next_close
 
 HOLIDAYS = {
     2027: "01-01 01-18 02-15 03-26 05-31 06-18 07-05 09-06 11-25 12-24",
@@ -58,3 +58,19 @@ def at_four_in_new_york(day: date) -> datetime:
 )
 def test_next_close(moment: datetime, close: datetime) -> None:
     assert next_close(moment) == close
+
+
+@pytest.mark.parametrize(
+    ("moment", "is_open_then", "closed"),
+    [
+        (datetime(2026, 1, 5, 14, 29, tzinfo=UTC), False, datetime(2026, 1, 2, 21, tzinfo=UTC)),
+        (datetime(2026, 1, 5, 14, 30, tzinfo=UTC), True, datetime(2026, 1, 2, 21, tzinfo=UTC)),
+        (datetime(2026, 1, 5, 21, 0, tzinfo=UTC), False, datetime(2026, 1, 5, 21, tzinfo=UTC)),
+        (datetime(2026, 1, 4, 16, 0, tzinfo=UTC), False, datetime(2026, 1, 2, 21, tzinfo=UTC)),
+    ],
+)
+def test_knows_when_the_market_is_open(
+    moment: datetime, is_open_then: bool, closed: datetime
+) -> None:
+    assert is_open(moment) is is_open_then
+    assert last_close(moment) == closed

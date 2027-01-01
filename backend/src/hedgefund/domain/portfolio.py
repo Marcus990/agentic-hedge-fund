@@ -34,6 +34,12 @@ class Holding(DomainModel):
     market_price: Money
     sector: str | None = None
     opened_at: UtcDatetime | None = None
+    free_quantity: Annotated[Decimal, Field(ge=0, allow_inf_nan=False)] | None = None
+    """Not yet promised to an open order to sell. None if that is not known to differ."""
+
+    @property
+    def sellable(self) -> Decimal:
+        return self.quantity if self.free_quantity is None else self.free_quantity
 
     @property
     def market_value(self) -> Decimal:
@@ -60,6 +66,12 @@ class PortfolioSnapshot(DomainModel):
     other_holdings: tuple[OtherHolding, ...] = ()
     reported_total: Annotated[Decimal, Field(allow_inf_nan=False)] | None = None
     """The broker's own total in US dollars, which also counts the other holdings."""
+    free_cash: Money | None = None
+    """Not yet promised to an open order to buy. None if that is not known to differ."""
+
+    @property
+    def spendable(self) -> Decimal:
+        return self.cash if self.free_cash is None else min(self.cash, self.free_cash)
 
     @model_validator(mode="after")
     def _symbols_are_unique(self) -> Self:

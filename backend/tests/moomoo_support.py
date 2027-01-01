@@ -142,7 +142,14 @@ class FakeOrderBook:
         number = f"N{len(self.sent)}"
         if self.keeps_orders:
             self.rows.append(
-                {"order_id": number, "order_status": "SUBMITTED", "remark": order["remark"]}
+                {
+                    "order_id": number,
+                    "order_status": "SUBMITTED",
+                    "code": order["code"],
+                    "side": order["side"],
+                    "remark": order["remark"],
+                    "updated_time": 1767621600000000,
+                }
             )
         return (self.reply or ok({"order_id": number}))(request)
 

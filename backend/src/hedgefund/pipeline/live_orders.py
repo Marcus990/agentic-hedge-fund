@@ -7,6 +7,7 @@ from uuid import UUID
 
 from hedgefund.approvals.execution import ExecutionReceipt, OrderRejectedError
 from hedgefund.broker.moomoo_orders import OrderRefusedError
+from hedgefund.broker.moomoo_session import NotConnectedError
 from hedgefund.clock import Clock, market_date
 from hedgefund.db.connection import survive_power_loss, transaction
 from hedgefund.db.live_sends import LiveSendRepository
@@ -19,6 +20,10 @@ class OutcomeUnknownError(RuntimeError):
 
 
 class OrderSender(Protocol):
+    def require_permission(self) -> None:
+        """Raise `NotConnectedError` if the owner has not allowed orders at the broker."""
+        ...
+
     def place(self, ticket: OrderTicket) -> str: ...
 
     def find(self, ticket_id: UUID, *, sent_at: datetime) -> str | None: ...
@@ -49,6 +54,10 @@ class LiveExecutor:
         return ExecutionReceipt(reference=number)
 
     def submit(self, ticket: OrderTicket) -> ExecutionReceipt:
+        try:
+            self._sender.require_permission()
+        except NotConnectedError as error:
+            raise OrderRejectedError(f"Nothing was sent, because {error}.") from error
         with transaction(self._connection):
             now = self._clock.now()
             if self._sends.sent_at(ticket.id) is not None:
