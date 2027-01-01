@@ -21,7 +21,7 @@ Dependencies point down this list. `domain` imports nothing else from the app.
 | `agents` | Prompts, model access, structured output and number checks |
 | `screener` | Pure functions that rank, filter and value the market |
 | `risk` | Pure functions that pass, resize or block |
-| `broker` | Account data and paper fills behind one interface |
+| `broker` | Account data and paper fills behind one interface, and the one module that can send a real order |
 | `scoring` | Pure functions that compare ideas with a benchmark |
 | `collectors` | One client per outside source, all producing facts |
 | `db` | Connections, migrations and repositories |

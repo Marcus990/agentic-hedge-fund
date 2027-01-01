@@ -90,7 +90,6 @@ def test_no_request_can_mention_a_trading_mode(backend: Backend) -> None:
         if "mode" in s.get("properties", {})
     }
     assert set(modes) == {"Account", "OrderView"}
-    assert modes["OrderView"]["const"] == "paper"
 
     def names(node: Any) -> set[str]:
         """Every schema that a request body reaches."""

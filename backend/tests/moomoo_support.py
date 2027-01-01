@@ -1,5 +1,6 @@
 """A stand-in for moomoo's cloud. It knows only the routes that read."""
 
+import json
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
@@ -116,3 +117,42 @@ class Owner:
     def answer(self) -> str:
         reply = {"code": "one-time", "state": self.page["state"]} | self._changes
         return f"/callback?{urlencode(reply)}"
+
+
+class FakeOrderBook:
+    """Takes and lists orders as moomoo documents it. Tests choose how an answer goes wrong."""
+
+    def __init__(self, moomoo: FakeMoomoo) -> None:
+        self.rows: list[dict[str, Any]] = []
+        self.sent: list[dict[str, str]] = []
+        self.reply: Answer | None = None
+        """Sent instead of the normal answer, after `keeps_orders` decided what happened."""
+        self.keeps_orders = True
+        self.is_visible = True
+        base = f"/api/v1.0/accounts/{ACCOUNT_NUMBER}"
+        moomoo.answers[f"{base}/orders"] = self._orders
+        moomoo.answers[f"{base}/orders_history"] = self._page
+
+    def _orders(self, request: httpx.Request) -> httpx.Response:
+        if request.method == "GET":
+            return ok({"orders": [], "page_flag": "", "completed": True})(request)
+        assert request.headers["authorization"] == "Bearer writes"
+        order = json.loads(request.content)
+        self.sent.append(order)
+        number = f"N{len(self.sent)}"
+        if self.keeps_orders:
+            self.rows.append(
+                {"order_id": number, "order_status": "SUBMITTED", "remark": order["remark"]}
+            )
+        return (self.reply or ok({"order_id": number}))(request)
+
+    def _page(self, request: httpx.Request) -> httpx.Response:
+        """One order a page, newest last."""
+        rows = self.rows if self.is_visible else []
+        at = int(request.url.params.get("page_flag", "0"))
+        page = {
+            "orders": rows[at : at + 1],
+            "page_flag": str(at + 1),
+            "completed": at + 1 >= len(rows),
+        }
+        return ok(page)(request)

@@ -52,10 +52,13 @@ class OrderRejectedError(Exception):
 
 
 class OrderExecutor(Protocol):
-    """A paper broker that treats the ticket id as an idempotency key."""
+    """A broker that treats the ticket id as an idempotency key."""
 
     def find(self, ticket_id: UUID) -> ExecutionReceipt | None:
-        """Return the receipt if this ticket was ever submitted."""
+        """Return the receipt if this ticket was ever submitted, and None if it was not.
+
+        If nobody can tell, raise an error, so that the order is not sent again.
+        """
         ...
 
     def submit(self, ticket: OrderTicket) -> ExecutionReceipt:
@@ -121,7 +124,10 @@ class ExecutionService:
 
     def _attempt(self, decision: TicketDecision) -> Execution:
         ticket_id = decision.ticket_id
-        receipt = self._executor.find(ticket_id)
+        try:
+            receipt = self._executor.find(ticket_id)
+        except OrderRejectedError as error:
+            return _rejected(ticket_id, error.reason)
         if receipt is None:
             ticket = self._tickets.get_ticket(ticket_id)
             if ticket is None or ticket.digest() != decision.digest:
