@@ -26,7 +26,7 @@ export interface Connection {
 }
 
 export interface ApiRequest<T> {
-  method: 'GET' | 'POST' | 'PUT' | 'DELETE';
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   path: string;
   /** Left out when the answer has no body. */
   response?: ZodType<T>;

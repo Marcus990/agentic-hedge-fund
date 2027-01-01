@@ -67,3 +67,38 @@ def test_every_screen_must_name_an_account_that_exists(
     client.params = {}  # type: ignore[assignment]
     for screen in ("today", "portfolio", "team", "trade-counts"):
         assert client.get(f"/v1/{screen}").status_code == HTTPStatus.UNPROCESSABLE_ENTITY
+
+
+def rename(client: TestClient, account_id: object, name: str) -> Any:
+    return client.patch(f"/v1/accounts/{account_id}", json={"name": name})
+
+
+def test_an_account_can_be_renamed(client: TestClient) -> None:
+    account = create(client).json()
+    renamed = rename(client, account["id"], " Long term ")
+    assert renamed.is_success
+    assert renamed.json() == {**account, "name": "Long term"}
+    assert renamed.json() in client.get("/v1/accounts").json()
+
+
+def test_only_the_capital_letters_of_a_name_can_change(client: TestClient) -> None:
+    assert rename(client, PRACTICE_ACCOUNT_ID, "PRACTICE").json()["name"] == "PRACTICE"
+
+
+def test_two_accounts_can_trade_names_one_at_a_time(client: TestClient) -> None:
+    other = create(client, "TFSA").json()["id"]
+    assert rename(client, other, "practice").json()["error"]["code"] == "account_name_taken"
+    assert rename(client, PRACTICE_ACCOUNT_ID, "FHSA").is_success
+    assert rename(client, other, "Practice").is_success
+    assert [item["name"] for item in client.get("/v1/accounts").json()] == ["FHSA", "Practice"]
+
+
+def test_an_account_that_does_not_exist_cannot_be_renamed(client: TestClient) -> None:
+    refused = rename(client, uuid4(), "Anything")
+    assert refused.status_code == HTTPStatus.NOT_FOUND
+    assert refused.json()["error"]["code"] == "account_not_found"
+
+
+@pytest.mark.parametrize("name", ["", "  ", "two\nlines", "x" * 41])
+def test_a_bad_name_is_refused(client: TestClient, name: str) -> None:
+    assert rename(client, PRACTICE_ACCOUNT_ID, name).status_code == 422

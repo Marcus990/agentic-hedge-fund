@@ -237,6 +237,7 @@ are rejected for good. It cannot recall an order that the broker already has.
 |---|---|
 | `GET /v1/accounts` | Every account, oldest first, with its `mode` |
 | `POST /v1/accounts` | Open a practice account with `{"name": "…", "starting_cash": "10000"}` |
+| `PATCH /v1/accounts/{id}` | Rename it with `{"name": "…"}` |
 | `GET /v1/accounts/moomoo` | Real accounts at moomoo, by their last digits |
 | `POST /v1/accounts/moomoo` | Show one of them with `{"name": "…", "ending": "1234"}` |
 

@@ -3,6 +3,7 @@
 from decimal import Decimal
 from http import HTTPStatus
 from typing import Annotated
+from uuid import UUID
 
 from fastapi import APIRouter
 from pydantic import Field
@@ -24,6 +25,10 @@ class LiveAccountRequest(RequestBody):
     name: AccountName
     ending: Annotated[str, Field(pattern=r"^\d{1,4}$")]
     """The last digits of the moomoo account, from the list of them."""
+
+
+class AccountNameRequest(RequestBody):
+    name: AccountName
 
 
 class BrokerAccountView(ResponseBody):
@@ -78,3 +83,14 @@ def connect_moomoo_account(
 ) -> Account:
     """Show a real account. Orders stay off until the owner turns them on with a signature."""
     return needs.accounts.connect_live(body.name, body.ending, needs.broker.accounts())
+
+
+@router.patch("/{account_id}")
+def rename_account(
+    account_id: UUID,
+    body: AccountNameRequest,
+    needs: Needs,
+    device: CurrentDevice,  # noqa: ARG001 - only a paired phone may do this
+) -> Account:
+    """Change the name that the app shows."""
+    return needs.accounts.rename(account_id, body.name)

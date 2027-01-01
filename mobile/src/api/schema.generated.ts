@@ -12,6 +12,11 @@ export const Account = z.object({
 });
 export type Account = z.infer<typeof Account>;
 
+export const AccountNameRequest = z.object({
+  name: z.string().min(1).max(40).regex(new RegExp('^[^\\x00-\\x1f]*$')),
+});
+export type AccountNameRequest = z.infer<typeof AccountNameRequest>;
+
 export const ActivityKind = z.enum([
   'order_approved',
   'order_skipped',

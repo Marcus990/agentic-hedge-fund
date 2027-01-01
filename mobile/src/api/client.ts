@@ -41,6 +41,14 @@ export function createClient(fetch: Fetch, connection: Connection) {
         response: schema.Account,
       }),
 
+    renameAccount: (id: string, name: string) =>
+      call({
+        method: 'PATCH',
+        path: `/v1/accounts/${encodeURIComponent(id)}`,
+        body: { name } satisfies schema.AccountNameRequest,
+        response: schema.Account,
+      }),
+
     moomooAccounts: () =>
       call({
         method: 'GET',
