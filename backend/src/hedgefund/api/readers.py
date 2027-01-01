@@ -6,6 +6,7 @@ from decimal import Decimal
 from typing import Protocol
 from uuid import UUID
 
+from hedgefund.broker.moomoo_cloud import BrokerAccount
 from hedgefund.domain.base import DomainModel, NonEmptyStr
 from hedgefund.domain.portfolio import OrderTicket, PortfolioSnapshot
 from hedgefund.domain.records import RunReport
@@ -39,6 +40,12 @@ class ResearchReader(Protocol):
 class RunReader(Protocol):
     def latest(self) -> RunReport | None:
         """The latest daily run, which may still be going."""
+        ...
+
+
+class BrokerDirectory(Protocol):
+    def accounts(self) -> Sequence[BrokerAccount]:
+        """The owner's accounts at the broker, or `AccountDataError`."""
         ...
 
 

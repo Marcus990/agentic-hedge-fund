@@ -11,6 +11,8 @@ from pydantic import BaseModel
 from starlette.exceptions import HTTPException
 
 from hedgefund.approvals.refusals import Refusal, RefusedError
+from hedgefund.broker.base import AccountDataError
+from hedgefund.broker.moomoo_session import NotConnectedError
 
 logger = logging.getLogger(__name__)
 
@@ -96,6 +98,18 @@ REFUSALS: dict[Refusal, tuple[HTTPStatus, str]] = {
         HTTPStatus.CONFLICT,
         "Another account already has this name. Choose a different one.",
     ),
+    Refusal.BROKER_ACCOUNT_NOT_FOUND: (
+        HTTPStatus.NOT_FOUND,
+        "moomoo no longer shows this account. Look at the list again.",
+    ),
+    Refusal.BROKER_ACCOUNT_TAKEN: (
+        HTTPStatus.CONFLICT,
+        "This moomoo account is already connected.",
+    ),
+    Refusal.ACCOUNT_IS_READ_ONLY: (
+        HTTPStatus.CONFLICT,
+        "This account can only be read here. Use moomoo to change it.",
+    ),
     Refusal.TOO_MANY_ACCOUNTS: (HTTPStatus.CONFLICT, "You already have the most accounts allowed."),
     Refusal.KILL_SWITCH_ON: (
         HTTPStatus.CONFLICT,
@@ -124,6 +138,24 @@ def install_error_handlers(app: FastAPI) -> None:
     def refused(_: Request, error: RefusedError) -> JSONResponse:
         status, message = REFUSALS[error.refusal]
         return _respond(status, error.refusal.value, message)
+
+    @app.exception_handler(NotConnectedError)
+    def not_connected(_: Request, error: NotConnectedError) -> JSONResponse:
+        logger.warning("moomoo needs a sign-in: %s", error)
+        return _respond(
+            HTTPStatus.SERVICE_UNAVAILABLE,
+            "broker_not_connected",
+            "moomoo is not connected. Run connect-moomoo on your Mac and sign in.",
+        )
+
+    @app.exception_handler(AccountDataError)
+    def no_account_data(_: Request, error: AccountDataError) -> JSONResponse:
+        logger.warning("the broker's account cannot be read: %s", error)
+        return _respond(
+            HTTPStatus.SERVICE_UNAVAILABLE,
+            "broker_unavailable",
+            "moomoo did not give your account figures. Try again in a minute.",
+        )
 
     @app.exception_handler(RequestValidationError)
     def invalid(_: Request, error: RequestValidationError) -> JSONResponse:

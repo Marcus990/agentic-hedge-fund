@@ -84,6 +84,14 @@ export type AgentRecord = z.infer<typeof AgentRecord>;
 export const AssetKind = z.enum(['stock', 'etf']);
 export type AssetKind = z.infer<typeof AssetKind>;
 
+export const BrokerAccountView = z.object({
+  name: z.string(),
+  ending: z.string(),
+  is_cash: z.boolean(),
+  connected_as: z.union([z.string(), z.null()]),
+});
+export type BrokerAccountView = z.infer<typeof BrokerAccountView>;
+
 export const Catalyst = z.object({
   description: z.string().min(1),
   expected_on: z.union([z.iso.date(), z.null()]),
@@ -279,6 +287,12 @@ export const KillSwitchView = z.object({
 });
 export type KillSwitchView = z.infer<typeof KillSwitchView>;
 
+export const LiveAccountRequest = z.object({
+  name: z.string().min(1).max(40).regex(new RegExp('^[^\\x00-\\x1f]*$')),
+  ending: z.string().regex(new RegExp('^\\d{1,4}$')),
+});
+export type LiveAccountRequest = z.infer<typeof LiveAccountRequest>;
+
 export const OrderChallengeView = z.object({
   purpose: z.string(),
   nonce: z.string(),
@@ -290,6 +304,15 @@ export const OrderChallengeView = z.object({
   notional: z.string(),
 });
 export type OrderChallengeView = z.infer<typeof OrderChallengeView>;
+
+export const OtherHoldingView = z.object({
+  name: z.string(),
+  code: z.string(),
+  quantity: z.string(),
+  currency: z.string(),
+  market_value: z.union([z.string(), z.null()]),
+});
+export type OtherHoldingView = z.infer<typeof OtherHoldingView>;
 
 export const PairingRequest = z.object({
   code: z.string(),
@@ -330,6 +353,8 @@ export const PortfolioView = z.object({
   total_value: z.string(),
   unrealized_gain: z.string(),
   holdings: z.array(HoldingView),
+  other_holdings: z.array(OtherHoldingView),
+  can_sell: z.boolean(),
 });
 export type PortfolioView = z.infer<typeof PortfolioView>;
 

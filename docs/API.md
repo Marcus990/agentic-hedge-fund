@@ -230,13 +230,24 @@ are rejected for good. It cannot recall an order that the broker already has.
 |---|---|
 | `GET /v1/accounts` | Every account, oldest first, with its `mode` |
 | `POST /v1/accounts` | Open a practice account with `{"name": "…", "starting_cash": "10000"}` |
+| `GET /v1/accounts/moomoo` | Real accounts at moomoo, by their last digits |
+| `POST /v1/accounts/moomoo` | Show one of them with `{"name": "…", "ending": "1234"}` |
 
 Each account has its own orders, cash and holdings. Every route about today's ideas,
 the portfolio, results, trade counts or a position needs `?account_id=`. There is no
 default, so nothing lands in the wrong account. An order names its own account, and
 that is part of what the phone signs.
 
-Errors are `account_not_found` (404), `account_name_taken` and `too_many_accounts` (409).
+An account with the mode `live` holds real money and can **only be read**. Its figures
+come from moomoo at each request. Selling or closing in it is refused with
+`account_is_read_only` (409). In the portfolio, `can_sell` is `false`, `total_value` is
+moomoo's own total in US dollars, and `other_holdings` lists what the rules cannot judge,
+such as Canadian stocks. Whole account numbers never leave the Mac.
+
+Errors are `account_not_found` and `broker_account_not_found` (404), and
+`account_name_taken`, `too_many_accounts` and `broker_account_taken` (409).
+`broker_not_connected` (503) needs a new sign-in on the Mac, and `broker_unavailable`
+(503) passes by itself.
 
 ## Screens
 

@@ -39,6 +39,20 @@ export function createClient(fetch: Fetch, connection: Connection) {
         response: schema.Account,
       }),
 
+    moomooAccounts: () =>
+      call({
+        method: 'GET',
+        path: '/v1/accounts/moomoo',
+        response: z.array(schema.BrokerAccountView),
+      }),
+    connectMoomooAccount: (name: string, ending: string) =>
+      call({
+        method: 'POST',
+        path: '/v1/accounts/moomoo',
+        body: { name, ending } satisfies schema.LiveAccountRequest,
+        response: schema.Account,
+      }),
+
     ticket: (id: string) =>
       call({ method: 'GET', path: ticketPath(id), response: schema.TicketView }),
     challengeTicket: (id: string) =>

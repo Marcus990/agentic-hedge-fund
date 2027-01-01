@@ -20,6 +20,7 @@ from hedgefund.approvals.closing import SilentPosition
 from hedgefund.approvals.encoding import encode_base64url
 from hedgefund.approvals.execution import ExecutionReceipt, RiskVerdict
 from hedgefund.approvals.selling import PlannedSale
+from hedgefund.broker.moomoo_cloud import BrokerAccount
 from hedgefund.db.connection import connect
 from hedgefund.db.orders import PositionClosure
 from hedgefund.domain.accounts import PRACTICE_ACCOUNT_ID, Account
@@ -253,6 +254,13 @@ class FakePerformance:
         )
 
 
+class NoBrokerAccounts:
+    """`test_live_accounts.py` uses the real connection instead."""
+
+    def accounts(self) -> tuple[BrokerAccount, ...]:
+        return ()
+
+
 @dataclass
 class Backend:
     """Opens a fresh connection per request, as the real composition must."""
@@ -287,5 +295,6 @@ class Backend:
                 research=self.research,
                 runs=self.runs,
                 open_desk=self.open_desk,
+                broker=NoBrokerAccounts(),
                 performance=self.performance,
             )

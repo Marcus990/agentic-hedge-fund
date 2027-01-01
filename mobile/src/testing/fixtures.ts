@@ -167,6 +167,8 @@ export const portfolio: PortfolioView = {
   total_value: '616',
   unrealized_gain: '156',
   holdings: [holding],
+  other_holdings: [],
+  can_sell: true,
 };
 
 export const today = {

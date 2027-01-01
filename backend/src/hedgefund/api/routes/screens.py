@@ -26,6 +26,7 @@ router = APIRouter()
 
 TODAY = timedelta(hours=24)
 _MAX_PAGE = 50
+_ONLY_READ = "Orders are not possible in this account. It only shows what moomoo holds."
 _MAX_ROW_ID = 2**63 - 1
 
 PageSize = Annotated[int, Query(ge=1, le=_MAX_PAGE)]
@@ -86,12 +87,26 @@ class HoldingView(ResponseBody):
     """No order can sell it, but the owner can close it at what the company paid."""
 
 
+class OtherHoldingView(ResponseBody):
+    """Shown only. The rules and the agents do not use it."""
+
+    name: str
+    code: str
+    quantity: PlainDecimal
+    currency: str
+    market_value: PlainDecimal | None
+    """In `currency`, not in US dollars."""
+
+
 class PortfolioView(ResponseBody):
     as_of: UtcDatetime
     cash: PlainDecimal
     total_value: PlainDecimal
     unrealized_gain: PlainDecimal
     holdings: tuple[HoldingView, ...]
+    other_holdings: tuple[OtherHoldingView, ...]
+    can_sell: bool
+    """Whether an order to sell can be prepared here."""
 
 
 class SourceView(ResponseBody):
@@ -160,7 +175,7 @@ def today(needs: Needs, desk: ChosenDesk) -> TodayView:
     for pitch in needs.research.latest_pitches(_MAX_PAGE):
         # An idea from before the account existed was never judged for it.
         if pitch.created_at >= max(since, desk.account.created_at) and pitch.id not in seen:
-            reasons = tuple(needs.research.block_reasons(desk.account.id, pitch.id))
+            reasons = _blocked(needs, desk, pitch)
             idea = Idea(pitch=pitch, ticket=None, blocked_because=reasons)
             ideas.append((pitch.created_at, idea))
     ideas.sort(key=lambda dated: dated[0], reverse=True)
@@ -192,6 +207,8 @@ def portfolio(needs: Needs, desk: ChosenDesk) -> PortfolioView:
             "The Mac has no account data yet.",
         )
     total = snapshot.total_value
+    if snapshot.reported_total is not None:
+        total = snapshot.reported_total
     reviews = desk.orders.reviews(snapshot)
     return PortfolioView(
         as_of=snapshot.as_of,
@@ -204,10 +221,15 @@ def portfolio(needs: Needs, desk: ChosenDesk) -> PortfolioView:
                 total,
                 reviews.get(holding.symbol, ()),
                 name=needs.listings.company_name(holding.symbol),
-                stopped_trading=desk.positions.silent_position(holding.symbol) is not None,
+                stopped_trading=desk.positions is not None
+                and desk.positions.silent_position(holding.symbol) is not None,
             )
             for holding in snapshot.holdings
         ),
+        other_holdings=tuple(
+            OtherHoldingView(**other.model_dump()) for other in snapshot.other_holdings
+        ),
+        can_sell=desk.sales is not None,
     )
 
 
@@ -247,8 +269,14 @@ def _pitch_view(needs: Dependencies, desk: AccountDesk, pitch: Pitch) -> PitchVi
         scorecards=scorecards,
         skeptic_memo=memo,
         sources=_sources(needs.facts, cited),
-        blocked_because=tuple(needs.research.block_reasons(desk.account.id, pitch.id)),
+        blocked_because=_blocked(needs, desk, pitch),
     )
+
+
+def _blocked(needs: Dependencies, desk: AccountDesk, pitch: Pitch) -> tuple[str, ...]:
+    if desk.sales is None:
+        return (_ONLY_READ,)
+    return tuple(needs.research.block_reasons(desk.account.id, pitch.id))
 
 
 def _sources(facts: FactRepository, fact_ids: Iterable[str]) -> tuple[SourceView, ...]:

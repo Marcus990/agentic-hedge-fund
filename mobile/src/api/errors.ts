@@ -1,5 +1,7 @@
 /** Codes the app reacts to. Any other code is shown with the server's own message. */
 export type KnownCode =
+  | 'broker_not_connected'
+  | 'broker_unavailable'
   | 'challenge_expired'
   | 'challenge_mismatch'
   | 'challenge_not_found'

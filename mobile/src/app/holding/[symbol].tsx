@@ -33,11 +33,11 @@ export default function HoldingScreen() {
     >
       <SessionNotice />
       <ResourceView resource={resource}>
-        {() =>
+        {({ can_sell: canSell }) =>
           holding === undefined ? (
             <AppText tone="muted">You do not hold {symbol}.</AppText>
           ) : (
-            <Holding holding={holding} />
+            <Holding holding={holding} canSell={canSell} />
           )
         }
       </ResourceView>
@@ -45,7 +45,7 @@ export default function HoldingScreen() {
   );
 }
 
-function Holding({ holding }: { holding: HoldingView }) {
+function Holding({ holding, canSell }: { holding: HoldingView; canSell: boolean }) {
   const { symbol } = holding;
   return (
     <>
@@ -74,7 +74,11 @@ function Holding({ holding }: { holding: HoldingView }) {
         <DetailRow label="Average price paid" value={money(holding.average_cost)} />
         <DetailRow label="Latest price" value={money(holding.market_price)} />
       </Card>
-      {holding.stopped_trading ? (
+      {!canSell ? (
+        <AppText variant="small" tone="muted">
+          To sell it, use the moomoo app.
+        </AppText>
+      ) : holding.stopped_trading ? (
         <Button
           label={`Close ${symbol}…`}
           kind="secondary"

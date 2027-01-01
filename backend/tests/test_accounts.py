@@ -6,6 +6,8 @@ from uuid import UUID, uuid4
 import pytest
 from pydantic import ValidationError
 
+from agent_desk import FixedClock
+from hedgefund.config import Settings
 from hedgefund.db.accounts import AccountRepository, DuplicateAccountNameError
 from hedgefund.db.connection import connect, transaction
 from hedgefund.db.migrate import load_migrations, migrate
@@ -18,6 +20,7 @@ from hedgefund.db.orders import (
 )
 from hedgefund.domain.accounts import PRACTICE_ACCOUNT_ID, Account, AccountMode
 from hedgefund.domain.portfolio import OrderSide, OrderTicket
+from hedgefund.pipeline.desks import Desks, UnknownAccountError
 
 
 def add_account(
@@ -166,3 +169,29 @@ def test_earlier_records_move_to_the_practice_account(now: datetime) -> None:
     assert practice.positions(now + timedelta(hours=1))["ACME"].quantity == 6
     assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
     connection.close()
+
+
+def test_a_real_account_is_linked_once_and_for_good(
+    database: sqlite3.Connection, now: datetime
+) -> None:
+    repository = AccountRepository(database)
+    real = add_account(database, now, "TFSA", AccountMode.LIVE)
+    other = add_account(database, now, "Other", AccountMode.LIVE)
+    assert repository.linked_to(real.id) is None
+    repository.link(real.id, "123", now)
+    assert repository.linked_to(real.id) == "123"
+    assert repository.find_link("123") == real
+    assert repository.find_link("456") is None
+    for account_id, number in ((real.id, "456"), (other.id, "123"), (PRACTICE_ACCOUNT_ID, "789")):
+        with pytest.raises(sqlite3.IntegrityError):
+            repository.link(account_id, number, now)
+    with pytest.raises(sqlite3.IntegrityError):
+        database.execute("UPDATE broker_links SET broker_account_id = '456'")
+
+
+def test_a_real_account_has_no_desk_for_orders(database: sqlite3.Connection, now: datetime) -> None:
+    real = add_account(database, now, "TFSA", AccountMode.LIVE)
+    desks = Desks(database, FixedClock(now), Settings(_env_file=None))
+    assert [desk.account.id for desk in desks.all()] == [PRACTICE_ACCOUNT_ID]
+    with pytest.raises(UnknownAccountError):
+        desks.of(real.id)

@@ -1,13 +1,16 @@
 import { router } from 'expo-router';
 
-import type { HoldingView } from '@/api';
+import type { HoldingView, PortfolioView } from '@/api';
 import { AppText, List, ListRow, Section } from '@/components';
 import { gain, money, quantity } from '@/format';
 
-export function Holdings({ holdings }: { holdings: readonly HoldingView[] }) {
+export function Holdings({ portfolio }: { portfolio: PortfolioView }) {
+  const { holdings, other_holdings: others } = portfolio;
   return (
     <Section title="Holdings">
-      {holdings.length === 0 && <AppText tone="muted">Nothing yet. It is all in cash.</AppText>}
+      {holdings.length + others.length === 0 && (
+        <AppText tone="muted">Nothing yet. It is all in cash.</AppText>
+      )}
       <List>
         {holdings.map((holding) => (
           <ListRow
@@ -21,6 +24,16 @@ export function Holdings({ holdings }: { holdings: readonly HoldingView[] }) {
             onPress={() =>
               router.push({ pathname: '/holding/[symbol]', params: { symbol: holding.symbol } })
             }
+          />
+        ))}
+        {others.map((other, index) => (
+          <ListRow
+            key={`${other.code}-${index}`}
+            title={other.name}
+            detail={`${quantity(other.quantity)} · not used by the team`}
+            {...(other.market_value !== null && {
+              value: `${quantity(other.market_value)} ${other.currency}`,
+            })}
           />
         ))}
       </List>
