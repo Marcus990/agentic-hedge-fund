@@ -19,6 +19,7 @@ from hedgefund.collectors.sec.events import read_report
 from hedgefund.collectors.sec.fundamentals import fundamental_facts, fundamentals_as_of
 from hedgefund.collectors.sec.insiders import ClusterRule, cluster_facts, find_clusters
 from hedgefund.collectors.sec.xbrl import Observation, Period
+from hedgefund.collectors.sec.yearly import yearly_results
 from hedgefund.collectors.trends.signals import MEASURES, TrendMeasure
 from hedgefund.creators.attention import CrowdingWarning, call_fact, crowding_fact
 from hedgefund.db.calendar import DateChange, EarningsDate, NextReport
@@ -88,6 +89,16 @@ def test_fundamentals_analyst_reads_company_figures(now: datetime) -> None:
     assets = Observation("Assets", Period(DAY, DAY), Decimal(100), DAY)
     facts = fundamental_facts(ACME, fundamentals_as_of([assets], now), now)
     assert kinds(ROLES[AgentRole.FUNDAMENTALS], facts, now) == {EvidenceKind.FUNDAMENTALS}
+
+
+@pytest.mark.parametrize("role", [ROLES[AgentRole.FUNDAMENTALS], SKEPTIC], ids=lambda r: r.agent)
+def test_past_years_can_back_evidence(role: RoleDefinition, now: datetime) -> None:
+    year = Period(date(2024, 10, 1), date(2025, 9, 30))
+    revenue = Observation("Revenues", year, Decimal(100), DAY, in_annual_report=True)
+    [results] = yearly_results([revenue], now)
+    facts = fundamental_facts(ACME, results, now)
+    assert [fact.metric for fact in facts] == ["fundamentals.yearly.revenue"]
+    assert kinds(role, facts, now) == {EvidenceKind.FUNDAMENTALS}
 
 
 def test_filings_analyst_reads_insider_clusters(now: datetime) -> None:

@@ -14,7 +14,8 @@ from hedgefund.collectors.sec.client import DATA, SecClient, SecFormatError, pub
 from hedgefund.collectors.sec.companies import Company
 from hedgefund.collectors.sec.metrics import METRIC_RULES
 
-_PERIODIC_FORMS = frozenset({"10-K", "10-Q", "10-KT", "10-QT", "20-F", "40-F"})
+_ANNUAL_FORMS = frozenset({"10-K", "10-KT", "20-F", "40-F"})
+_PERIODIC_FORMS = _ANNUAL_FORMS | {"10-Q", "10-QT"}
 _UNITS = {
     tag: rule.unit
     for rule in METRIC_RULES.values()
@@ -41,6 +42,8 @@ class Observation:
     period: Period
     value: Decimal
     filed: date
+    in_annual_report: bool = False
+    """Some quarterly reports also give twelve-month totals, which are not fiscal years."""
 
 
 @dataclass(frozen=True)
@@ -95,10 +98,16 @@ def fetch_observations(client: SecClient, company: Company) -> tuple[Observation
     if document.cik != company.cik:
         raise SecFormatError(f"{url} describes a different company")
     return tuple(
-        Observation(tag, Period(entry.start or entry.end, entry.end), entry.val, entry.filed)
+        Observation(
+            tag,
+            Period(entry.start or entry.end, entry.end),
+            entry.val,
+            entry.filed,
+            in_annual_report=form in _ANNUAL_FORMS,
+        )
         for tag, concept in concepts.items()
         for entry in concept.units.get(_UNITS[tag], [])
-        if entry.form.removesuffix("/A") in _PERIODIC_FORMS
+        if (form := entry.form.removesuffix("/A")) in _PERIODIC_FORMS
         # A period cannot be reported before it ends, so this is a mistyped date.
         and entry.end <= entry.filed
     )
