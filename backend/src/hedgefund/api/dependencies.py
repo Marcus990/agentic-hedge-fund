@@ -12,7 +12,13 @@ from fastapi import Depends, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from hedgefund.api.errors import ApiError
-from hedgefund.api.readers import OrderReader, PerformanceReader, ResearchReader, RunReader
+from hedgefund.api.readers import (
+    BrokerDirectory,
+    OrderReader,
+    PerformanceReader,
+    ResearchReader,
+    RunReader,
+)
 from hedgefund.approvals.accounts import AccountService
 from hedgefund.approvals.closing import ClosingService, PositionBook
 from hedgefund.approvals.execution import (
@@ -24,6 +30,7 @@ from hedgefund.approvals.execution import (
 from hedgefund.approvals.kill_switch import KillSwitch
 from hedgefund.approvals.pairing import PairingService
 from hedgefund.approvals.preferences import PreferencesService
+from hedgefund.approvals.refusals import Refusal, RefusedError
 from hedgefund.approvals.selling import SalesDesk, SellingService
 from hedgefund.approvals.service import ApprovalService
 from hedgefund.clock import Clock
@@ -40,8 +47,10 @@ class AccountDesk:
 
     account: Account
     orders: OrderReader
-    positions: PositionBook
-    sales: SalesDesk
+    positions: PositionBook | None
+    """None for an account that only the broker can correct."""
+    sales: SalesDesk | None
+    """None for an account that can only be read."""
 
 
 @dataclass(frozen=True)
@@ -57,6 +66,7 @@ class Dependencies:
     runs: RunReader
     performance: PerformanceReader
     open_desk: Callable[[Account], AccountDesk]
+    broker: BrokerDirectory
 
     @property
     def pairing(self) -> PairingService:
@@ -79,9 +89,13 @@ class Dependencies:
         return AccountService(self.connection, self.clock)
 
     def closing(self, desk: AccountDesk) -> ClosingService:
+        if desk.positions is None:
+            raise RefusedError(Refusal.ACCOUNT_IS_READ_ONLY)
         return ClosingService(self.connection, self.clock, desk.positions)
 
     def selling(self, desk: AccountDesk) -> SellingService:
+        if desk.sales is None:
+            raise RefusedError(Refusal.ACCOUNT_IS_READ_ONLY)
         return SellingService(self.connection, self.clock, desk.sales, self.approvals)
 
     @property

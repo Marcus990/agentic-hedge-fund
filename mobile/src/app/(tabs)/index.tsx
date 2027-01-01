@@ -33,9 +33,13 @@ export default function HomeScreen() {
       <SessionNotice />
       <AccountSwitch />
       <ResourceView resource={resource}>
-        {({ today: { ideas, kill_switch_is_on: isStopped, latest_run: run }, portfolio }) => (
+        {({
+          today: { ideas, kill_switch_is_on: isStopped, latest_run: run },
+          portfolio,
+          problem,
+        }) => (
           <>
-            <Balance portfolio={portfolio} loadedAt={resource.loadedAt} />
+            <Balance portfolio={portfolio} loadedAt={resource.loadedAt} problem={problem} />
             {isStopped && (
               <Notice tone="caution" title="The kill switch is on">
                 Nothing can be approved or sent. Turn it off in Settings.
@@ -45,7 +49,7 @@ export default function HomeScreen() {
               <IdeaCard key={idea.ticket?.order.id ?? idea.pitch?.id} idea={idea} />
             ))}
             <RunStatus run={run} hasIdeas={ideas.length > 0} />
-            {portfolio !== null && <Holdings holdings={portfolio.holdings} />}
+            {portfolio !== null && <Holdings portfolio={portfolio} />}
           </>
         )}
       </ResourceView>

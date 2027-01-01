@@ -9,12 +9,13 @@ from hedgefund.config import Settings
 from hedgefund.db.accounts import AccountRepository
 from hedgefund.db.orders import TicketRepository
 from hedgefund.db.research import ResearchRepository
+from hedgefund.domain.accounts import AccountMode
 from hedgefund.domain.portfolio import OrderTicket
 from hedgefund.pipeline.desk import MarketView, PaperDesk
 
 
 class UnknownAccountError(LookupError):
-    """There is no account with this id."""
+    """There is no paper account with this id."""
 
 
 class Desks:
@@ -36,11 +37,16 @@ class Desks:
         self.research = ResearchRepository(connection)
 
     def all(self) -> tuple[PaperDesk, ...]:
-        return tuple(self.of(account.id) for account in self._accounts.all())
+        """Every paper account. A real one can only be looked at."""
+        return tuple(
+            self.of(account.id)
+            for account in self._accounts.all()
+            if account.mode is AccountMode.PAPER
+        )
 
     def of(self, account_id: UUID) -> PaperDesk:
         account = self._accounts.get(account_id)
-        if account is None:
+        if account is None or account.mode is not AccountMode.PAPER:
             raise UnknownAccountError(account_id)
         return PaperDesk(
             self._connection, self._clock, self._settings, self._market, account=account

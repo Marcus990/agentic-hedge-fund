@@ -305,6 +305,112 @@
         ]
       }
     },
+    "/v1/accounts/moomoo": {
+      "get": {
+        "tags": [
+          "accounts"
+        ],
+        "summary": "Moomoo Accounts",
+        "description": "Real accounts that can be connected, after a sign-in on the Mac.",
+        "operationId": "moomoo_accounts_v1_accounts_moomoo_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/BrokerAccountView"
+                  },
+                  "type": "array",
+                  "title": "Response Moomoo Accounts V1 Accounts Moomoo Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "accounts"
+        ],
+        "summary": "Connect Moomoo Account",
+        "description": "Show a real account. It can only be read: no order can be made in it.",
+        "operationId": "connect_moomoo_account_v1_accounts_moomoo_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LiveAccountRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Account"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/v1/tickets/{ticket_id}": {
       "get": {
         "tags": [
@@ -1746,6 +1852,42 @@
         ],
         "title": "AssetKind"
       },
+      "BrokerAccountView": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "ending": {
+            "type": "string",
+            "title": "Ending"
+          },
+          "is_cash": {
+            "type": "boolean",
+            "title": "Is Cash"
+          },
+          "connected_as": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Connected As"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "ending",
+          "is_cash",
+          "connected_as"
+        ],
+        "title": "BrokerAccountView",
+        "description": "A real account at moomoo. Its whole number never leaves the Mac."
+      },
       "Catalyst": {
         "properties": {
           "description": {
@@ -2271,6 +2413,29 @@
         ],
         "title": "KillSwitchView"
       },
+      "LiveAccountRequest": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 40,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1f]*$",
+            "title": "Name"
+          },
+          "ending": {
+            "type": "string",
+            "pattern": "^\\d{1,4}$",
+            "title": "Ending"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "ending"
+        ],
+        "title": "LiveAccountRequest"
+      },
       "OrderChallengeView": {
         "properties": {
           "purpose": {
@@ -2401,6 +2566,47 @@
         ],
         "title": "OrderView",
         "description": "A ticket written exactly as its digest reads it, so the phone can check it."
+      },
+      "OtherHoldingView": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "quantity": {
+            "type": "string",
+            "title": "Quantity"
+          },
+          "currency": {
+            "type": "string",
+            "title": "Currency"
+          },
+          "market_value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Market Value"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "code",
+          "quantity",
+          "currency",
+          "market_value"
+        ],
+        "title": "OtherHoldingView",
+        "description": "Shown only. The rules and the agents do not use it."
       },
       "PairingRequest": {
         "properties": {
@@ -2666,6 +2872,17 @@
             },
             "type": "array",
             "title": "Holdings"
+          },
+          "other_holdings": {
+            "items": {
+              "$ref": "#/components/schemas/OtherHoldingView"
+            },
+            "type": "array",
+            "title": "Other Holdings"
+          },
+          "can_sell": {
+            "type": "boolean",
+            "title": "Can Sell"
           }
         },
         "type": "object",
@@ -2674,7 +2891,9 @@
           "cash",
           "total_value",
           "unrealized_gain",
-          "holdings"
+          "holdings",
+          "other_holdings",
+          "can_sell"
         ],
         "title": "PortfolioView"
       },

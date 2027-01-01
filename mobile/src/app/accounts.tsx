@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { useAccount } from '@/accounts';
 import type { Account } from '@/api';
 import { List, ListRow, ResourceView, Screen, Section, SessionNotice } from '@/components';
+import { MoomooAccounts } from '@/features/accounts/MoomooAccounts';
 import { NewPaperAccount } from '@/features/accounts/NewPaperAccount';
 import { useResource } from '@/hooks/use-resource';
 import { usePairedSession } from '@/session';
@@ -33,6 +34,9 @@ export default function AccountsScreen() {
           </List>
         )}
       </ResourceView>
+      <Section title="Your real accounts at moomoo">
+        <MoomooAccounts onConnected={open} />
+      </Section>
       <Section title="New practice account">
         <NewPaperAccount onCreated={open} />
       </Section>

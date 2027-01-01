@@ -19,6 +19,15 @@ const OTHER: Account = {
   mode: 'paper',
   created_at: '2026-01-05T14:00:00Z',
 };
+const REAL: Account = {
+  id: '33333333-3333-4333-8333-333333333333',
+  name: 'TFSA',
+  mode: 'live',
+  created_at: '2026-01-05T14:00:00Z',
+};
+const MOOMOO = 'GET /v1/accounts/moomoo';
+const CONNECT = 'POST /v1/accounts/moomoo';
+const found = { name: 'My account', ending: '6543', is_cash: true, connected_as: null };
 const CREATE = 'POST /v1/accounts';
 const press = async (name: string | RegExp) =>
   userEvent.press(await screen.findByRole('button', { name }));
@@ -32,7 +41,30 @@ beforeEach(async () => {
     .on(`GET /v1/portfolio?account_id=${OTHER.id}`, {
       body: { ...portfolio, total_value: '5000', cash: '5000', holdings: [] },
     })
-    .on('GET /v1/accounts', { body: [PRACTICE, OTHER] });
+    .on('GET /v1/accounts', { body: [PRACTICE, OTHER] })
+    .on(MOOMOO, { body: [found] })
+    .on(`GET /v1/today?account_id=${REAL.id}`, {
+      body: {
+        ...today,
+        ideas: [{ ...today.ideas[0], ticket: null, blocked_because: ['It only shows.'] }],
+      },
+    })
+    .on(`GET /v1/portfolio?account_id=${REAL.id}`, {
+      body: {
+        ...portfolio,
+        total_value: '2500.25',
+        can_sell: false,
+        other_holdings: [
+          {
+            name: 'Shopify',
+            code: 'CA.SHOP',
+            quantity: '3',
+            currency: 'CAD',
+            market_value: '450',
+          },
+        ],
+      },
+    });
   await renderRouter('./src/app');
   await press('Account: Practice');
 });
@@ -78,4 +110,37 @@ test('shows why the Mac refused a name', async () => {
   await userEvent.type(await screen.findByLabelText('Name'), 'Practice');
   await press('Create account');
   expect(await screen.findByText('This name is taken.')).toBeOnTheScreen();
+});
+
+test('a real account is marked as real money and cannot be traded', async () => {
+  let sent: unknown;
+  mockServices.mac.on(CONNECT, ({ body }) => {
+    sent = body;
+    return { status: 201, body: REAL };
+  });
+  await press('Show this account');
+  expect(await screen.findByText('US$2,500.25')).toBeOnTheScreen();
+  expect(sent).toEqual({ name: 'TFSA', ending: '6543' });
+  expect(screen.getAllByText('Real money')).not.toHaveLength(0);
+  expect(screen.queryByText('Paper money')).toBeNull();
+  expect(screen.getByText('450 CAD')).toBeOnTheScreen();
+  expect(screen.getByText('No order in this account')).toBeOnTheScreen();
+  await press(/^Acme Tools/);
+  expect(await screen.findByText('To sell it, use the moomoo app.')).toBeOnTheScreen();
+  expect(screen.queryByRole('button', { name: /^Sell/ })).toBeNull();
+});
+
+test('figures that moomoo does not give are explained next to the ideas', async () => {
+  mockServices.mac
+    .on(CONNECT, { status: 201, body: REAL })
+    .refuse(
+      `GET /v1/portfolio?account_id=${REAL.id}`,
+      503,
+      'broker_unavailable',
+      'Try again in a minute.',
+    );
+  await press('Show this account');
+  expect(await screen.findByText('No figures from moomoo')).toBeOnTheScreen();
+  expect(screen.getByText('Try again in a minute.')).toBeOnTheScreen();
+  expect(screen.getByText('New idea')).toBeOnTheScreen();
 });

@@ -11,11 +11,17 @@ const OLD_AFTER_MS = 4 * 24 * 60 * 60 * 1000;
 interface BalanceProps {
   portfolio: PortfolioView | null;
   loadedAt: Date | null;
+  /** Why there are no figures, if moomoo is the reason. */
+  problem: string | null;
 }
 
-export function Balance({ portfolio, loadedAt }: BalanceProps) {
+export function Balance({ portfolio, loadedAt, problem }: BalanceProps) {
   if (portfolio === null) {
-    return (
+    return problem !== null ? (
+      <Notice tone="caution" title="No figures from moomoo">
+        {problem}
+      </Notice>
+    ) : (
       <Notice tone="info" title="No account figures yet">
         They appear after the next run on your Mac.
       </Notice>

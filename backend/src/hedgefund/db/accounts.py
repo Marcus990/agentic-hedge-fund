@@ -4,6 +4,7 @@ import sqlite3
 from uuid import UUID
 
 from hedgefund.domain.accounts import Account
+from hedgefund.domain.base import UtcDatetime
 
 
 class DuplicateAccountNameError(ValueError):
@@ -26,6 +27,28 @@ class AccountRepository:
             "SELECT * FROM accounts WHERE id = ?", (str(account_id),)
         ).fetchone()
         return None if row is None else Account.model_validate(dict(row))
+
+    def link(self, account_id: UUID, broker_account_id: str, linked_at: UtcDatetime) -> None:
+        """Connect a live account to the one at moomoo that it stands for."""
+        self._connection.execute(
+            "INSERT INTO broker_links (account_id, broker, broker_account_id, linked_at) "
+            "VALUES (?, 'moomoo', ?, ?)",
+            (str(account_id), broker_account_id, linked_at.isoformat()),
+        )
+
+    def linked_to(self, account_id: UUID) -> str | None:
+        """The broker's number for an account. Never show it or log it."""
+        row = self._connection.execute(
+            "SELECT broker_account_id FROM broker_links WHERE account_id = ?", (str(account_id),)
+        ).fetchone()
+        return None if row is None else str(row["broker_account_id"])
+
+    def find_link(self, broker_account_id: str) -> Account | None:
+        row = self._connection.execute(
+            "SELECT account_id FROM broker_links WHERE broker_account_id = ?",
+            (broker_account_id,),
+        ).fetchone()
+        return None if row is None else self.get(UUID(row["account_id"]))
 
     def add(self, account: Account) -> None:
         taken = self._connection.execute(
