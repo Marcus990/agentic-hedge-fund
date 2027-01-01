@@ -25,7 +25,7 @@ const pressApprove = async () => userEvent.press(await approveButton());
 beforeEach(() => {
   mockServices = fakeServices();
   mockServices.mac
-    .on('GET /v1/today', { body: { ideas: [], kill_switch_is_on: false } })
+    .on('GET /v1/today', { body: { ideas: [], kill_switch_is_on: false, latest_run: null } })
     .on(CHALLENGE, { status: 201, body: orderChallenge() });
 });
 

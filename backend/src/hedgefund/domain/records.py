@@ -52,3 +52,45 @@ class PitchResearch(DomainModel):
     pitch: Pitch
     scorecards: tuple[Scorecard, ...]
     skeptic_memo: SkepticMemo | None
+
+
+class Gap(DomainModel):
+    """An agent that gave no usable answer, and why."""
+
+    agent: AgentRole
+    reason: RejectionReason
+
+
+class CompanyStudy(DomainModel):
+    """What the team found out about one company in one run."""
+
+    symbol: Symbol
+    scorecards: tuple[Scorecard, ...]
+    skeptic_memo: SkepticMemo | None
+    gaps: tuple[Gap, ...]
+
+    @property
+    def reached_a_decision(self) -> bool:
+        """The portfolio manager considers only a company that the skeptic has challenged."""
+        return bool(self.scorecards) and self.skeptic_memo is not None
+
+
+class RunOutcome(StrEnum):
+    RUNNING = "running"
+    FINISHED = "finished"
+    CUT_SHORT = "cut_short"
+    """Finished, but at least one company never reached a decision."""
+    STOPPED = "stopped"
+    """Failed or crashed before the end."""
+
+
+class RunReport(DomainModel):
+    """The latest daily run, as the owner sees it."""
+
+    started_at: UtcDatetime
+    finished_at: UtcDatetime | None
+    outcome: RunOutcome
+    stopped_at: str | None
+    """The step that failed, if one stopped the run."""
+    stopped_because: str | None
+    companies: tuple[CompanyStudy, ...]

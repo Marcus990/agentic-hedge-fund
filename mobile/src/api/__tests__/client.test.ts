@@ -39,6 +39,7 @@ const CALLS: Record<keyof ApiClient, (client: ApiClient) => Promise<unknown>> = 
   challengeTicket: (c) => c.challengeTicket(ID),
   approveTicket: (c) => c.approveTicket(ID, ANSWER),
   skipTicket: (c) => c.skipTicket(ID),
+  latestRun: (c) => c.latestRun(),
   killSwitch: (c) => c.killSwitch(),
   turnKillSwitchOn: (c) => c.turnKillSwitchOn(),
   challengeKillSwitchOff: (c) => c.challengeKillSwitchOff(),

@@ -23,6 +23,7 @@ from hedgefund.approvals.selling import PlannedSale
 from hedgefund.db.connection import connect
 from hedgefund.db.orders import PositionClosure
 from hedgefund.domain.portfolio import OrderSide, OrderTicket, PortfolioSnapshot
+from hedgefund.domain.records import RunReport
 from hedgefund.domain.research import AgentRole, Pitch, Scorecard, SkepticMemo
 
 API_DOCS = Path(__file__).parents[3] / "docs" / "API.md"
@@ -221,6 +222,14 @@ class FakeSales:
         return [t for t in self.tickets.tickets.values() if t.created_at >= moment]
 
 
+@dataclass
+class FakeRuns:
+    report: RunReport | None = None
+
+    def latest(self) -> RunReport | None:
+        return self.report
+
+
 NO_RESULTS = Results(finished_ideas=0)
 
 
@@ -248,6 +257,7 @@ class Backend:
     risk: FakeRisk = field(default_factory=FakeRisk)
     broker: FakeBroker = field(default_factory=FakeBroker)
     research: FakeResearch = field(default_factory=FakeResearch)
+    runs: FakeRuns = field(default_factory=FakeRuns)
     performance: FakePerformance = field(default_factory=FakePerformance)
     positions: FakePositions = field(default_factory=FakePositions)
 
@@ -265,6 +275,7 @@ class Backend:
                 risk=self.risk,
                 executor=self.broker,
                 research=self.research,
+                runs=self.runs,
                 orders=self.orders,
                 performance=self.performance,
                 positions=self.positions,

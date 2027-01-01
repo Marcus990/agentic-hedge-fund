@@ -1043,6 +1043,53 @@
         ]
       }
     },
+    "/v1/runs/latest": {
+      "get": {
+        "tags": [
+          "today"
+        ],
+        "summary": "Latest Run",
+        "description": "What the team did last, company by company, even if no idea came of it.",
+        "operationId": "latest_run_v1_runs_latest_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunReport"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/v1/portfolio": {
       "get": {
         "tags": [
@@ -1514,6 +1561,49 @@
         ],
         "title": "CitedNumber"
       },
+      "CompanyStudy": {
+        "properties": {
+          "symbol": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9]{0,5}([.-][A-Z]{1,2})?$",
+            "title": "Symbol"
+          },
+          "scorecards": {
+            "items": {
+              "$ref": "#/components/schemas/Scorecard"
+            },
+            "type": "array",
+            "title": "Scorecards"
+          },
+          "skeptic_memo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SkepticMemo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "gaps": {
+            "items": {
+              "$ref": "#/components/schemas/Gap"
+            },
+            "type": "array",
+            "title": "Gaps"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "symbol",
+          "scorecards",
+          "skeptic_memo",
+          "gaps"
+        ],
+        "title": "CompanyStudy",
+        "description": "What the team found out about one company in one run."
+      },
       "DeviceView": {
         "properties": {
           "id": {
@@ -1674,6 +1764,24 @@
           "problem"
         ],
         "title": "FieldProblem"
+      },
+      "Gap": {
+        "properties": {
+          "agent": {
+            "$ref": "#/components/schemas/AgentRole"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/RejectionReason"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "agent",
+          "reason"
+        ],
+        "title": "Gap",
+        "description": "An agent that gave no usable answer, and why."
       },
       "Health": {
         "properties": {
@@ -2561,6 +2669,17 @@
         ],
         "title": "PreferencesProposal"
       },
+      "RejectionReason": {
+        "type": "string",
+        "enum": [
+          "refused",
+          "truncated",
+          "invalid_output",
+          "failed_checks",
+          "model_unavailable"
+        ],
+        "title": "RejectionReason"
+      },
       "Results": {
         "properties": {
           "finished_ideas": {
@@ -2741,6 +2860,110 @@
         "type": "object",
         "title": "RiskLimits",
         "description": "Hard limits. The defaults are the plan's cautious starting values."
+      },
+      "RunOutcome": {
+        "type": "string",
+        "enum": [
+          "running",
+          "finished",
+          "cut_short",
+          "stopped"
+        ],
+        "title": "RunOutcome"
+      },
+      "RunReport": {
+        "properties": {
+          "started_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Started At"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/RunOutcome"
+          },
+          "stopped_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stopped At"
+          },
+          "stopped_because": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stopped Because"
+          },
+          "companies": {
+            "items": {
+              "$ref": "#/components/schemas/CompanyStudy"
+            },
+            "type": "array",
+            "title": "Companies"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "started_at",
+          "finished_at",
+          "outcome",
+          "stopped_at",
+          "stopped_because",
+          "companies"
+        ],
+        "title": "RunReport",
+        "description": "The latest daily run, as the owner sees it."
+      },
+      "RunSummary": {
+        "properties": {
+          "started_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Started At"
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/RunOutcome"
+          },
+          "companies": {
+            "type": "integer",
+            "title": "Companies"
+          },
+          "undecided": {
+            "type": "integer",
+            "title": "Undecided"
+          }
+        },
+        "type": "object",
+        "required": [
+          "started_at",
+          "outcome",
+          "companies",
+          "undecided"
+        ],
+        "title": "RunSummary",
+        "description": "How the latest run went. Without it, a run that was cut short looks like a quiet day."
       },
       "SaleRequest": {
         "properties": {
@@ -3053,12 +3276,23 @@
           "kill_switch_is_on": {
             "type": "boolean",
             "title": "Kill Switch Is On"
+          },
+          "latest_run": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
         "required": [
           "ideas",
-          "kill_switch_is_on"
+          "kill_switch_is_on",
+          "latest_run"
         ],
         "title": "TodayView"
       },

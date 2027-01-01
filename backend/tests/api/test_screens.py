@@ -10,6 +10,13 @@ from fastapi.testclient import TestClient
 from hedgefund.api.openapi import render_schema
 from hedgefund.api.readers import TrackRecord
 from hedgefund.domain.portfolio import AssetKind, Holding, PortfolioSnapshot
+from hedgefund.domain.records import (
+    CompanyStudy,
+    Gap,
+    RejectionReason,
+    RunOutcome,
+    RunReport,
+)
 from hedgefund.domain.research import (
     AgentRole,
     Direction,
@@ -74,7 +81,48 @@ def test_today_joins_each_pitch_with_its_newest_order(
 
 
 def test_nothing_new_today(client: TestClient) -> None:
-    assert client.get("/v1/today").json()["ideas"] == []
+    body = client.get("/v1/today").json()
+    assert (body["ideas"], body["latest_run"]) == ([], None)
+
+
+def test_a_run_that_was_cut_short_does_not_look_like_a_quiet_day(
+    client: TestClient, backend: Backend, clock: FakeClock
+) -> None:
+    card = Scorecard(
+        agent=AgentRole.FUNDAMENTALS,
+        symbol="ACME",
+        created_at=clock.now(),
+        score=4,
+        confidence=Decimal("0.6"),
+        summary="Solid accounts",
+        evidence=(),
+    )
+    gap = Gap(agent=AgentRole.SKEPTIC, reason=RejectionReason.MODEL_UNAVAILABLE)
+    backend.runs.report = RunReport(
+        started_at=clock.now(),
+        finished_at=clock.now(),
+        outcome=RunOutcome.CUT_SHORT,
+        stopped_at=None,
+        stopped_because=None,
+        companies=(
+            CompanyStudy(symbol="ACME", scorecards=(card,), skeptic_memo=None, gaps=(gap,)),
+        ),
+    )
+    assert client.get("/v1/today").json()["latest_run"] == {
+        "started_at": "2026-01-05T14:00:00Z",
+        "outcome": "cut_short",
+        "companies": 1,
+        "undecided": 1,
+    }
+    [company] = client.get("/v1/runs/latest").json()["companies"]
+    assert company["scorecards"][0]["summary"] == "Solid accounts"
+    assert company["gaps"] == [{"agent": "skeptic", "reason": "model_unavailable"}]
+
+
+def test_no_run_yet_is_not_found(client: TestClient) -> None:
+    response = client.get("/v1/runs/latest")
+    assert response.status_code == HTTPStatus.NOT_FOUND
+    assert response.json()["error"]["code"] == "run_not_found"
 
 
 def test_portfolio_writes_exact_decimals_and_utc_times(

@@ -81,30 +81,20 @@ export type Catalyst = z.infer<typeof Catalyst>;
 export const CitedNumber = z.object({ fact_id: z.string().min(1), value: z.string() });
 export type CitedNumber = z.infer<typeof CitedNumber>;
 
-export const DeviceView = z.object({
-  id: z.guid(),
-  name: z.string(),
-  paired_at: z.iso.datetime(),
-  revoked_at: z.union([z.iso.datetime(), z.null()]),
-  is_current: z.boolean(),
-});
-export type DeviceView = z.infer<typeof DeviceView>;
+export const RejectionReason = z.enum([
+  'refused',
+  'truncated',
+  'invalid_output',
+  'failed_checks',
+  'model_unavailable',
+]);
+export type RejectionReason = z.infer<typeof RejectionReason>;
+
+export const Gap = z.object({ agent: AgentRole, reason: RejectionReason });
+export type Gap = z.infer<typeof Gap>;
 
 export const Direction = z.enum(['supports', 'opposes', 'neutral']);
 export type Direction = z.infer<typeof Direction>;
-
-export const FieldProblem = z.object({ field: z.string(), problem: z.string() });
-export type FieldProblem = z.infer<typeof FieldProblem>;
-
-export const ErrorDetail = z.object({
-  code: z.string(),
-  message: z.string(),
-  fields: z.array(FieldProblem),
-});
-export type ErrorDetail = z.infer<typeof ErrorDetail>;
-
-export const ErrorResponse = z.object({ error: ErrorDetail });
-export type ErrorResponse = z.infer<typeof ErrorResponse>;
 
 export const EvidenceKind = z.enum([
   'fundamentals',
@@ -123,6 +113,61 @@ export const Evidence = z.object({
   numbers: z.array(CitedNumber),
 });
 export type Evidence = z.infer<typeof Evidence>;
+
+export const Scorecard = z.object({
+  id: z.guid(),
+  agent: AgentRole,
+  symbol: z.string().regex(new RegExp('^[A-Z][A-Z0-9]{0,5}([.-][A-Z]{1,2})?$')),
+  created_at: z.iso.datetime(),
+  score: z.int().min(1).max(5),
+  confidence: z.string(),
+  summary: z.string().min(1),
+  evidence: z.array(Evidence),
+  warnings: z.array(z.string().min(1)),
+  unknowns: z.array(z.string().min(1)),
+});
+export type Scorecard = z.infer<typeof Scorecard>;
+
+export const SkepticMemo = z.object({
+  id: z.guid(),
+  symbol: z.string().regex(new RegExp('^[A-Z][A-Z0-9]{0,5}([.-][A-Z]{1,2})?$')),
+  created_at: z.iso.datetime(),
+  strongest_case: z.string().min(1),
+  evidence: z.array(Evidence),
+  missing_evidence: z.array(z.string().min(1)),
+  kill_criteria: z.array(z.string().min(1)).min(1),
+});
+export type SkepticMemo = z.infer<typeof SkepticMemo>;
+
+export const CompanyStudy = z.object({
+  symbol: z.string().regex(new RegExp('^[A-Z][A-Z0-9]{0,5}([.-][A-Z]{1,2})?$')),
+  scorecards: z.array(Scorecard),
+  skeptic_memo: z.union([SkepticMemo, z.null()]),
+  gaps: z.array(Gap),
+});
+export type CompanyStudy = z.infer<typeof CompanyStudy>;
+
+export const DeviceView = z.object({
+  id: z.guid(),
+  name: z.string(),
+  paired_at: z.iso.datetime(),
+  revoked_at: z.union([z.iso.datetime(), z.null()]),
+  is_current: z.boolean(),
+});
+export type DeviceView = z.infer<typeof DeviceView>;
+
+export const FieldProblem = z.object({ field: z.string(), problem: z.string() });
+export type FieldProblem = z.infer<typeof FieldProblem>;
+
+export const ErrorDetail = z.object({
+  code: z.string(),
+  message: z.string(),
+  fields: z.array(FieldProblem),
+});
+export type ErrorDetail = z.infer<typeof ErrorDetail>;
+
+export const ErrorResponse = z.object({ error: ErrorDetail });
+export type ErrorResponse = z.infer<typeof ErrorResponse>;
 
 export const Health = z.object({ status: z.literal('ok') });
 export type Health = z.infer<typeof Health>;
@@ -236,31 +281,6 @@ export type PairingRequest = z.infer<typeof PairingRequest>;
 
 export const PairingResponse = z.object({ device_id: z.guid(), token: z.string() });
 export type PairingResponse = z.infer<typeof PairingResponse>;
-
-export const Scorecard = z.object({
-  id: z.guid(),
-  agent: AgentRole,
-  symbol: z.string().regex(new RegExp('^[A-Z][A-Z0-9]{0,5}([.-][A-Z]{1,2})?$')),
-  created_at: z.iso.datetime(),
-  score: z.int().min(1).max(5),
-  confidence: z.string(),
-  summary: z.string().min(1),
-  evidence: z.array(Evidence),
-  warnings: z.array(z.string().min(1)),
-  unknowns: z.array(z.string().min(1)),
-});
-export type Scorecard = z.infer<typeof Scorecard>;
-
-export const SkepticMemo = z.object({
-  id: z.guid(),
-  symbol: z.string().regex(new RegExp('^[A-Z][A-Z0-9]{0,5}([.-][A-Z]{1,2})?$')),
-  created_at: z.iso.datetime(),
-  strongest_case: z.string().min(1),
-  evidence: z.array(Evidence),
-  missing_evidence: z.array(z.string().min(1)),
-  kill_criteria: z.array(z.string().min(1)).min(1),
-});
-export type SkepticMemo = z.infer<typeof SkepticMemo>;
 
 export const SourceView = z.object({
   fact_id: z.string(),
@@ -383,6 +403,27 @@ export type PreferencesChange = z.infer<typeof PreferencesChange>;
 export const PreferencesProposal = z.object({ preferences: PreferencesContentInput });
 export type PreferencesProposal = z.infer<typeof PreferencesProposal>;
 
+export const RunOutcome = z.enum(['running', 'finished', 'cut_short', 'stopped']);
+export type RunOutcome = z.infer<typeof RunOutcome>;
+
+export const RunReport = z.object({
+  started_at: z.iso.datetime(),
+  finished_at: z.union([z.iso.datetime(), z.null()]),
+  outcome: RunOutcome,
+  stopped_at: z.union([z.string(), z.null()]),
+  stopped_because: z.union([z.string(), z.null()]),
+  companies: z.array(CompanyStudy),
+});
+export type RunReport = z.infer<typeof RunReport>;
+
+export const RunSummary = z.object({
+  started_at: z.iso.datetime(),
+  outcome: RunOutcome,
+  companies: z.int(),
+  undecided: z.int(),
+});
+export type RunSummary = z.infer<typeof RunSummary>;
+
 export const SaleRequest = z.object({ quantity: z.int().min(1) });
 export type SaleRequest = z.infer<typeof SaleRequest>;
 
@@ -405,7 +446,11 @@ export const TeamView = z.object({
 });
 export type TeamView = z.infer<typeof TeamView>;
 
-export const TodayView = z.object({ ideas: z.array(Idea), kill_switch_is_on: z.boolean() });
+export const TodayView = z.object({
+  ideas: z.array(Idea),
+  kill_switch_is_on: z.boolean(),
+  latest_run: z.union([RunSummary, z.null()]),
+});
 export type TodayView = z.infer<typeof TodayView>;
 
 export const TradeCounts = z.object({ last_7_days: z.int(), last_365_days: z.int() });

@@ -229,11 +229,16 @@ are rejected for good. It cannot recall an order that the broker already has.
 | Route | Screen | Returns |
 |---|---|---|
 | `GET /v1/today` | Today | Ideas from the last 24 hours, each with a pitch, an order or both |
+| `GET /v1/runs/latest` | Today | What the team did last, company by company, even without an idea |
 | `GET /v1/pitches/{id}` | Today, Team | A pitch with the scorecards and skeptic memo behind it |
 | `GET /v1/portfolio` | Portfolio | The latest snapshot. Show `as_of`, because it may be old |
 | `GET /v1/team?limit=10` | Team | Results of the ideas and of each analyst, and research for the latest pitches |
 | `GET /v1/activity?limit=20` | Activity | Decisions, outcomes and changes, newest first |
 | `GET /v1/trade-counts` | Activity | Trades in the last 7 and 365 days |
+
+`latest_run` in Today says whether the research finished. After `cut_short` or
+`stopped`, having no ideas says nothing about the companies. `run_not_found` (404)
+means that the team has not run yet.
 
 An idea with no `ticket` was stopped by the rules, so there is nothing to approve.
 `portfolio_unavailable` (503) means the Mac has no snapshot yet, not that the

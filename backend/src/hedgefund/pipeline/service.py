@@ -7,11 +7,13 @@ from hedgefund.api.dependencies import Dependencies, DependencyProvider
 from hedgefund.clock import Clock
 from hedgefund.config import Settings
 from hedgefund.db.connection import connect
+from hedgefund.db.daily_runs import DailyRunRepository
 from hedgefund.db.dividends import DividendRepository
 from hedgefund.db.prices import PriceRepository
 from hedgefund.pipeline.desk import PaperDesk
 from hedgefund.pipeline.dividends import DividendBook
 from hedgefund.pipeline.performance import StoredPerformance
+from hedgefund.pipeline.reports import StoredRuns
 from hedgefund.pipeline.scorer import StoredScorer
 
 
@@ -30,6 +32,7 @@ def api_dependencies(settings: Settings, clock: Clock) -> DependencyProvider:
                 risk=desk,
                 executor=desk,
                 research=desk.research,
+                runs=StoredRuns(DailyRunRepository(connection), desk.research, clock),
                 orders=desk,
                 positions=desk,
                 sales=desk,

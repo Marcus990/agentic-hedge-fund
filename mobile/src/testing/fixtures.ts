@@ -1,4 +1,11 @@
-import type { OrderView, PitchView, PreferencesContentOutput, TicketView } from '@/api';
+import type {
+  OrderView,
+  PitchView,
+  PreferencesContentOutput,
+  RunReport,
+  RunSummary,
+  TicketView,
+} from '@/api';
 import { contentDigest } from '@/signing/digest';
 
 const TICKET_ID = '6f1c2b1e-8f0a-4c8e-9b57-0d5c1f2a3b4c';
@@ -104,9 +111,33 @@ export const research: PitchView = {
   blocked_because: [],
 };
 
+export const run: RunReport = {
+  started_at: '2026-01-05T13:00:00Z',
+  finished_at: '2026-01-05T13:55:00Z',
+  outcome: 'finished',
+  stopped_at: null,
+  stopped_because: null,
+  companies: [
+    {
+      symbol: 'ACME',
+      scorecards: research.scorecards,
+      skeptic_memo: research.skeptic_memo,
+      gaps: [],
+    },
+  ],
+};
+
+export const runSummary: RunSummary = {
+  started_at: run.started_at,
+  outcome: 'finished',
+  companies: 1,
+  undecided: 0,
+};
+
 export const today = {
   ideas: [{ pitch: research.pitch, ticket: ticket(), blocked_because: [] }],
   kill_switch_is_on: false,
+  latest_run: runSummary,
 };
 
 export const preferences: PreferencesContentOutput = {

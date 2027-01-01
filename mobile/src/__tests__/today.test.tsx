@@ -3,7 +3,7 @@ import { renderRouter } from 'expo-router/testing-library';
 import { AppState, Linking } from 'react-native';
 
 import { fakeServices } from '@/testing/fake-services';
-import { research, ticket, today } from '@/testing/fixtures';
+import { research, run, runSummary, ticket, today } from '@/testing/fixtures';
 
 let mockServices: ReturnType<typeof fakeServices>;
 jest.mock('@/services', () => ({
@@ -23,9 +23,51 @@ async function openToday(body: unknown = today, details = research) {
 }
 
 test('a day without ideas looks normal', async () => {
-  await openToday({ ideas: [], kill_switch_is_on: false });
+  await openToday({ ...today, ideas: [] });
   expect(await screen.findByText('Nothing new today')).toBeOnTheScreen();
   expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+});
+
+test.each([
+  ['running', 'The team is working'],
+  ['cut_short', 'The research was cut short'],
+  ['stopped', 'The research stopped early'],
+])('a run that is %s does not look like a quiet day', async (outcome, title) => {
+  const latest = { ...runSummary, outcome, companies: 5, undecided: 2 };
+  await openToday({ ...today, ideas: [], latest_run: latest });
+  expect(await screen.findByText(title)).toBeOnTheScreen();
+  expect(screen.getByText('5 companies studied. 2 did not reach a decision.')).toBeOnTheScreen();
+  expect(screen.queryByText('Nothing new today')).toBeNull();
+});
+
+test('says so when the team has never run', async () => {
+  await openToday({ ...today, ideas: [], latest_run: null });
+  expect(await screen.findByText('No research yet')).toBeOnTheScreen();
+  expect(screen.queryByRole('button', { name: 'See what the team did' })).toBeNull();
+});
+
+test('shows what each agent said, and which ones gave no usable answer', async () => {
+  const { mac } = await openToday({ ...today, ideas: [] });
+  const [acme] = run.companies;
+  const gaps = [{ agent: 'skeptic', reason: 'failed_checks' }];
+  const undecided = { ...acme, symbol: 'OTHER', skeptic_memo: null, gaps };
+  const body = { ...run, outcome: 'cut_short', companies: [acme, undecided] };
+  mac.on('GET /v1/runs/latest', { body });
+  await userEvent.press(await screen.findByRole('button', { name: 'See what the team did' }));
+  expect(await screen.findByText('Research, not advice to buy')).toBeOnTheScreen();
+  expect(screen.getAllByText('Accounts analyst: 4 out of 5')).toHaveLength(2);
+  expect(screen.getByText('Growth is slowing down')).toBeOnTheScreen();
+  expect(screen.getByText('Skeptic: no answer to use')).toBeOnTheScreen();
+  expect(screen.getByText(/did not pass the fact checks/)).toBeOnTheScreen();
+});
+
+test('names the step at which the research stopped', async () => {
+  const { mac } = await openToday({ ...today, ideas: [] });
+  const stopped = { outcome: 'stopped', stopped_at: 'prices', stopped_because: 'no answer' };
+  mac.on('GET /v1/runs/latest', { body: { ...run, ...stopped, companies: [] } });
+  await userEvent.press(await screen.findByRole('button', { name: 'See what the team did' }));
+  expect(await screen.findByText('It stopped at “prices”: no answer')).toBeOnTheScreen();
+  expect(screen.getByText('No company has been studied in this run.')).toBeOnTheScreen();
 });
 
 test('shows the real time at which an order closes', async () => {
@@ -75,7 +117,7 @@ test('keeps old data, marked as old, while the Mac cannot be reached', async () 
   expect(mac.requests).toEqual(['GET /v1/today', 'GET /v1/today']);
   expect(await screen.findByText(/Not up to date. Loaded/)).toBeOnTheScreen();
   expect(screen.getByText(/Acme Tools/)).toBeOnTheScreen();
-  mac.on('GET /v1/today', { body: { ideas: [], kill_switch_is_on: false } });
+  mac.on('GET /v1/today', { body: { ...today, ideas: [] } });
   await userEvent.press(screen.getByRole('button', { name: 'Try again' }));
   expect(await screen.findByText('Nothing new today')).toBeOnTheScreen();
   expect(screen.queryByText(/Not up to date/)).toBeNull();

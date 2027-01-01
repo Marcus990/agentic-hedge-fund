@@ -38,6 +38,7 @@ function Navigator() {
         <Stack.Screen name="order/[id]" options={DETAIL} />
         <Stack.Screen name="position/[symbol]" options={DETAIL} />
         <Stack.Screen name="sell/[symbol]" options={DETAIL} />
+        <Stack.Screen name="research" options={DETAIL} />
         <Stack.Screen name="preferences" options={DETAIL} />
       </Stack.Protected>
       <Stack.Protected guard={!isPaired}>

@@ -11,7 +11,7 @@ from fastapi import Depends, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from hedgefund.api.errors import ApiError
-from hedgefund.api.readers import OrderReader, PerformanceReader, ResearchReader
+from hedgefund.api.readers import OrderReader, PerformanceReader, ResearchReader, RunReader
 from hedgefund.approvals.closing import ClosingService, PositionBook
 from hedgefund.approvals.execution import (
     ExecutionService,
@@ -40,6 +40,7 @@ class Dependencies:
     risk: RiskGate
     executor: OrderExecutor
     research: ResearchReader
+    runs: RunReader
     orders: OrderReader
     performance: PerformanceReader
     positions: PositionBook
