@@ -5,7 +5,7 @@ from uuid import UUID
 
 from fastapi import APIRouter
 
-from hedgefund.api.dependencies import CurrentDevice, Needs
+from hedgefund.api.dependencies import CurrentDevice, Dependencies, Needs
 from hedgefund.api.schemas import ChallengeView, RequestBody, ResponseBody, SignedAnswer
 from hedgefund.approvals.live_trading import LiveTrading, LiveTradingProposal
 from hedgefund.domain.accounts import LiveLimits
@@ -18,13 +18,17 @@ class LiveTradingView(ResponseBody):
     limits: LiveLimits | None
     """Empty while real orders are off, which is how every account starts."""
     changed_at: UtcDatetime | None
+    allowed_by_broker: bool
+    """Whether moomoo lets this app send orders. Without it, limits alone do nothing."""
 
     @classmethod
-    def of(cls, live: LiveTrading) -> "LiveTradingView":
+    def of(cls, live: LiveTrading, needs: Dependencies) -> "LiveTradingView":
         latest = live.latest()
-        if latest is None:
-            return cls(limits=None, changed_at=None)
-        return cls(limits=latest.limits, changed_at=latest.changed_at)
+        return cls(
+            limits=None if latest is None else latest.limits,
+            changed_at=None if latest is None else latest.changed_at,
+            allowed_by_broker=needs.broker.allows_orders(),
+        )
 
 
 class LiveTradingRequest(RequestBody):
@@ -41,7 +45,7 @@ class LiveTradingChallengeView(ChallengeView):
 
 @router.get("")
 def get_live_trading(account_id: UUID, needs: Needs) -> LiveTradingView:
-    return LiveTradingView.of(needs.live_trading(account_id))
+    return LiveTradingView.of(needs.live_trading(account_id), needs)
 
 
 @router.post("/on/challenge", status_code=HTTPStatus.CREATED)
@@ -59,11 +63,11 @@ def turn_on_live_trading(
     """Allow real orders up to these limits. Each order still needs its own signature."""
     live = needs.live_trading(account_id)
     live.turn_on(device.id, body.limits, nonce=body.answer.nonce, signature=body.answer.signature)
-    return LiveTradingView.of(live)
+    return LiveTradingView.of(live, needs)
 
 
 @router.post("/off")
 def turn_off_live_trading(account_id: UUID, needs: Needs, device: CurrentDevice) -> LiveTradingView:
     live = needs.live_trading(account_id)
     live.turn_off(device.id)
-    return LiveTradingView.of(live)
+    return LiveTradingView.of(live, needs)

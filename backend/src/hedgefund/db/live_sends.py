@@ -27,6 +27,14 @@ class LiveSendRepository:
             (str(ticket_id), sent_at.isoformat()),
         )
 
+    def first_sent_at(self, account_id: UUID) -> datetime | None:
+        row = self._connection.execute(
+            "SELECT MIN(sent_at) AS first FROM live_sends "
+            "JOIN order_tickets ON order_tickets.id = live_sends.ticket_id WHERE account_id = ?",
+            (str(account_id),),
+        ).fetchone()
+        return None if row["first"] is None else datetime.fromisoformat(row["first"])
+
     def value_sent(self, account_id: UUID, day: date) -> Decimal:
         """The worth of a market day's orders, except those the broker surely refused."""
         rows = self._connection.execute(

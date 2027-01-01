@@ -17,25 +17,29 @@ from hedgefund.agents.roles import ANALYSTS
 from hedgefund.agents.session import Accepted, AgentSession, Outcome, Rejected
 from hedgefund.agents.skeptic import run_skeptic
 from hedgefund.broker.base import AccountDataError
+from hedgefund.broker.moomoo_session import NotConnectedError
 from hedgefund.clock import Clock
 from hedgefund.collectors.sec.companies import Company
 from hedgefund.config import Settings
 from hedgefund.db.daily_runs import DailyRun, DailyRunRepository
+from hedgefund.domain.accounts import AccountMode
 from hedgefund.domain.portfolio import PortfolioSnapshot
 from hedgefund.domain.records import RejectionReason, ResearchRun
 from hedgefund.domain.research import Fact, Pitch
 from hedgefund.pipeline.collection import CollectionPlan, Collector, Trends
-from hedgefund.pipeline.desk import PaperDesk
 from hedgefund.pipeline.desks import Desks
 from hedgefund.pipeline.models import ModelShelf
+from hedgefund.pipeline.order_desk import OrderDesk
 from hedgefund.pipeline.run_log import Finished, RunLog, RunStoppedError
 from hedgefund.pipeline.sources import Sources
 from hedgefund.risk.results import Outcome as RiskOutcome
 
 _NO_FACTS: tuple[Fact, ...] = ()
 
-type Accounts = dict[PaperDesk, PortfolioSnapshot]
+type Accounts = dict[OrderDesk, PortfolioSnapshot]
 """The accounts that have money in them, and what each held when the run began."""
+
+_REAL_ORDERS_WERE_OFF = "Real orders were off for this account when the team decided."
 
 
 class NoAnswerError(RuntimeError):
@@ -139,21 +143,26 @@ class DailyWork:
         self._desks.research.finish_studies(run.id, finished, self._clock.now())
 
     def _value_accounts(self) -> Finished[Accounts]:
-        """Every account with money in it. One that cannot be valued must not stop the rest."""
+        """Every account with money in it. One that cannot be valued must not stop the rest.
+
+        Real accounts come last and count only if they take orders. The practice ones
+        decide whether there is work to do.
+        """
         valued: Accounts = {}
         notes, problems = [], []
-        for desk in self._desks.all():
+        takes_orders = [a for a in self._desks.real_accounts() if self._desks.takes_orders(a)]
+        for desk in (*self._desks.all(), *map(self._desks.live, takes_orders)):
             try:
                 account = desk.snapshot()
-            except AccountDataError as error:
+            except (AccountDataError, NotConnectedError) as error:
                 problems.append(f"{desk.account.name}: {error}")
                 continue
             if account.total_value > 0:
                 valued[desk] = account
                 notes.append(f"{desk.account.name}: {len(account.holdings)} holdings")
-        if not valued and problems:
-            raise AccountDataError("; ".join(problems))
-        if not valued:
+        if not any(_is_practice(desk) for desk in valued):
+            if problems:
+                raise AccountDataError("; ".join(problems))
             raise EmptyAccountError("every account is empty; add practice money first")
         return Finished(valued, "; ".join([*notes, *problems]))
 
@@ -200,8 +209,11 @@ class DailyWork:
         facts: Mapping[str, tuple[Fact, ...]],
         accounts: Accounts,
     ) -> Finished[Decision]:
-        """Choose once, with the first account in mind. The rules then judge each account."""
-        desk, portfolio = next(iter(accounts.items()))
+        """Choose once, with the first practice account in mind. The rules then judge each.
+
+        What a real account holds is never shown to a model.
+        """
+        desk, portfolio = next(item for item in accounts.items() if _is_practice(item[0]))
         decision = run_manager(
             self._session(self._team.deciders),
             run,
@@ -224,8 +236,9 @@ class DailyWork:
                 name = f"{desk.account.name}, {pitch.symbol}"
                 try:
                     sized = desk.propose(pitch)
-                except AccountDataError as error:
-                    unsized.add(pitch.symbol)
+                except (AccountDataError, NotConnectedError) as error:
+                    if _is_practice(desk):  # moomoo alone is no reason to research it again
+                        unsized.add(pitch.symbol)
                     reasons = [f"It could not be sized: {error}."]
                     self._desks.research.set_block(desk.account.id, pitch.id, reasons)
                     notes.append(f"{name}: not sized, {error}")
@@ -235,10 +248,18 @@ class DailyWork:
                 else:
                     blocks = sized.report.with_outcome(RiskOutcome.BLOCK)
                     notes.append(f"{name}: {' '.join(block.reason for block in blocks)}")
+        for account in self._desks.real_accounts():
+            if not self._desks.takes_orders(account):
+                for pitch in pitches:
+                    self._desks.research.set_block(account.id, pitch.id, [_REAL_ORDERS_WERE_OFF])
         return Finished(frozenset(unsized), "; ".join(notes))
 
     def _session(self, model: LanguageModel) -> AgentSession:
         return AgentSession(model, self._desks.research, self._clock)
+
+
+def _is_practice(desk: OrderDesk) -> bool:
+    return desk.account.mode is AccountMode.PAPER
 
 
 def _tally[Record](outcomes: Sequence[Outcome[Record]]) -> str:

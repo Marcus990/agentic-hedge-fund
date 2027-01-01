@@ -65,7 +65,7 @@ class SellingService:
         if quantity > held:
             raise RefusedError(Refusal.NOT_ENOUGH_SHARES)
         earlier = self._open_sales(symbol)
-        if any(status.state is TicketState.APPROVED for status in earlier):
+        if any(status.state is not TicketState.AWAITING_DECISION for status in earlier):
             raise RefusedError(Refusal.SALE_IN_PROGRESS)
         plan = self._desk.plan_sale(symbol, quantity)
         if plan is None:
@@ -80,5 +80,9 @@ class SellingService:
     def _open_sales(self, symbol: str) -> list[TicketStatus]:
         tickets = self._desk.tickets_since(self._clock.now() - LONGEST_OPEN)
         sales = (t for t in tickets if t.side is OrderSide.SELL and t.symbol == symbol)
-        waiting = {TicketState.AWAITING_DECISION, TicketState.APPROVED}
+        waiting = {
+            TicketState.AWAITING_DECISION,
+            TicketState.APPROVED,
+            TicketState.CHECK_BROKER,
+        }
         return [s for s in map(self._approvals.status_of, sales) if s.state in waiting]

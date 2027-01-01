@@ -85,6 +85,10 @@ REFUSALS: dict[Refusal, tuple[HTTPStatus, str]] = {
         HTTPStatus.CONFLICT,
         "You already approved a sale of this stock, and it is not finished yet.",
     ),
+    Refusal.ORDER_ABOVE_LIMIT: (
+        HTTPStatus.CONFLICT,
+        "This is worth more than your limit for one real order. Sell fewer shares at once.",
+    ),
     Refusal.SALE_NOT_ALLOWED: (
         HTTPStatus.CONFLICT,
         "The rules stop this sale, usually because it would not even pay for its own fees.",
@@ -112,7 +116,7 @@ REFUSALS: dict[Refusal, tuple[HTTPStatus, str]] = {
     ),
     Refusal.ACCOUNT_IS_READ_ONLY: (
         HTTPStatus.CONFLICT,
-        "This account can only be read here. Use moomoo to change it.",
+        "Real orders are off for this account.",
     ),
     Refusal.TOO_MANY_ACCOUNTS: (HTTPStatus.CONFLICT, "You already have the most accounts allowed."),
     Refusal.KILL_SWITCH_ON: (

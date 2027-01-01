@@ -157,16 +157,22 @@ equality, and check signatures by verifying them. A backend test reads this bloc
 |---|---|---|
 | `GET /v1/tickets/{id}` | no | The order and its state |
 | `POST /v1/tickets/{id}/challenge` | no | Start an approval |
-| `POST /v1/tickets/{id}/approve` | **yes** | Approve and try to send the paper order |
+| `POST /v1/tickets/{id}/approve` | **yes** | Approve and try to send the order |
 | `POST /v1/tickets/{id}/skip` | no | Decline for good |
 
 | State | Meaning |
 |---|---|
 | `awaiting_decision` | Can be approved or skipped |
 | `expired`, `skipped` | Closed without an order |
-| `approved` | Approved, but the outcome is not known yet. The Mac keeps trying |
-| `submitted` | The paper broker has the order |
+| `approved` | Approved, and about to be sent. A paper order waits until it expires, a real one for five minutes |
+| `check_broker` | A real order went out, and nobody knows whether moomoo has it. It is never sent again |
+| `submitted` | The broker has the order. Read `progress` for what became of a real one |
 | `rejected` | A risk rule, the broker or a safeguard stopped it. See `reasons` |
+
+For a real order, `progress` holds its `state` at moomoo (`working`, `partly_filled`,
+`filled`, `cancelled` or `failed`), `filled_quantity`, `average_price` and `problem`. It
+is `null` if moomoo cannot say right now, and always for a paper order. In the state
+`check_broker`, ask the owner to look in moomoo. The Mac keeps looking for a week.
 
 If a request to approve fails or times out, **read the ticket before trying again**.
 The approval may have been stored. Other errors are `ticket_not_found` (404),
@@ -239,9 +245,10 @@ the portfolio, results, trade counts or a position needs `?account_id=`. There i
 default, so nothing lands in the wrong account. An order names its own account, and
 that is part of what the phone signs.
 
-An account with the mode `live` holds real money and can **only be read**. Its figures
-come from moomoo at each request. Selling or closing in it is refused with
-`account_is_read_only` (409). In the portfolio, `can_sell` is `false`, `total_value` is
+An account with the mode `live` holds real money. Its figures come from moomoo at each
+request. Until real orders are on, selling in it is refused with `account_is_read_only`
+(409), and `can_sell` in the portfolio is `false`. A position in it can never be closed by
+hand. `sellable_shares` leaves out shares in an open order to sell. `total_value` is
 moomoo's own total in US dollars, and `other_holdings` lists what the rules cannot judge,
 such as Canadian stocks. Whole account numbers never leave the Mac.
 
@@ -261,9 +268,14 @@ Errors are `account_not_found` and `broker_account_not_found` (404), and
 
 Real orders start off in every live account, and `limits` is then `null`. Turning them on
 needs `{"limits": {"largest_order": "500", "largest_day": "1000"}}` in US dollars, which
-the owner signs. Changing the limits is the same request. This only gives permission: no
-order can be sent to moomoo yet, and later each one will need its own signature. In a
-practice account these routes answer `account_is_paper` (409).
+the owner signs. Changing the limits is the same request. This only gives permission, and
+each order still needs its own signature. `allowed_by_broker` is `false` until the owner
+has run `connect-moomoo --allow-orders` on the Mac, and then the limits alone do nothing.
+
+The rules for practice orders judge real ones too, with moomoo's prices, cash, holdings and
+trades. Orders that are not filled yet count as if they were. A sale above `largest_order`
+is refused with `order_above_limit` (409), and ideas are sized to fit it. In a practice
+account these routes answer `account_is_paper` (409).
 
 ## Screens
 

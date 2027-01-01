@@ -66,12 +66,25 @@ class BrokerOrder(DomainModel):
     symbol: str
     side: OrderSide
     progress: Progress
+    quantity: Decimal
+    limit_price: Decimal
+    """Zero for an order without a limit, which only the owner can place."""
     filled_quantity: Decimal
     average_price: Decimal | None
     updated_at: UtcDatetime
     ticket_id: UUID | None
     """None if it did not come from this app."""
     problem: str = ""
+
+    @property
+    def is_open(self) -> bool:
+        """Whether more of it may still be filled."""
+        return self.progress in {Progress.WORKING, Progress.PARTLY_FILLED}
+
+    @property
+    def is_trade(self) -> bool:
+        """An open order counts already, or many could be sent before the first is filled."""
+        return self.is_open or self.filled_quantity > 0
 
     @property
     def filled_at(self) -> datetime:
@@ -86,6 +99,8 @@ class _OrderRow(BaseModel):
     updated_time: int
     """In microseconds."""
     remark: str = ""
+    qty: Decimal = Decimal(0)
+    price: Decimal = Decimal(0)
     dealt_qty: Decimal = Decimal(0)
     dealt_avg_price: Decimal = Decimal(0)
     last_err_msg: str = ""
@@ -155,6 +170,8 @@ def _read(row: _OrderRow) -> BrokerOrder:
         symbol=row.code.removeprefix("US."),
         side=OrderSide.BUY if row.side.startswith("BUY") else OrderSide.SELL,
         progress=_PROGRESS.get(row.order_status, Progress.WORKING),
+        quantity=row.qty,
+        limit_price=row.price,
         filled_quantity=row.dealt_qty,
         average_price=row.dealt_avg_price if row.dealt_qty else None,
         updated_at=datetime.fromtimestamp(row.updated_time / 1_000_000, UTC),

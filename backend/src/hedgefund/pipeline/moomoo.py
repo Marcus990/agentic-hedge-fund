@@ -10,10 +10,12 @@ import httpx
 from hedgefund.broker.market import SecurityProfile
 from hedgefund.broker.moomoo_cloud import (
     BrokerAccount,
+    MoomooQuotes,
     MoomooReader,
     MoomooTransport,
     moomoo_limiter,
 )
+from hedgefund.broker.moomoo_orders import MoomooOrderBook, MoomooOrders
 from hedgefund.broker.moomoo_session import (
     READING,
     TRADING,
@@ -27,7 +29,7 @@ from hedgefund.broker.moomoo_session import (
 from hedgefund.clock import Clock
 from hedgefund.collectors.http import RateLimiter
 from hedgefund.config import Settings
-from hedgefund.pipeline.desk import MarketView
+from hedgefund.pipeline.order_desk import MarketView
 
 type Connected = tuple[BrokerAccount, ...]
 
@@ -73,6 +75,16 @@ class MoomooConnection:
     def reader(self, database: sqlite3.Connection) -> MoomooReader:
         directory = MarketView.stored(database, self._clock).directory
         return MoomooReader(self._transport, directory, self._clock)
+
+    def quotes(self) -> MoomooQuotes:
+        return MoomooQuotes(self._transport, self._clock)
+
+    def order_book(self, account_id: str) -> MoomooOrderBook:
+        return MoomooOrderBook(self._transport, account_id, self._clock)
+
+    def sender(self, account_id: str) -> MoomooOrders:
+        """Sends what `LiveExecutor` gives it, and nothing else may use it."""
+        return MoomooOrders(self._transport, account_id, self._clock)
 
 
 class _NoDirectory:

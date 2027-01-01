@@ -8,15 +8,17 @@ from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from decimal import Decimal
+from typing import Protocol
+from uuid import UUID
 
 from hedgefund.broker.base import SecurityDirectory
 from hedgefund.clock import Clock, market_date
-from hedgefund.db.orders import Fill, OrderRepository
+from hedgefund.db.orders import Fill
 from hedgefund.db.prices import PriceHistoryError, PriceRepository
 from hedgefund.db.research import ResearchRepository
-from hedgefund.domain.portfolio import Holding, OrderSide, PortfolioSnapshot
+from hedgefund.domain.portfolio import Holding, OrderSide, OrderTicket, PortfolioSnapshot
 from hedgefund.market_days import closed_at
-from hedgefund.pipeline.dividends import DividendBook
+from hedgefund.pipeline.dividends import DividendBook, FillHistory
 from hedgefund.risk.context import RiskPolicy
 
 LOSS_TO_REVIEW = Decimal("0.20")
@@ -60,10 +62,14 @@ def compare_with_index(
     return IndexGap(bought=bought, value=value, index_value=units * index[max(index)])
 
 
+class TradeBook(FillHistory, Protocol):
+    def get_ticket(self, ticket_id: UUID) -> OrderTicket | None: ...
+
+
 class PositionMonitor:
     def __init__(
         self,
-        orders: OrderRepository,
+        orders: TradeBook,
         research: ResearchRepository,
         prices: PriceRepository,
         directory: SecurityDirectory,

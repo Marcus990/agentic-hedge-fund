@@ -1,7 +1,7 @@
 """Sends each approved real order at most once, and only inside the owner's limits."""
 
 import sqlite3
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Protocol
 from uuid import UUID
 
@@ -13,6 +13,9 @@ from hedgefund.db.connection import survive_power_loss, transaction
 from hedgefund.db.live_sends import LiveSendRepository
 from hedgefund.db.live_trading import LiveTradingRepository
 from hedgefund.domain.portfolio import OrderTicket
+
+_LOOK_FOR = timedelta(days=7)
+"""An order is good for one day, so one that is not shown by then will never be."""
 
 
 class OutcomeUnknownError(RuntimeError):
@@ -48,6 +51,8 @@ class LiveExecutor:
         sent_at = self._sends.sent_at(ticket_id)
         if sent_at is None:
             return None
+        if self._clock.now() - sent_at > _LOOK_FOR:
+            raise OutcomeUnknownError("the broker never showed this order")
         number = self._look_up(ticket_id, sent_at)
         if number is None:
             raise OutcomeUnknownError("the broker does not show this order")

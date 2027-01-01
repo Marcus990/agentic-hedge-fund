@@ -41,7 +41,11 @@ def turn_on(
 
 
 def test_starts_off_and_needs_a_signature(client: TestClient, phone: Phone, path: str) -> None:
-    assert client.get(path).json() == {"limits": None, "changed_at": None}
+    assert client.get(path).json() == {
+        "limits": None,
+        "changed_at": None,
+        "allowed_by_broker": False,
+    }
     asked = ask(client, path).json()
     assert asked["change"]["limits"] == LIMITS
     assert client.get(path).json()["limits"] is None

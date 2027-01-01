@@ -21,6 +21,7 @@ class Refusal(StrEnum):
     NOT_ENOUGH_SHARES = "not_enough_shares"
     PRICE_UNAVAILABLE = "price_unavailable"
     SALE_IN_PROGRESS = "sale_in_progress"
+    ORDER_ABOVE_LIMIT = "order_above_limit"
     SALE_NOT_ALLOWED = "sale_not_allowed"
     POSITION_STILL_TRADES = "position_still_trades"
     ACCOUNT_NOT_FOUND = "account_not_found"

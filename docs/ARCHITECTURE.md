@@ -8,6 +8,7 @@ outside data -> collectors -> facts (SQLite) -> screener -> analysts -> skeptic
 iPhone app <- API <- order ticket <- risk rules <- portfolio manager <----+
      |
      +-- Face ID approval -> paper broker -> ledger -> monitor and scoring
+                          -> moomoo, only for a real account with real orders on
 ```
 
 ## Packages

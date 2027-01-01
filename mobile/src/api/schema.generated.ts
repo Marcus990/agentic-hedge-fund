@@ -206,6 +206,7 @@ export const HoldingView = z.object({
   kind: AssetKind,
   sector: z.union([z.string(), z.null()]),
   quantity: z.string(),
+  sellable_shares: z.int(),
   average_cost: z.string(),
   market_price: z.string(),
   market_value: z.string(),
@@ -244,11 +245,23 @@ export const Pitch = z.object({
 });
 export type Pitch = z.infer<typeof Pitch>;
 
+export const Progress = z.enum(['working', 'partly_filled', 'filled', 'cancelled', 'failed']);
+export type Progress = z.infer<typeof Progress>;
+
+export const OrderProgressView = z.object({
+  state: Progress,
+  filled_quantity: z.string(),
+  average_price: z.union([z.string(), z.null()]),
+  problem: z.string(),
+});
+export type OrderProgressView = z.infer<typeof OrderProgressView>;
+
 export const TicketState = z.enum([
   'awaiting_decision',
   'expired',
   'skipped',
   'approved',
+  'check_broker',
   'submitted',
   'rejected',
 ]);
@@ -259,6 +272,7 @@ export const TicketView = z.object({
   notional: z.string(),
   state: TicketState,
   reasons: z.array(z.string()),
+  progress: z.union([OrderProgressView, z.null()]),
 });
 export type TicketView = z.infer<typeof TicketView>;
 
@@ -334,6 +348,7 @@ export type LiveTradingStart = z.infer<typeof LiveTradingStart>;
 export const LiveTradingView = z.object({
   limits: z.union([LiveLimitsOutput, z.null()]),
   changed_at: z.union([z.iso.datetime(), z.null()]),
+  allowed_by_broker: z.boolean(),
 });
 export type LiveTradingView = z.infer<typeof LiveTradingView>;
 

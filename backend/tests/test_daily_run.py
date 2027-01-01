@@ -2,6 +2,7 @@ import sqlite3
 from collections.abc import Mapping
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
+from pathlib import Path
 from uuid import uuid4
 
 import httpx
@@ -12,12 +13,25 @@ from hedgefund.agents.fake import FakeLanguageModel
 from hedgefund.agents.model import BudgetExceededError, ModelTimeoutError
 from hedgefund.approvals.accounts import AccountService
 from hedgefund.collectors.sec.xbrl import company_facts_url
+from hedgefund.config import Settings
 from hedgefund.db.daily_runs import DailyRun, RunStatus, StepStatus
 from hedgefund.db.listings import Listing
 from hedgefund.db.prices import PriceRepository
-from hedgefund.domain.accounts import PRACTICE_ACCOUNT_ID
+from hedgefund.domain.accounts import PRACTICE_ACCOUNT_ID, AccountMode, LiveLimits
 from hedgefund.domain.portfolio import AssetKind, OrderSide, OrderTicket
 from hedgefund.pipeline.desks import UnknownAccountError
+from hedgefund.pipeline.moomoo import MoomooConnection
+from moomoo_support import (
+    FUNDS,
+    POSITION,
+    READ_SCOPES,
+    FakeMoomoo,
+    FakeOrderBook,
+    no_waiting,
+    ok,
+    real_account,
+    save_session,
+)
 from pipeline_support import ANALYST_REPLIES, LISTING_URL, DailyHarness, decision, memo, scorecard
 from sec_support import ACME
 
@@ -269,3 +283,59 @@ def test_an_account_that_cannot_be_valued_does_not_stop_the_others(
     )
     details = {step.name: step.detail for step in harness.run().steps}
     assert details["account"] == "Other: 0 holdings; Practice: no price for GONE"
+
+
+class TestRealAccount:
+    """A real account gets the same ideas, sized and capped for itself."""
+
+    @pytest.fixture
+    def moomoo(self, harness: DailyHarness, tmp_path: Path) -> FakeMoomoo:
+        moomoo = FakeMoomoo()
+        self.book = FakeOrderBook(moomoo)
+        moomoo.set("/funds", ok(FUNDS | {"us_cash": "10000"}))
+        moomoo.set("/positions", ok([POSITION | {"code": "US.OWNED"}]))
+        settings = Settings(_env_file=None, moomoo_session_path=tmp_path / "moomoo.json")
+        save_session(settings.moomoo_session_path, harness.now, f"{READ_SCOPES} trade:write")
+        harness.broker = MoomooConnection(
+            settings, FixedClock(harness.now), transport=moomoo.transport, limiter=no_waiting()
+        )
+        return moomoo
+
+    def test_gets_an_order_within_its_own_limit(
+        self, harness: DailyHarness, moomoo: FakeMoomoo
+    ) -> None:
+        limits = LiveLimits(largest_order=Decimal(480), largest_day=Decimal(800))
+        account = real_account(harness.database, harness.now, limits)
+        run = harness.run()
+        assert "TFSA, ACME: 9 shares await approval" in run.steps[-1].detail
+        desks = harness.desks_at(timedelta(0))
+        (ticket,) = desks.live(account).tickets_since(harness.now)
+        assert (ticket.mode, ticket.limit_price) == (AccountMode.LIVE, Decimal("50.5"))
+        assert desks.recheck(ticket).allowed
+        assert len(harness.desk.tickets_since(harness.now)) == 1
+        assert self.book.sent == []  # only a signature sends it
+        assert moomoo.count("/positions") > 0
+        asked = [*harness.analysts.requests, *harness.deciders.requests]
+        assert asked
+        assert not any("OWNED" in str(request) for request in asked)
+
+    def test_a_broken_connection_stops_nothing_else(
+        self, harness: DailyHarness, moomoo: FakeMoomoo
+    ) -> None:
+        limits = LiveLimits(largest_order=Decimal(480), largest_day=Decimal(800))
+        real_account(harness.database, harness.now, limits)
+        moomoo.set("/funds", lambda _: httpx.Response(502))
+        run = harness.run()
+        assert "TFSA" not in run.steps[-1].detail
+        assert len(harness.desk.tickets_since(harness.now)) == 1
+
+    def test_is_left_alone_while_real_orders_are_off(
+        self, harness: DailyHarness, moomoo: FakeMoomoo
+    ) -> None:
+        account = real_account(harness.database, harness.now)
+        harness.run()
+        assert moomoo.requests == []
+        (ticket,) = harness.desk.tickets_since(harness.now)
+        assert ticket.pitch_id is not None
+        reasons = harness.desk.research.block_reasons(account.id, ticket.pitch_id)
+        assert reasons == ("Real orders were off for this account when the team decided.",)
