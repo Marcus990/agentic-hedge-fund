@@ -1568,6 +1568,17 @@
             "pattern": "^[A-Z][A-Z0-9]{0,5}([.-][A-Z]{1,2})?$",
             "title": "Symbol"
           },
+          "company_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company Name"
+          },
           "scorecards": {
             "items": {
               "$ref": "#/components/schemas/Scorecard"
@@ -1591,6 +1602,14 @@
             },
             "type": "array",
             "title": "Gaps"
+          },
+          "yearly_profits": {
+            "items": {
+              "$ref": "#/components/schemas/YearlyAmount"
+            },
+            "type": "array",
+            "title": "Yearly Profits",
+            "default": []
           }
         },
         "additionalProperties": false,
@@ -1801,6 +1820,17 @@
             "type": "string",
             "title": "Symbol"
           },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
           "kind": {
             "$ref": "#/components/schemas/AssetKind"
           },
@@ -1866,6 +1896,7 @@
         "type": "object",
         "required": [
           "symbol",
+          "name",
           "kind",
           "sector",
           "quantity",
@@ -3391,6 +3422,27 @@
           "method"
         ],
         "title": "Valuation"
+      },
+      "YearlyAmount": {
+        "properties": {
+          "year_ends_on": {
+            "type": "string",
+            "format": "date",
+            "title": "Year Ends On"
+          },
+          "amount": {
+            "type": "integer",
+            "title": "Amount"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "year_ends_on",
+          "amount"
+        ],
+        "title": "YearlyAmount",
+        "description": "Whole US dollars in one fiscal year. Negative for a loss."
       }
     },
     "securitySchemes": {

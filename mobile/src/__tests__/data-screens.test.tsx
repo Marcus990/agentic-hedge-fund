@@ -23,6 +23,7 @@ async function open(path: string) {
 describe('Portfolio', () => {
   const holding = {
     symbol: 'ACME',
+    name: 'Acme Tools, Inc.',
     kind: 'stock',
     sector: 'industrials',
     quantity: '1.5',

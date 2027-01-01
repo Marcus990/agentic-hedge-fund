@@ -28,6 +28,7 @@ from hedgefund.clock import Clock
 from hedgefund.db.approvals import ApprovalRepository
 from hedgefund.db.devices import Device
 from hedgefund.db.facts import FactRepository
+from hedgefund.db.listings import ListingRepository
 
 
 @dataclass(frozen=True)
@@ -77,6 +78,10 @@ class Dependencies:
     @property
     def facts(self) -> FactRepository:
         return FactRepository(self.connection)
+
+    @property
+    def listings(self) -> ListingRepository:
+        return ListingRepository(self.connection)
 
     @property
     def activity(self) -> ApprovalRepository:

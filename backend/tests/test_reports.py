@@ -1,6 +1,7 @@
 import os
 import sqlite3
 from datetime import datetime, timedelta
+from decimal import Decimal
 
 import pytest
 
@@ -8,8 +9,9 @@ from agent_desk import FixedClock
 from hedgefund.agents.fake import FakeLanguageModel
 from hedgefund.agents.model import ModelTimeoutError, RateLimitedError
 from hedgefund.db.daily_runs import DailyRunRepository
+from hedgefund.db.facts import FactRepository
 from hedgefund.domain.records import RejectionReason, RunOutcome, RunReport
-from hedgefund.domain.research import AgentRole
+from hedgefund.domain.research import AgentRole, Fact
 from hedgefund.pipeline.reports import StoredRuns
 from hedgefund.pipeline.run_log import ABANDONED_AFTER
 from pipeline_support import ANALYST_REPLIES, DailyHarness, memo
@@ -24,8 +26,7 @@ def harness(database: sqlite3.Connection, now: datetime) -> DailyHarness:
 
 def latest(harness: DailyHarness, *, after: timedelta = timedelta(0)) -> RunReport:
     clock = FixedClock(harness.now + after)
-    runs = DailyRunRepository(harness.database)
-    report = StoredRuns(runs, harness.desk.research, clock).latest()
+    report = StoredRuns(harness.database, harness.desk.research, clock).latest()
     assert report is not None
     return report
 
@@ -37,8 +38,8 @@ def start_run(harness: DailyHarness, *, process_id: int | None, after: timedelta
 
 
 def test_there_is_no_report_before_the_first_run(harness: DailyHarness) -> None:
-    runs = DailyRunRepository(harness.database)
-    assert StoredRuns(runs, harness.desk.research, FixedClock(harness.now)).latest() is None
+    runs = StoredRuns(harness.database, harness.desk.research, FixedClock(harness.now))
+    assert runs.latest() is None
 
 
 def test_a_finished_run_shows_what_every_agent_said(harness: DailyHarness) -> None:
@@ -48,6 +49,32 @@ def test_a_finished_run_shows_what_every_agent_said(harness: DailyHarness) -> No
     [company] = report.companies
     assert (company.symbol, len(company.scorecards), company.gaps) == ("ACME", 3, ())
     assert company.skeptic_memo is not None
+
+
+def test_a_company_has_its_name_and_yearly_profits(harness: DailyHarness) -> None:
+    harness.run()
+    [company] = latest(harness).companies
+    assert company.company_name == "Acme Corp"
+    [profit] = company.yearly_profits
+    assert profit.amount == 120_000_000
+
+
+def test_profits_that_the_team_could_not_know_are_left_out(harness: DailyHarness) -> None:
+    harness.run()
+    later = harness.now + timedelta(hours=1)
+    fact = Fact(
+        id="sec:fundamentals:ACME:yearly.net_income:2019-12-31:abc",
+        symbol="ACME",
+        source="sec",
+        metric="fundamentals.yearly.net_income",
+        value=Decimal(5),
+        unit="USD",
+        published_at=later,
+        retrieved_at=later,
+    )
+    FactRepository(harness.database).add_many([fact])
+    [company] = latest(harness).companies
+    assert len(company.yearly_profits) == 1
 
 
 def test_a_run_is_cut_short_when_the_skeptic_gives_nothing_usable(harness: DailyHarness) -> None:

@@ -3,9 +3,16 @@ from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 
 from hedgefund.collectors.sec.client import public_at
-from hedgefund.collectors.sec.fundamentals import Figure, Insufficient, Reason, Result
+from hedgefund.collectors.sec.companies import Company
+from hedgefund.collectors.sec.fundamentals import (
+    Figure,
+    Insufficient,
+    Reason,
+    Result,
+    fundamental_facts,
+)
 from hedgefund.collectors.sec.xbrl import Observation, Period
-from hedgefund.collectors.sec.yearly import YEARS, yearly_results
+from hedgefund.collectors.sec.yearly import YEARS, yearly_profits, yearly_results
 
 KNOWN_BY = datetime(2026, 3, 1, tzinfo=UTC)
 LATEST = 2025
@@ -135,3 +142,23 @@ def test_a_restated_year_uses_the_newest_report() -> None:
 def test_nothing_is_shown_without_a_recent_year() -> None:
     assert yearly_results([], KNOWN_BY) == ()
     assert yearly_results(revenues(2023, 200), KNOWN_BY) == ()
+
+
+def test_profits_come_oldest_first_and_use_the_restated_year() -> None:
+    company = Company(cik=1, symbol="ACME", name="Acme")
+    observations = [
+        annual("NetIncomeLoss", 2024, -20),
+        annual("NetIncomeLoss", 2025, 50),
+        *revenues(2024, 200, 250),
+    ]
+    restated = [*observations, annual("NetIncomeLoss", 2024, -30, on=filed(2025))]
+    facts = [
+        fact
+        for known in (observations, restated)
+        for results in yearly_results(known, KNOWN_BY)
+        for fact in fundamental_facts(company, results, KNOWN_BY)
+    ]
+    assert [(item.year_ends_on, item.amount) for item in yearly_profits(facts)] == [
+        (year(2024).end, -30),
+        (year(2025).end, 50),
+    ]

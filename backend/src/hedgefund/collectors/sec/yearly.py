@@ -16,10 +16,13 @@ from hedgefund.collectors.sec.fundamentals import (
     Insufficient,
     Reason,
     Result,
+    period_end,
     results_at,
 )
 from hedgefund.collectors.sec.metrics import METRIC_RULES, Measure, Metric
 from hedgefund.collectors.sec.xbrl import History, Observation, history_as_of
+from hedgefund.domain.records import YearlyAmount
+from hedgefund.domain.research import Fact
 
 YEARS = 6
 _YEAR = timedelta(days=365)
@@ -65,6 +68,16 @@ def yearly_results(
     if len(years) <= YEARS:
         shown.append(_yearly({name: years[-1][name] for name in _SHOWN}))
     return tuple(shown)
+
+
+def yearly_profits(facts: Iterable[Fact]) -> tuple[YearlyAmount, ...]:
+    """Net income by fiscal year, oldest first. A restated year counts as restated."""
+    metric = f"fundamentals.yearly.{Metric.NET_INCOME}"
+    latest: dict[date, int] = {}
+    for fact in sorted(facts, key=lambda fact: fact.published_at):
+        if fact.metric == metric and fact.unit == "USD" and fact.value is not None:
+            latest[period_end(fact)] = int(fact.value)
+    return tuple(YearlyAmount(year_ends_on=end, amount=latest[end]) for end in sorted(latest))
 
 
 def _year_ends(history: History) -> list[date]:
