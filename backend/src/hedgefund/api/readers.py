@@ -8,6 +8,7 @@ from uuid import UUID
 
 from hedgefund.domain.base import DomainModel, NonEmptyStr
 from hedgefund.domain.portfolio import OrderTicket, PortfolioSnapshot
+from hedgefund.domain.records import RunReport
 from hedgefund.domain.research import AgentRole, Pitch, Scorecard, SkepticMemo
 
 
@@ -32,6 +33,12 @@ class ResearchReader(Protocol):
 
     def block_reasons(self, pitch_id: UUID) -> Sequence[str]:
         """Why a pitch got no order. Empty if it got one."""
+        ...
+
+
+class RunReader(Protocol):
+    def latest(self) -> RunReport | None:
+        """The latest daily run, which may still be going."""
         ...
 
 

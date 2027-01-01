@@ -4,7 +4,7 @@ from collections.abc import Iterable, Sequence
 from datetime import timedelta
 from decimal import Decimal
 from http import HTTPStatus
-from typing import Annotated
+from typing import Annotated, Self
 from uuid import UUID
 
 from fastapi import APIRouter, Query
@@ -18,6 +18,7 @@ from hedgefund.db.approvals import ActivityKind
 from hedgefund.db.facts import FactRepository
 from hedgefund.domain.base import UtcDatetime
 from hedgefund.domain.portfolio import AssetKind, Holding
+from hedgefund.domain.records import RunOutcome, RunReport
 from hedgefund.domain.research import Pitch, Scorecard, SkepticMemo
 from hedgefund.market_days import LONGEST_OPEN
 
@@ -39,9 +40,31 @@ class Idea(ResponseBody):
     """Why the rules stopped it. Empty if there is an order."""
 
 
+class RunSummary(ResponseBody):
+    """How the latest run went. Without it, a run that was cut short looks like a quiet day."""
+
+    started_at: UtcDatetime
+    outcome: RunOutcome
+    companies: int
+    undecided: int
+    """Companies whose research did not get as far as the portfolio manager."""
+
+    @classmethod
+    def of(cls, report: RunReport) -> Self:
+        undecided = sum(not company.reached_a_decision for company in report.companies)
+        return cls(
+            started_at=report.started_at,
+            outcome=report.outcome,
+            companies=len(report.companies),
+            undecided=undecided,
+        )
+
+
 class TodayView(ResponseBody):
     ideas: tuple[Idea, ...]
     kill_switch_is_on: bool
+    latest_run: RunSummary | None
+    """Empty until the first run."""
 
 
 class HoldingView(ResponseBody):
@@ -138,9 +161,21 @@ def today(needs: Needs) -> TodayView:
             idea = Idea(pitch=pitch, ticket=None, blocked_because=reasons)
             ideas.append((pitch.created_at, idea))
     ideas.sort(key=lambda dated: dated[0], reverse=True)
+    report = needs.runs.latest()
     return TodayView(
-        ideas=tuple(idea for _, idea in ideas), kill_switch_is_on=needs.kill_switch.state().is_on
+        ideas=tuple(idea for _, idea in ideas),
+        kill_switch_is_on=needs.kill_switch.state().is_on,
+        latest_run=None if report is None else RunSummary.of(report),
     )
+
+
+@router.get("/runs/latest", tags=["today"])
+def latest_run(needs: Needs) -> RunReport:
+    """What the team did last, company by company, even if no idea came of it."""
+    report = needs.runs.latest()
+    if report is None:
+        raise ApiError(HTTPStatus.NOT_FOUND, "run_not_found", "The team has not run yet.")
+    return report
 
 
 @router.get("/portfolio", tags=["portfolio"])

@@ -1,11 +1,9 @@
 import { router } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
 
 import type { PitchView } from '@/api';
 import { AppText, Button, Card } from '@/components';
-import { AGENTS } from '@/features/labels';
-import { dateTime, percent } from '@/format';
-import { space } from '@/theme';
+import { Finding } from '@/features/research/CompanyCard';
+import { dateTime } from '@/format';
 
 /** What each agent found on its own, before the portfolio manager decided. */
 export function ResearchCard({ research }: { research: PitchView }) {
@@ -19,18 +17,7 @@ export function ResearchCard({ research }: { research: PitchView }) {
         {dateTime(pitch.created_at)}
       </AppText>
       {scorecards.map((card) => (
-        <View key={card.id} style={styles.finding}>
-          <AppText variant="strong">
-            {AGENTS[card.agent]}: {card.score} out of 5
-          </AppText>
-          <AppText>{card.summary}</AppText>
-          <AppText variant="small" tone="muted">
-            {percent(card.confidence)} sure of this
-          </AppText>
-          {card.warnings.map((warning, index) => (
-            <AppText key={index}>Warning: {warning}</AppText>
-          ))}
-        </View>
+        <Finding key={card.id} card={card} />
       ))}
       {scorecards.length === 0 && (
         <AppText tone="muted">The separate findings were not saved for this idea.</AppText>
@@ -44,5 +31,3 @@ export function ResearchCard({ research }: { research: PitchView }) {
     </Card>
   );
 }
-
-const styles = StyleSheet.create({ finding: { gap: space.xs, paddingVertical: space.xs } });

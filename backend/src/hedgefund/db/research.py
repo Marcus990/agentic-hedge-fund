@@ -31,6 +31,22 @@ class ResearchRepository:
         ).fetchone()
         return None if row is None else ResearchRun.model_validate(dict(row))
 
+    def latest_run(self) -> ResearchRun | None:
+        row = self._connection.execute(
+            "SELECT id, started_at, cutoff FROM research_runs "
+            "ORDER BY started_at DESC, rowid DESC LIMIT 1"
+        ).fetchone()
+        return None if row is None else ResearchRun.model_validate(dict(row))
+
+    def symbols_in(self, run_id: UUID) -> tuple[str, ...]:
+        """Every stock that an agent answered about, or failed to, in alphabetical order."""
+        rows = self._connection.execute(
+            "SELECT DISTINCT symbol FROM research_records WHERE run_id = ?", (str(run_id),)
+        )
+        answered = {row["symbol"] for row in rows}
+        blocked = {attempt.symbol for attempt in self.rejections(run_id)}
+        return tuple(sorted(answered | {symbol for symbol in blocked if symbol is not None}))
+
     def add_scorecard(self, run_id: UUID, scorecard: Scorecard) -> None:
         self._add(run_id, "scorecard", scorecard.agent, scorecard)
 

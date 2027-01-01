@@ -103,6 +103,7 @@ export function createClient(fetch: Fetch, connection: Connection) {
       }),
 
     today: () => call({ method: 'GET', path: '/v1/today', response: schema.TodayView }),
+    latestRun: () => call({ method: 'GET', path: '/v1/runs/latest', response: schema.RunReport }),
     pitch: (id: string) =>
       call({
         method: 'GET',
