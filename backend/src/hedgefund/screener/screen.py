@@ -11,6 +11,7 @@ from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal
+from statistics import median
 
 from hedgefund.clock import market_date
 from hedgefund.collectors.massive import final_at
@@ -35,6 +36,10 @@ _LABELS = {
     Component.PROFITABILITY: "operating income to assets",
     Component.VALUE: "earnings to market value",
 }
+
+
+MIN_COMPANIES = 100
+"""Fewer than this is no yardstick for the market."""
 
 
 class UnusableMarketDataError(ValueError):
@@ -108,6 +113,35 @@ def screen(
         rejected_leads=_rejected_leads(lead_reasons, listed, signals.keys(), exclusions),
         excluded=dict(Counter(why for symbol, why in exclusions.items() if symbol not in listed)),
     )
+
+
+@dataclass(frozen=True, slots=True)
+class TypicalPrice:
+    price_to_earnings: Decimal
+    companies: int
+    known_by: datetime
+
+
+def typical_price(
+    summaries: Iterable[PriceSummary],
+    fundamentals: Iterable[Fundamentals],
+    *,
+    known_by: datetime,
+    config: ScreenConfig,
+) -> TypicalPrice | None:
+    """The median price to earnings of tradable companies with a profit, if enough are known."""
+    companies = _by_symbol(fundamentals)
+    yields = []
+    for summary in summaries:
+        company, _ = _usable(companies.get(summary.symbol), known_by, config)
+        if company is None or _filter(summary, config) is not None:
+            continue
+        earnings = measure(summary, company, config).values[Component.VALUE]
+        if earnings is not None and earnings > 0:
+            yields.append(earnings)
+    if len(yields) < MIN_COMPANIES:
+        return None
+    return TypicalPrice(1 / median(yields), len(yields), known_by)
 
 
 def percentile(value: Decimal, population: Sequence[Decimal]) -> Decimal | None:

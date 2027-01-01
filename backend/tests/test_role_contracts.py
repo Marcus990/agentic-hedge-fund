@@ -33,6 +33,9 @@ from hedgefund.db.filings import Filing, FilingKind, InsiderOwner, InsiderPurcha
 from hedgefund.db.prices import PriceSummary, SplitHistory
 from hedgefund.domain.research import HARD_EVIDENCE, AgentRole, EvidenceKind, Fact
 from hedgefund.screener.facts import price_facts
+from hedgefund.screener.screen import TypicalPrice
+from hedgefund.screener.valuation import typical_price_fact, valuation, valuation_facts
+from screener_builders import make_summary
 
 ACME = Company(symbol="ACME", cik=1, name="Acme")
 DAY = date(2025, 12, 15)
@@ -128,6 +131,31 @@ def test_opinions_are_hidden_and_operating_figures_are_not(
     ]
     visible = ROLES[AgentRole.FUNDAMENTALS].visible(facts, ACME.symbol, now)
     assert bool(visible) is is_visible
+
+
+@pytest.mark.parametrize("role", [ROLES[AgentRole.FUNDAMENTALS], SKEPTIC], ids=lambda r: r.agent)
+def test_what_a_company_costs_can_back_evidence(role: RoleDefinition, now: datetime) -> None:
+    year = Period(date(2024, 10, 1), date(2025, 9, 30))
+    balance = Period(year.end, year.end)
+    observations = [
+        Observation("Assets", balance, Decimal(1000), DAY),
+        Observation("StockholdersEquity", balance, Decimal(500), DAY),
+        Observation("LongTermDebt", balance, Decimal(300), DAY),
+        Observation("CashAndCashEquivalentsAtCarryingValue", balance, Decimal(100), DAY),
+        Observation("Revenues", year, Decimal(1000), DAY),
+        Observation("NetIncomeLoss", year, Decimal(100), DAY),
+        Observation("OperatingIncomeLoss", year, Decimal(150), DAY),
+        Observation("NetCashProvidedByUsedInOperatingActivities", year, Decimal(90), DAY),
+        Observation("PaymentsToAcquirePropertyPlantAndEquipment", year, Decimal(10), DAY),
+        Observation("WeightedAverageNumberOfDilutedSharesOutstanding", year, Decimal(100), DAY),
+    ]
+    price = make_summary(as_of=DAY)
+    results = valuation(fundamentals_as_of(observations, now), [], price.close)
+    facts = valuation_facts(ACME, results, price, now)
+    assert len(facts) == 6
+    assert kinds(role, facts, now) == {EvidenceKind.FUNDAMENTALS}
+    typical = typical_price_fact(ACME.symbol, TypicalPrice(Decimal(20), 500, now), price)
+    assert kinds(role, [typical], now) == {None}
 
 
 def test_filings_analyst_reads_insider_clusters(now: datetime) -> None:

@@ -35,6 +35,7 @@ class Reason(StrEnum):
     STALE = "the latest report is too old"
     PERIOD_MISMATCH = "the inputs cover different periods"
     TAG_CHANGED = "the company reported it under another name the year before"
+    IMPLAUSIBLE = "the share count does not fit the company's profit"
     NOT_POSITIVE = "the denominator is zero or negative"
 
 

@@ -118,10 +118,12 @@ ANALYSTS = (
     _analyst(
         AgentRole.FUNDAMENTALS,
         FactRule("sec", "fundamentals.*", EvidenceKind.FUNDAMENTALS),
+        FactRule("valuation", "valuation.*", EvidenceKind.FUNDAMENTALS),
+        FactRule("valuation", "market.*"),
         FactRule("sec", "sec.report"),
         FactRule("massive", "*"),
         hidden_metrics=_OPINIONS,
-        version=2,
+        version=3,
     ),
     _analyst(
         AgentRole.FILINGS,
