@@ -51,6 +51,7 @@ replace it.
 ## Key decisions
 
 - [ADR 0001: Paper trading is enforced by the type system](adr/0001-paper-only.md)
+- [ADR 0002: Live orders need the owner's signature, one at a time](adr/0002-owner-approved-live-orders.md)
 - [ADR 0002: Agents exchange stored records, not chat](adr/0002-stored-records.md)
 - [ADR 0003: SQLite with plain SQL migrations](adr/0003-sqlite.md)
 - [ADR 0004: The approval key is in the Keychain, not the Secure Enclave](adr/0004-approval-key-on-the-phone.md)

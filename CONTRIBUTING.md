@@ -47,7 +47,9 @@ npm ci && npm run check
 
 ## Safety rules that reviews must enforce
 
-- No code path may place a live order. `OrderTicket` accepts paper mode only.
+- A live order needs the owner's signature on that exact order and account, and
+  every other rule in [ADR 0002](docs/adr/0002-owner-approved-live-orders.md).
+- Tests and development never reach a real broker.
 - Agents never receive credentials, order access or the ability to change limits.
 - Text from outside sources is untrusted data, never instructions.
 - Secrets, personal account data and licensed market data are never committed.
