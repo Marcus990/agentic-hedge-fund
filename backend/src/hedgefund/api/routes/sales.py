@@ -6,7 +6,7 @@ from typing import Annotated
 from fastapi import APIRouter
 from pydantic import Field
 
-from hedgefund.api.dependencies import CurrentDevice, Needs
+from hedgefund.api.dependencies import ChosenDesk, CurrentDevice, Needs
 from hedgefund.api.routes.approvals import TicketView
 from hedgefund.api.schemas import RequestBody, ResponseBody
 
@@ -24,8 +24,10 @@ class SaleView(ResponseBody):
 
 
 @router.post("", status_code=HTTPStatus.CREATED)
-def prepare_sale(symbol: str, body: SaleRequest, needs: Needs, device: CurrentDevice) -> SaleView:
+def prepare_sale(
+    symbol: str, body: SaleRequest, needs: Needs, desk: ChosenDesk, device: CurrentDevice
+) -> SaleView:
     """Write down a sell order. Nothing is sold until the owner approves it."""
-    plan = needs.selling.prepare(device.id, symbol, body.quantity)
+    plan = needs.selling(desk).prepare(device.id, symbol, body.quantity)
     status = needs.approvals.status(plan.ticket.id)
     return SaleView(ticket=TicketView.of(status), warnings=plan.warnings)

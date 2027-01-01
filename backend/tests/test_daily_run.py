@@ -2,17 +2,22 @@ import sqlite3
 from collections.abc import Mapping
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
+from uuid import uuid4
 
 import httpx
 import pytest
 
+from agent_desk import FixedClock
 from hedgefund.agents.fake import FakeLanguageModel
 from hedgefund.agents.model import BudgetExceededError, ModelTimeoutError
+from hedgefund.approvals.accounts import AccountService
 from hedgefund.collectors.sec.xbrl import company_facts_url
 from hedgefund.db.daily_runs import DailyRun, RunStatus, StepStatus
 from hedgefund.db.listings import Listing
 from hedgefund.db.prices import PriceRepository
-from hedgefund.domain.portfolio import AssetKind
+from hedgefund.domain.accounts import PRACTICE_ACCOUNT_ID
+from hedgefund.domain.portfolio import AssetKind, OrderSide, OrderTicket
+from hedgefund.pipeline.desks import UnknownAccountError
 from pipeline_support import ANALYST_REPLIES, LISTING_URL, DailyHarness, decision, memo, scorecard
 from sec_support import ACME
 
@@ -96,7 +101,7 @@ def test_an_empty_account_stops_before_any_research(
 ) -> None:
     harness = DailyHarness(database, now)
     run = harness.run()
-    assert failures(run) == {"account": "the paper account is empty; add practice money first"}
+    assert failures(run) == {"account": "every account is empty; add practice money first"}
     assert harness.analysts.requests == []
 
 
@@ -179,7 +184,7 @@ def test_a_pitch_without_a_price_is_not_lost(harness: DailyHarness) -> None:
     run = harness.run()
     assert "ACME: not sized" in run.steps[-1].detail
     [pitch] = harness.desk.research.pitches()
-    [reason] = harness.desk.research.block_reasons(pitch.id)
+    [reason] = harness.desk.research.block_reasons(PRACTICE_ACCOUNT_ID, pitch.id)
     assert reason.startswith("It could not be sized")
     assert harness.desk.research.symbols_studied_since(harness.now) == frozenset()
 
@@ -198,9 +203,69 @@ def test_a_holding_that_stops_trading_does_not_stop_the_fund(
 
     run = harness.run(after=timedelta(days=days))
     details = {step.name: step.detail for step in run.steps}
-    assert details["account"] == "1 holdings"
+    assert details["account"] == "Practice: 1 holdings"
     assert "ACME: No price since 2026-01-02" in details["position reviews"]
     assert run.status is not RunStatus.FAILED
     account = harness.desk_at(timedelta(days=days)).portfolio_snapshot()
     assert account is not None
     assert account.holdings[0].market_price == 20
+
+
+def test_every_account_with_money_gets_its_own_order(
+    harness: DailyHarness, database: sqlite3.Connection
+) -> None:
+    accounts = AccountService(database, FixedClock(harness.now))
+    small = accounts.create_paper("Small", Decimal(100))
+    half = accounts.create_paper("Half", Decimal(10_000))
+    run = harness.run()
+    desks = harness.desks_at(timedelta(0))
+    [full_order] = harness.desk.tickets_since(harness.now)
+    [half_order] = desks.of(half.id).tickets_since(harness.now)
+    assert (full_order.account_id, half_order.account_id) == (PRACTICE_ACCOUNT_ID, half.id)
+    assert half_order.quantity < full_order.quantity
+    assert desks.of(small.id).tickets_since(harness.now) == ()
+    assert full_order.pitch_id is not None
+    assert desks.research.block_reasons(small.id, full_order.pitch_id)
+    assert desks.research.block_reasons(half.id, full_order.pitch_id) == ()
+    details = {step.name: step.detail for step in run.steps}
+    assert "Small, ACME" in details["tickets"]
+
+
+def test_an_order_is_judged_and_filled_only_in_its_own_account(
+    harness: DailyHarness, database: sqlite3.Connection
+) -> None:
+    harness.deposit()
+    other = AccountService(database, FixedClock(harness.now)).create_paper("Other", Decimal(10_000))
+    harness.run()
+    desks = harness.desks_at(timedelta(0))
+    [order] = desks.of(other.id).tickets_since(harness.now)
+    assert desks.find(order.id) is None
+    assert desks.recheck(order).allowed
+    receipt = desks.submit(order)
+    assert desks.find(order.id) == receipt
+    assert desks.of(other.id).holds("ACME")
+    assert not harness.desk.holds("ACME")
+    with pytest.raises(UnknownAccountError):
+        desks.submit(order.model_copy(update={"account_id": uuid4()}))
+    assert desks.find(uuid4()) is None
+
+
+def test_an_account_that_cannot_be_valued_does_not_stop_the_others(
+    harness: DailyHarness, database: sqlite3.Connection
+) -> None:
+    AccountService(database, FixedClock(harness.now)).create_paper("Other", Decimal(10_000))
+    gone = OrderTicket(
+        account_id=PRACTICE_ACCOUNT_ID,
+        symbol="GONE",
+        side=OrderSide.BUY,
+        quantity=1,
+        limit_price=Decimal(10),
+        created_at=harness.now,
+        expires_at=harness.now + timedelta(hours=1),
+    )
+    harness.desk.orders.add_ticket(gone)
+    harness.desk.orders.record_fill(
+        gone.id, price=Decimal(10), fees=Decimal(0), filled_at=harness.now
+    )
+    details = {step.name: step.detail for step in harness.run().steps}
+    assert details["account"] == "Other: 0 holdings; Practice: no price for GONE"

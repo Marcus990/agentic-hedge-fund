@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { useCallback, useState } from 'react';
 
+import { useAccount } from '@/accounts';
 import type { HoldingView, SaleView } from '@/api';
 import { AppText, Button, Card, DetailRow, Notice, TextField } from '@/components';
 import { money, quantity as shares } from '@/format';
@@ -17,6 +18,7 @@ interface SellFormProps {
 /** Asks how many shares to sell. The Mac writes the order, and the order screen approves it. */
 export function SellForm({ symbol, holding }: SellFormProps) {
   const { client } = usePairedSession();
+  const { account } = useAccount();
   const [amount, setAmount] = useState('');
   const [sale, setSale] = useState<SaleView | null>(null);
 
@@ -25,14 +27,19 @@ export function SellForm({ symbol, holding }: SellFormProps) {
       const text = amount.trim();
       if (!WHOLE_NUMBER.test(text)) throw new Error('Enter a whole number of shares, such as 5.');
       const wanted = Number(text);
-      const prepared = await client.prepareSale(symbol, wanted);
+      const prepared = await client.prepareSale(account.id, symbol, wanted);
       const { order } = prepared.ticket;
-      if (order.side !== 'sell' || order.symbol !== symbol || order.quantity !== wanted) {
+      const isAsked =
+        order.account_id === account.id &&
+        order.side === 'sell' &&
+        order.symbol === symbol &&
+        order.quantity === wanted;
+      if (!isAsked) {
         throw new Error('Your Mac prepared a different order. Do not approve it.');
       }
       if (prepared.warnings.length === 0) review(prepared);
       else setSale(prepared);
-    }, [amount, client, symbol]),
+    }, [account.id, amount, client, symbol]),
   );
 
   if (sale !== null) {

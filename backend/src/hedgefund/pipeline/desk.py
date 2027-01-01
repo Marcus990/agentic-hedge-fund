@@ -46,6 +46,7 @@ from hedgefund.db.preferences import PreferencesRepository
 from hedgefund.db.prices import PriceRepository
 from hedgefund.db.research import ResearchRepository
 from hedgefund.db.securities import SecurityRepository
+from hedgefund.domain.accounts import Account
 from hedgefund.domain.portfolio import OrderSide, OrderTicket, PortfolioSnapshot, Preferences
 from hedgefund.domain.research import Pitch
 from hedgefund.market_days import next_close
@@ -130,10 +131,11 @@ class PaperDesk:
         settings: Settings,
         market: MarketView | None = None,
         *,
-        account_id: UUID,
+        account: Account,
     ) -> None:
+        self.account = account
         market = market or MarketView.stored(connection, clock)
-        self.orders = OrderRepository(connection, account_id)
+        self.orders = OrderRepository(connection, account.id)
         self.research = ResearchRepository(connection)
         self._prices = PriceRepository(connection)
         self._dividends = DividendBook(DividendRepository(connection), self.orders, self._prices)
@@ -187,7 +189,7 @@ class PaperDesk:
         sized = size_pitch(
             self._engine,
             pitch,
-            account_id=self.orders.account_id,
+            account_id=self.account.id,
             limit_price=limit,
             as_of=inputs.as_of,
             portfolio=inputs.portfolio,
@@ -203,7 +205,7 @@ class PaperDesk:
             self.orders.add_ticket(sized.ticket)
         else:
             blocks = sized.report.with_outcome(Outcome.BLOCK)
-            self.research.set_block(pitch.id, [block.reason for block in blocks])
+            self.research.set_block(self.account.id, pitch.id, [block.reason for block in blocks])
         return sized
 
     def recheck(self, ticket: OrderTicket) -> RiskVerdict:
@@ -230,7 +232,7 @@ class PaperDesk:
             return None
         lowest = (quote.price * (1 - LIMIT_BELOW_PRICE)).quantize(_CENT, ROUND_UP)
         ticket = OrderTicket(
-            account_id=self.orders.account_id,
+            account_id=self.account.id,
             symbol=symbol,
             side=OrderSide.SELL,
             quantity=quantity,
@@ -317,7 +319,12 @@ class PaperDesk:
         last = None if newest is None else self._prices.last_close(symbol, newest)
         if position is None or newest is None or last is None or newest - last[0] < SILENT_AFTER:
             return None
-        return SilentPosition(symbol=symbol, quantity=position.quantity, last_traded_on=last[0])
+        return SilentPosition(
+            account_id=self.account.id,
+            symbol=symbol,
+            quantity=position.quantity,
+            last_traded_on=last[0],
+        )
 
     def close_position(self, closure: PositionClosure) -> None:
         self.orders.add_closure(closure)

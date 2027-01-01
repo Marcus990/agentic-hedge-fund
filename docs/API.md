@@ -2,7 +2,7 @@
 
 The service the iPhone app talks to. It runs on the Mac, listens on `127.0.0.1`
 and is meant to sit behind a private HTTPS proxy such as Tailscale Serve. Never
-expose it to the open internet. It handles paper orders only.
+expose it to the open internet. It handles paper orders only, in one or more accounts.
 
 ## Conventions
 
@@ -223,6 +223,20 @@ Errors are `position_not_found` (404), and `not_enough_shares`, `price_unavailab
 
 While it is on, nothing can be approved, and approved orders that have not been sent
 are rejected for good. It cannot recall an order that the broker already has.
+
+## Accounts
+
+| Route | Purpose |
+|---|---|
+| `GET /v1/accounts` | Every account, oldest first, with its `mode` |
+| `POST /v1/accounts` | Open a practice account with `{"name": "…", "starting_cash": "10000"}` |
+
+Each account has its own orders, cash and holdings. Every route about today's ideas,
+the portfolio, results, trade counts or a position needs `?account_id=`. There is no
+default, so nothing lands in the wrong account. An order names its own account, and
+that is part of what the phone signs.
+
+Errors are `account_not_found` (404), `account_name_taken` and `too_many_accounts` (409).
 
 ## Screens
 

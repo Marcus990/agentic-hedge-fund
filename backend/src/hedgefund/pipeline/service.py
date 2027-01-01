@@ -1,16 +1,16 @@
-"""Connects the phone's API to the paper account."""
+"""Connects the phone's API to the accounts."""
 
 from collections.abc import Iterator
 from contextlib import closing, contextmanager
 
-from hedgefund.api.dependencies import Dependencies, DependencyProvider
+from hedgefund.api.dependencies import AccountDesk, Dependencies, DependencyProvider
 from hedgefund.clock import Clock
 from hedgefund.config import Settings
 from hedgefund.db.connection import connect
 from hedgefund.db.dividends import DividendRepository
 from hedgefund.db.prices import PriceRepository
-from hedgefund.domain.accounts import PRACTICE_ACCOUNT_ID
-from hedgefund.pipeline.desk import PaperDesk
+from hedgefund.domain.accounts import Account
+from hedgefund.pipeline.desks import Desks
 from hedgefund.pipeline.dividends import DividendBook
 from hedgefund.pipeline.performance import StoredPerformance
 from hedgefund.pipeline.reports import StoredRuns
@@ -23,25 +23,29 @@ def api_dependencies(settings: Settings, clock: Clock) -> DependencyProvider:
     @contextmanager
     def provide() -> Iterator[Dependencies]:
         with closing(connect(settings.database_path)) as connection:
-            desk = PaperDesk(connection, clock, settings, account_id=PRACTICE_ACCOUNT_ID)
+            desks = Desks(connection, clock, settings)
             prices = PriceRepository(connection)
+            orders = [desk.orders for desk in desks.all()]
+
+            def open_desk(account: Account) -> AccountDesk:
+                desk = desks.of(account.id)
+                return AccountDesk(account=account, orders=desk, positions=desk, sales=desk)
+
             yield Dependencies(
                 connection=connection,
                 clock=clock,
-                tickets=desk.orders,
-                risk=desk,
-                executor=desk,
-                research=desk.research,
-                runs=StoredRuns(connection, desk.research, clock),
-                orders=desk,
-                positions=desk,
-                sales=desk,
+                tickets=desks.tickets,
+                risk=desks,
+                executor=desks,
+                research=desks.research,
+                runs=StoredRuns(connection, desks.research, clock),
+                open_desk=open_desk,
                 performance=StoredPerformance(
-                    desk.orders,
-                    desk.research,
+                    orders,
+                    desks.research,
                     StoredScorer(
                         prices,
-                        DividendBook(DividendRepository(connection), desk.orders, prices),
+                        DividendBook(DividendRepository(connection), orders[0], prices),
                         index_symbol=settings.index_symbol,
                     ),
                 ),

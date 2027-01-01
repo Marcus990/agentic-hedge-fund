@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react';
 
+import { useAccount } from '@/accounts';
 import type { ActivityPage, TradeCounts } from '@/api';
 import { useAction } from '@/hooks/use-action';
 import { useResource } from '@/hooks/use-resource';
@@ -13,10 +14,14 @@ interface Loaded {
 /** The newest entries, plus older pages that belong to exactly that load. */
 export function useActivity() {
   const { client } = usePairedSession();
+  const { account } = useAccount();
   const load = useCallback(async (): Promise<Loaded> => {
-    const [newest, counts] = await Promise.all([client.activity(null), client.tradeCounts()]);
+    const [newest, counts] = await Promise.all([
+      client.activity(null),
+      client.tradeCounts(account.id),
+    ]);
     return { newest, counts };
-  }, [client]);
+  }, [account.id, client]);
   const resource = useResource(load);
   const newest = resource.data?.newest ?? null;
 

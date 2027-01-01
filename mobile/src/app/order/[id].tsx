@@ -2,7 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { ActivityIndicator } from 'react-native';
 
 import { Button, Notice, Screen, SessionNotice } from '@/components';
-import { OrderDetails, SkipButton, TicketStatus, useApproval } from '@/features/approval';
+import { orderOf, OrderDetails, SkipButton, TicketStatus, useApproval } from '@/features/approval';
 import { useFaceIdIsAvailable } from '@/hooks/use-face-id';
 
 /** Reviews one exact order. What it shows comes only from the challenge that gets signed. */
@@ -12,7 +12,7 @@ export default function OrderScreen() {
   const faceIdIsAvailable = useFaceIdIsAvailable();
 
   return (
-    <Screen>
+    <Screen mode={orderOf(approval)?.mode}>
       <SessionNotice />
       {body()}
     </Screen>

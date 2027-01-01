@@ -1,13 +1,32 @@
 import { render, screen, userEvent } from '@testing-library/react-native';
 
+import { AccountProvider } from '@/accounts';
+
 import { Button } from '../Button';
 import { Notice } from '../Notice';
 import { Screen } from '../Screen';
 
-test('every screen frame says that this is paper trading', async () => {
-  await render(<Screen title="Welcome">{null}</Screen>);
-  expect(screen.getByText('Paper money')).toBeOnTheScreen();
-  expect(screen.getByRole('header', { name: 'Welcome' })).toBeOnTheScreen();
+describe('Screen', () => {
+  const show = (mode?: 'live') =>
+    render(
+      <AccountProvider>
+        <Screen title="Welcome" mode={mode}>
+          {null}
+        </Screen>
+      </AccountProvider>,
+    );
+
+  test('says that the practice account holds paper money', async () => {
+    await show();
+    expect(screen.getByText('Paper money')).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Welcome' })).toBeOnTheScreen();
+  });
+
+  test('follows the order and not the chosen account when it is about one order', async () => {
+    await show('live');
+    expect(screen.getByText('Real money')).toBeOnTheScreen();
+    expect(screen.queryByText('Paper money')).toBeNull();
+  });
 });
 
 describe('Button', () => {

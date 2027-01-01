@@ -1,3 +1,4 @@
+import { PRACTICE } from '@/accounts';
 import type {
   HoldingView,
   OrderView,
@@ -11,14 +12,13 @@ import type {
 import { contentDigest } from '@/signing/digest';
 
 const TICKET_ID = '6f1c2b1e-8f0a-4c8e-9b57-0d5c1f2a3b4c';
-export const PRACTICE_ID = '00000000-0000-4000-8000-000000000001';
 const PITCH_ID = '33333333-3333-4333-8333-333333333333';
 export const NONCE = 'AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8';
 
 /** Open until the market closes, which is several hours after it was made. */
 export const order: OrderView = {
   id: TICKET_ID,
-  account_id: PRACTICE_ID,
+  account_id: PRACTICE.id,
   pitch_id: PITCH_ID,
   mode: 'paper',
   symbol: 'ACME',

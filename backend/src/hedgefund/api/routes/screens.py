@@ -9,7 +9,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Query
 
-from hedgefund.api.dependencies import Dependencies, Needs
+from hedgefund.api.dependencies import AccountDesk, ChosenDesk, Dependencies, Needs
 from hedgefund.api.errors import ApiError
 from hedgefund.api.readers import AgentRecord, TrackRecord
 from hedgefund.api.routes.approvals import TicketView
@@ -137,7 +137,7 @@ class TradeCounts(ResponseBody):
 
 
 @router.get("/today", tags=["today"])
-def today(needs: Needs) -> TodayView:
+def today(needs: Needs, desk: ChosenDesk) -> TodayView:
     """Ideas from the last 24 hours, newest first, with the newest order for each pitch.
 
     An order that is still open is always shown, such as Friday evening's on a Sunday.
@@ -146,7 +146,7 @@ def today(needs: Needs) -> TodayView:
     since = now - TODAY
     ideas: list[tuple[UtcDatetime, Idea]] = []
     seen: set[UUID] = set()
-    for ticket in needs.orders.tickets_since(now - LONGEST_OPEN):
+    for ticket in desk.orders.tickets_since(now - LONGEST_OPEN):
         if ticket.created_at < since and ticket.is_expired(now):
             continue
         if ticket.pitch_id in seen:
@@ -158,8 +158,9 @@ def today(needs: Needs) -> TodayView:
         view = TicketView.of(needs.approvals.status_of(ticket))
         ideas.append((ticket.created_at, Idea(pitch=pitch, ticket=view, blocked_because=())))
     for pitch in needs.research.latest_pitches(_MAX_PAGE):
-        if pitch.created_at >= since and pitch.id not in seen:
-            reasons = tuple(needs.research.block_reasons(pitch.id))
+        # An idea from before the account existed was never judged for it.
+        if pitch.created_at >= max(since, desk.account.created_at) and pitch.id not in seen:
+            reasons = tuple(needs.research.block_reasons(desk.account.id, pitch.id))
             idea = Idea(pitch=pitch, ticket=None, blocked_because=reasons)
             ideas.append((pitch.created_at, idea))
     ideas.sort(key=lambda dated: dated[0], reverse=True)
@@ -181,9 +182,9 @@ def latest_run(needs: Needs) -> RunReport:
 
 
 @router.get("/portfolio", tags=["portfolio"])
-def portfolio(needs: Needs) -> PortfolioView:
+def portfolio(needs: Needs, desk: ChosenDesk) -> PortfolioView:
     """The latest account snapshot. Show `as_of`, because it may be old."""
-    snapshot = needs.orders.portfolio_snapshot()
+    snapshot = desk.orders.portfolio_snapshot()
     if snapshot is None:
         raise ApiError(
             HTTPStatus.SERVICE_UNAVAILABLE,
@@ -191,7 +192,7 @@ def portfolio(needs: Needs) -> PortfolioView:
             "The Mac has no account data yet.",
         )
     total = snapshot.total_value
-    reviews = needs.orders.reviews(snapshot)
+    reviews = desk.orders.reviews(snapshot)
     return PortfolioView(
         as_of=snapshot.as_of,
         cash=snapshot.cash,
@@ -203,7 +204,7 @@ def portfolio(needs: Needs) -> PortfolioView:
                 total,
                 reviews.get(holding.symbol, ()),
                 name=needs.listings.company_name(holding.symbol),
-                stopped_trading=needs.positions.silent_position(holding.symbol) is not None,
+                stopped_trading=desk.positions.silent_position(holding.symbol) is not None,
             )
             for holding in snapshot.holdings
         ),
@@ -234,7 +235,7 @@ def _holding_view(
     )
 
 
-def _pitch_view(needs: Dependencies, pitch: Pitch) -> PitchView:
+def _pitch_view(needs: Dependencies, desk: AccountDesk, pitch: Pitch) -> PitchView:
     research = needs.research.research_for_pitch(pitch.id)
     scorecards = () if research is None else tuple(research.scorecards)
     memo = None if research is None else research.skeptic_memo
@@ -246,7 +247,7 @@ def _pitch_view(needs: Dependencies, pitch: Pitch) -> PitchView:
         scorecards=scorecards,
         skeptic_memo=memo,
         sources=_sources(needs.facts, cited),
-        blocked_because=tuple(needs.research.block_reasons(pitch.id)),
+        blocked_because=tuple(needs.research.block_reasons(desk.account.id, pitch.id)),
     )
 
 
@@ -265,20 +266,22 @@ def _sources(facts: FactRepository, fact_ids: Iterable[str]) -> tuple[SourceView
 
 
 @router.get("/pitches/{pitch_id}", tags=["team"])
-def get_pitch(pitch_id: UUID, needs: Needs) -> PitchView:
+def get_pitch(pitch_id: UUID, needs: Needs, desk: ChosenDesk) -> PitchView:
     pitch = needs.research.get_pitch(pitch_id)
     if pitch is None:
         raise ApiError(HTTPStatus.NOT_FOUND, "pitch_not_found", "This idea does not exist.")
-    return _pitch_view(needs, pitch)
+    return _pitch_view(needs, desk, pitch)
 
 
 @router.get("/team", tags=["team"])
-def team(needs: Needs, limit: PageSize = 10) -> TeamView:
+def team(needs: Needs, desk: ChosenDesk, limit: PageSize = 10) -> TeamView:
     """Results so far, and what each agent found for the latest pitches."""
     return TeamView(
         track_records=tuple(needs.performance.track_records()),
         agent_records=tuple(needs.performance.agent_records()),
-        research=tuple(_pitch_view(needs, pitch) for pitch in needs.research.latest_pitches(limit)),
+        research=tuple(
+            _pitch_view(needs, desk, pitch) for pitch in needs.research.latest_pitches(limit)
+        ),
     )
 
 
@@ -308,9 +311,9 @@ def activity(
 
 
 @router.get("/trade-counts", tags=["activity"])
-def trade_counts(needs: Needs) -> TradeCounts:
+def trade_counts(needs: Needs, desk: ChosenDesk) -> TradeCounts:
     now = needs.clock.now()
     return TradeCounts(
-        last_7_days=len(needs.orders.trades_since(now - timedelta(days=7))),
-        last_365_days=len(needs.orders.trades_since(now - timedelta(days=365))),
+        last_7_days=len(desk.orders.trades_since(now - timedelta(days=7))),
+        last_365_days=len(desk.orders.trades_since(now - timedelta(days=365))),
     )

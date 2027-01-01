@@ -4,7 +4,7 @@ from datetime import datetime
 from pathlib import Path
 
 import pytest
-from api_support import Backend, FakeClock, Phone
+from api_support import PRACTICE, Backend, FakeClock, Phone
 from fastapi.testclient import TestClient
 
 from hedgefund.api.app import create_app
@@ -43,11 +43,13 @@ def pair_client(backend: Backend) -> Callable[[Phone], TestClient]:
         with backend() as needs:
             code = needs.pairing.create_code().code
             paired = needs.pairing.pair(code=code, name="Phone", public_key=phone.public_key)
-        return TestClient(
+        client = TestClient(
             create_app(backend),
             headers={"Authorization": f"Bearer {paired.token}"},
             raise_server_exceptions=False,
         )
+        client.params = PRACTICE  # type: ignore[assignment]
+        return client
 
     return pair
 

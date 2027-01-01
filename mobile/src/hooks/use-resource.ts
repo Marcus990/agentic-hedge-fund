@@ -15,16 +15,18 @@ export interface Resource<T> {
   refresh: () => void;
 }
 
+type Loaded<T> = Omit<Resource<T>, 'isRefreshing' | 'refresh'> & { load: () => Promise<T> };
+
+const NOTHING = { data: null, loadedAt: null, error: null };
+
 /**
  * Loads something from the Mac when its screen appears and when the app returns.
  * `load` must be stable, for example from `useCallback`.
  */
 export function useResource<T>(load: () => Promise<T>): Resource<T> {
-  const [state, setState] = useState<Omit<Resource<T>, 'isRefreshing' | 'refresh'>>({
-    data: null,
-    loadedAt: null,
-    error: null,
-  });
+  const [stored, setState] = useState<Loaded<T>>({ ...NOTHING, load });
+  // Data from another `load`, such as another account's, must never show as this one's.
+  const state = stored.load === load ? stored : { ...NOTHING, load };
   const [isRefreshing, setIsRefreshing] = useState(false);
   // Answers can arrive out of order. Only the latest request may change the screen.
   const latest = useRef(0);
@@ -35,9 +37,13 @@ export function useResource<T>(load: () => Promise<T>): Resource<T> {
     setIsRefreshing(true);
     load()
       .then(
-        (data) => isLatest() && setState({ data, loadedAt: new Date(), error: null }),
+        (data) => isLatest() && setState({ data, loadedAt: new Date(), error: null, load }),
         (reason: unknown) =>
-          isLatest() && setState((current) => ({ ...current, error: asApiError(reason) })),
+          isLatest() &&
+          setState((current) => ({
+            ...(current.load === load ? current : { ...NOTHING, load }),
+            error: asApiError(reason),
+          })),
       )
       .finally(() => isLatest() && setIsRefreshing(false));
   }, [load]);
@@ -53,5 +59,6 @@ export function useResource<T>(load: () => Promise<T>): Resource<T> {
     }, [refresh]),
   );
 
-  return { ...state, isRefreshing, refresh };
+  const { data, loadedAt, error } = state;
+  return { data, loadedAt, error, isRefreshing, refresh };
 }

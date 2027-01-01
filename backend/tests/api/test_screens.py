@@ -238,7 +238,7 @@ def test_activity_pages_do_not_shift_when_something_happens(
     "query", ["limit=0", "limit=51", "cursor=0", "cursor=x", "cursor=9223372036854775808"]
 )
 def test_bad_paging_is_rejected(client: TestClient, query: str) -> None:
-    response = client.get(f"/v1/activity?{query}")
+    response = client.get("/v1/activity", params=dict([query.split("=")]))
     assert response.json()["error"]["code"] == "invalid_request"
 
 

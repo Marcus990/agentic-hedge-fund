@@ -1,6 +1,17 @@
 // Generated from docs/openapi.json by `npm run api:generate`. Do not edit.
 import { z } from 'zod';
 
+export const AccountMode = z.enum(['paper', 'live']);
+export type AccountMode = z.infer<typeof AccountMode>;
+
+export const Account = z.object({
+  id: z.guid(),
+  name: z.string().min(1).max(40).regex(new RegExp('^[^\\x00-\\x1f]*$')),
+  mode: AccountMode,
+  created_at: z.iso.datetime(),
+});
+export type Account = z.infer<typeof Account>;
+
 export const ActivityKind = z.enum([
   'order_approved',
   'order_skipped',
@@ -290,6 +301,12 @@ export type PairingRequest = z.infer<typeof PairingRequest>;
 export const PairingResponse = z.object({ device_id: z.guid(), token: z.string() });
 export type PairingResponse = z.infer<typeof PairingResponse>;
 
+export const PaperAccountRequest = z.object({
+  name: z.string().min(1).max(40).regex(new RegExp('^[^\\x00-\\x1f]*$')),
+  starting_cash: z.union([z.number().min(100).max(10000000), z.string()]),
+});
+export type PaperAccountRequest = z.infer<typeof PaperAccountRequest>;
+
 export const SourceView = z.object({
   fact_id: z.string(),
   source: z.string(),
@@ -317,6 +334,7 @@ export const PortfolioView = z.object({
 export type PortfolioView = z.infer<typeof PortfolioView>;
 
 export const PositionChange = z.object({
+  account_id: z.guid(),
   symbol: z.string().regex(new RegExp('^[A-Z][A-Z0-9]{0,5}([.-][A-Z]{1,2})?$')),
   quantity: z.int(),
   last_traded_on: z.iso.date(),

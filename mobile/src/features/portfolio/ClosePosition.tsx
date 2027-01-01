@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { useCallback, useState } from 'react';
 
+import { useAccount } from '@/accounts';
 import { asApiError, type PositionChallengeView, type PositionChange } from '@/api';
 import { AppText, Button, Card, DetailRow, Notice, TextField } from '@/components';
 import { date, money, plural } from '@/format';
@@ -20,6 +21,7 @@ interface Review {
 /** Ends a holding that no order can sell. What gets signed comes only from the challenge. */
 export function ClosePosition({ symbol }: { symbol: string }) {
   const { client } = usePairedSession();
+  const { account } = useAccount();
   const { sign } = useSession();
   const faceIdIsAvailable = useFaceIdIsAvailable();
   const [price, setPrice] = useState('');
@@ -32,27 +34,30 @@ export function ClosePosition({ symbol }: { symbol: string }) {
       if (!PRICE.test(amount)) {
         throw new Error('Enter an amount such as 42.50, or 0 if you got nothing.');
       }
-      const challenge = await client.challengePositionClose(symbol, amount);
-      setReview({ challenge, message: positionCloseMessage(challenge, symbol, amount) });
-    }, [client, price, symbol]),
+      const challenge = await client.challengePositionClose(account.id, symbol, amount);
+      setReview({
+        challenge,
+        message: positionCloseMessage(challenge, account.id, symbol, amount),
+      });
+    }, [account.id, client, price, symbol]),
   );
   const confirm = useAction(
     useCallback(
       async ({ challenge, message }: Review) => {
         const { change, nonce } = challenge;
-        const signature = await sign(message, `Close ${symbol} in the practice account`);
+        const signature = await sign(message, `Close ${symbol} in ${account.name}`);
         // Used up by now, whatever the answer is. Another attempt needs a new one.
         setReview(null);
         try {
           const answer = { nonce, signature };
-          setClosed(await client.closePosition(symbol, change.price_per_share, answer));
+          setClosed(await client.closePosition(account.id, symbol, change.price_per_share, answer));
         } catch (reason) {
           const error = asApiError(reason);
           if (!error.outcomeIsUnknown) throw error;
           throw new Error('Your Mac did not confirm this. Check your portfolio first.');
         }
       },
-      [client, sign, symbol],
+      [account, client, sign, symbol],
     ),
   );
   const error = confirm.error ?? start.error;
@@ -61,7 +66,7 @@ export function ClosePosition({ symbol }: { symbol: string }) {
     return (
       <>
         <Notice tone="info" title="Position closed">
-          {`${plural(closed.quantity, 'share')} of ${symbol} left your practice account.`}
+          {`${plural(closed.quantity, 'share')} of ${symbol} left ${account.name}.`}
         </Notice>
         <Button label="Done" onPress={() => router.dismissTo('/')} />
       </>

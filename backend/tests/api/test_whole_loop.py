@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from api_support import FakeClock, Phone
+from api_support import PRACTICE, FakeClock, Phone
 from fastapi.testclient import TestClient
 
 from hedgefund.api.app import create_app
@@ -58,7 +58,9 @@ class Fund:
             harness = DailyHarness(connection, clock.now())
             harness.deposit()
             harness.run()
-        self.api = TestClient(create_app(api_dependencies(self.settings, clock)))
+        app = create_app(api_dependencies(self.settings, clock))
+        self.api = TestClient(app)
+        self.api.params = PRACTICE  # type: ignore[assignment]
 
     def pair(self) -> PairedPhone:
         self._capsys.readouterr()

@@ -1,6 +1,7 @@
 import { Stack } from 'expo-router';
 import { useColorScheme } from 'react-native';
 
+import { AccountProvider } from '@/accounts';
 import { PrivacyShield } from '@/components';
 import { services } from '@/services';
 import { SessionProvider, useSession } from '@/session';
@@ -16,7 +17,9 @@ const DETAIL = {
 export default function RootLayout() {
   return (
     <SessionProvider services={services}>
-      <Navigator />
+      <AccountProvider>
+        <Navigator />
+      </AccountProvider>
       <PrivacyShield />
     </SessionProvider>
   );
@@ -48,6 +51,7 @@ function Navigator() {
         <Stack.Screen name="sell/[symbol]" options={DETAIL} />
         <Stack.Screen name="company/[symbol]" options={DETAIL} />
         <Stack.Screen name="holding/[symbol]" options={DETAIL} />
+        <Stack.Screen name="accounts" options={DETAIL} />
         <Stack.Screen name="results" options={DETAIL} />
         <Stack.Screen name="settings" options={DETAIL} />
         <Stack.Screen name="preferences" options={DETAIL} />

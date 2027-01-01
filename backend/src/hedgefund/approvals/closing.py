@@ -33,6 +33,7 @@ PaidPerShare = Annotated[
 class SilentPosition(DomainModel):
     """Shares whose stock stopped trading, so that no order can sell them."""
 
+    account_id: UUID
     symbol: Symbol
     quantity: int
     last_traded_on: date

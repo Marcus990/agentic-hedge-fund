@@ -1,6 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback } from 'react';
 
+import { useAccount } from '@/accounts';
 import type { PitchView, TicketView } from '@/api';
 import { AppText, Button, ResourceView, Screen, SessionNotice } from '@/components';
 import { SkipButton, TicketStatus } from '@/features/approval';
@@ -13,13 +14,14 @@ import { usePairedSession } from '@/session';
 export default function IdeaScreen() {
   const { id, ticket: ticketId } = useLocalSearchParams<{ id: string; ticket?: string }>();
   const { client } = usePairedSession();
+  const { account } = useAccount();
   const load = useCallback(async () => {
     const [research, ticket] = await Promise.all([
-      client.pitch(id),
+      client.pitch(account.id, id),
       ticketId === undefined ? null : client.ticket(ticketId),
     ]);
     return { research, ticket };
-  }, [client, id, ticketId]);
+  }, [account.id, client, id, ticketId]);
   const resource = useResource(load);
   const pitch = resource.data?.research.pitch;
 

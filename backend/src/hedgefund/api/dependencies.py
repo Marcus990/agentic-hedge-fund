@@ -6,12 +6,14 @@ from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from http import HTTPStatus
 from typing import Annotated
+from uuid import UUID
 
 from fastapi import Depends, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from hedgefund.api.errors import ApiError
 from hedgefund.api.readers import OrderReader, PerformanceReader, ResearchReader, RunReader
+from hedgefund.approvals.accounts import AccountService
 from hedgefund.approvals.closing import ClosingService, PositionBook
 from hedgefund.approvals.execution import (
     ExecutionService,
@@ -29,6 +31,17 @@ from hedgefund.db.approvals import ApprovalRepository
 from hedgefund.db.devices import Device
 from hedgefund.db.facts import FactRepository
 from hedgefund.db.listings import ListingRepository
+from hedgefund.domain.accounts import Account
+
+
+@dataclass(frozen=True)
+class AccountDesk:
+    """What one account holds, and what can be done in it."""
+
+    account: Account
+    orders: OrderReader
+    positions: PositionBook
+    sales: SalesDesk
 
 
 @dataclass(frozen=True)
@@ -42,10 +55,8 @@ class Dependencies:
     executor: OrderExecutor
     research: ResearchReader
     runs: RunReader
-    orders: OrderReader
     performance: PerformanceReader
-    positions: PositionBook
-    sales: SalesDesk
+    open_desk: Callable[[Account], AccountDesk]
 
     @property
     def pairing(self) -> PairingService:
@@ -64,12 +75,14 @@ class Dependencies:
         return ApprovalService(self.connection, self.clock, self.tickets, self.executions)
 
     @property
-    def closing(self) -> ClosingService:
-        return ClosingService(self.connection, self.clock, self.positions)
+    def accounts(self) -> AccountService:
+        return AccountService(self.connection, self.clock)
 
-    @property
-    def selling(self) -> SellingService:
-        return SellingService(self.connection, self.clock, self.sales, self.approvals)
+    def closing(self, desk: AccountDesk) -> ClosingService:
+        return ClosingService(self.connection, self.clock, desk.positions)
+
+    def selling(self, desk: AccountDesk) -> SellingService:
+        return SellingService(self.connection, self.clock, desk.sales, self.approvals)
 
     @property
     def preferences(self) -> PreferencesService:
@@ -100,6 +113,14 @@ def _open(request: Request) -> Iterator[Dependencies]:
 
 
 Needs = Annotated[Dependencies, Depends(_open)]
+
+
+def chosen_desk(account_id: UUID, needs: Needs) -> AccountDesk:
+    """The account is always named, so nothing ever lands in a default one."""
+    return needs.open_desk(needs.accounts.get(account_id))
+
+
+ChosenDesk = Annotated[AccountDesk, Depends(chosen_desk)]
 
 _bearer = HTTPBearer(auto_error=False, description="The token returned once by pairing.")
 

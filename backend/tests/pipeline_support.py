@@ -29,6 +29,7 @@ from hedgefund.domain.accounts import PRACTICE_ACCOUNT_ID
 from hedgefund.pipeline.collection import CollectionPlan
 from hedgefund.pipeline.daily import DailyWork, Team
 from hedgefund.pipeline.desk import PaperDesk
+from hedgefund.pipeline.desks import Desks
 from hedgefund.pipeline.sources import Sources
 from sec_support import (
     ACME,
@@ -203,12 +204,10 @@ class DailyHarness:
         self.desk = self.desk_at(timedelta(0))
 
     def desk_at(self, after: timedelta) -> PaperDesk:
-        return PaperDesk(
-            self.database,
-            FixedClock(self.now + after),
-            Settings(_env_file=None),
-            account_id=PRACTICE_ACCOUNT_ID,
-        )
+        return self.desks_at(after).of(PRACTICE_ACCOUNT_ID)
+
+    def desks_at(self, after: timedelta) -> Desks:
+        return Desks(self.database, FixedClock(self.now + after), Settings(_env_file=None))
 
     def deposit(self, amount: int = 20_000) -> None:
         self.desk.orders.add_cash(
@@ -221,7 +220,7 @@ class DailyHarness:
             return DailyWork(
                 self.database,
                 clock,
-                desk=self.desk_at(after),
+                desks=self.desks_at(after),
                 sources=sources,
                 team=Team(self.analysts, self.deciders),
                 plan=self.plan,

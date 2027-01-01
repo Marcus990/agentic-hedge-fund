@@ -14,7 +14,7 @@ from cryptography.hazmat.primitives.asymmetric.utils import decode_dss_signature
 from cryptography.hazmat.primitives.hashes import SHA256
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 
-from hedgefund.api.dependencies import Dependencies
+from hedgefund.api.dependencies import AccountDesk, Dependencies
 from hedgefund.api.readers import AgentRecord, Results, TrackRecord
 from hedgefund.approvals.closing import SilentPosition
 from hedgefund.approvals.encoding import encode_base64url
@@ -22,10 +22,13 @@ from hedgefund.approvals.execution import ExecutionReceipt, RiskVerdict
 from hedgefund.approvals.selling import PlannedSale
 from hedgefund.db.connection import connect
 from hedgefund.db.orders import PositionClosure
-from hedgefund.domain.accounts import PRACTICE_ACCOUNT_ID
+from hedgefund.domain.accounts import PRACTICE_ACCOUNT_ID, Account
 from hedgefund.domain.portfolio import OrderSide, OrderTicket, PortfolioSnapshot
 from hedgefund.domain.records import RunReport
 from hedgefund.domain.research import AgentRole, Pitch, Scorecard, SkepticMemo
+
+PRACTICE = {"account_id": str(PRACTICE_ACCOUNT_ID)}
+"""Query parameters that choose the practice account."""
 
 API_DOCS = Path(__file__).parents[3] / "docs" / "API.md"
 P256_ORDER = 0xFFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632551
@@ -150,7 +153,7 @@ class FakeResearch:
     def research_for_pitch(self, pitch_id: UUID) -> FakePitchResearch | None:
         return self.findings.get(pitch_id)
 
-    def block_reasons(self, pitch_id: UUID) -> tuple[str, ...]:
+    def block_reasons(self, account_id: UUID, pitch_id: UUID) -> tuple[str, ...]:  # noqa: ARG002
         return self.blocks.get(pitch_id, ())
 
 
@@ -268,6 +271,10 @@ class Backend:
         self.orders = FakeOrders(self.tickets)
         self.sales = FakeSales(self.tickets, self.clock)
 
+    def open_desk(self, account: Account) -> AccountDesk:
+        """The same fakes for every account, because only the pipeline keeps them apart."""
+        return AccountDesk(account, self.orders, self.positions, self.sales)
+
     @contextmanager
     def __call__(self) -> Iterator[Dependencies]:
         with closing(connect(self.path)) as connection:
@@ -279,8 +286,6 @@ class Backend:
                 executor=self.broker,
                 research=self.research,
                 runs=self.runs,
-                orders=self.orders,
+                open_desk=self.open_desk,
                 performance=self.performance,
-                positions=self.positions,
-                sales=self.sales,
             )

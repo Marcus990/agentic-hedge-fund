@@ -1,7 +1,9 @@
 import { router } from 'expo-router';
 import { useCallback } from 'react';
 
+import { useAccount } from '@/accounts';
 import { IconButton, Notice, ResourceView, Screen, SessionNotice } from '@/components';
+import { AccountSwitch } from '@/features/home/AccountSwitch';
 import { Balance } from '@/features/home/Balance';
 import { Holdings } from '@/features/home/Holdings';
 import { IdeaCard } from '@/features/home/IdeaCard';
@@ -12,7 +14,10 @@ import { usePairedSession } from '@/session';
 
 export default function HomeScreen() {
   const { client } = usePairedSession();
-  const resource = useResource(useCallback(() => loadHome(client), [client]));
+  const { account } = useAccount();
+  const resource = useResource(
+    useCallback(() => loadHome(client, account.id), [client, account.id]),
+  );
   return (
     <Screen
       action={
@@ -26,6 +31,7 @@ export default function HomeScreen() {
       onRefresh={resource.refresh}
     >
       <SessionNotice />
+      <AccountSwitch />
       <ResourceView resource={resource}>
         {({ today: { ideas, kill_switch_is_on: isStopped, latest_run: run }, portfolio }) => (
           <>

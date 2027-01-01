@@ -4,7 +4,7 @@ from http import HTTPStatus
 
 from fastapi import APIRouter
 
-from hedgefund.api.dependencies import CurrentDevice, Needs
+from hedgefund.api.dependencies import ChosenDesk, CurrentDevice, Needs
 from hedgefund.api.schemas import ChallengeView, PlainDecimal, RequestBody, SignedAnswer
 from hedgefund.approvals.closing import PaidPerShare, PositionChange
 
@@ -26,17 +26,19 @@ class PositionChallengeView(ChallengeView):
 
 @router.post("/challenge", status_code=HTTPStatus.CREATED)
 def request_close(
-    symbol: str, body: PositionProposal, needs: Needs, device: CurrentDevice
+    symbol: str, body: PositionProposal, needs: Needs, desk: ChosenDesk, device: CurrentDevice
 ) -> PositionChallengeView:
-    change, challenge = needs.closing.challenge(device.id, symbol, body.price_per_share)
+    change, challenge = needs.closing(desk).challenge(device.id, symbol, body.price_per_share)
     proceeds = change.quantity * change.price_per_share
     return PositionChallengeView.of(challenge, change=change, proceeds=proceeds)
 
 
 @router.post("")
-def close(symbol: str, body: PositionClose, needs: Needs, device: CurrentDevice) -> PositionChange:
+def close(
+    symbol: str, body: PositionClose, needs: Needs, desk: ChosenDesk, device: CurrentDevice
+) -> PositionChange:
     """Take the shares out of the paper account and add what was paid for them."""
-    return needs.closing.close(
+    return needs.closing(desk).close(
         device.id,
         symbol,
         body.price_per_share,

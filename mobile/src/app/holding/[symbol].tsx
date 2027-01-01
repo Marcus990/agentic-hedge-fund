@@ -1,5 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
+import { useCallback } from 'react';
 
+import { useAccount } from '@/accounts';
 import type { HoldingView } from '@/api';
 import {
   AppText,
@@ -18,7 +20,10 @@ import { usePairedSession } from '@/session';
 export default function HoldingScreen() {
   const { symbol } = useLocalSearchParams<{ symbol: string }>();
   const { client } = usePairedSession();
-  const resource = useResource(client.portfolio);
+  const { account } = useAccount();
+  const resource = useResource(
+    useCallback(() => client.portfolio(account.id), [client, account.id]),
+  );
   const holding = resource.data?.holdings.find((item) => item.symbol === symbol);
   return (
     <Screen

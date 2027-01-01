@@ -13,7 +13,11 @@ export function createClient(fetch: Fetch, connection: Connection) {
   const call = <T>(request: ApiRequest<T>) => send(fetch, connection, request);
   const ticketPath = (id: string) => `/v1/tickets/${encodeURIComponent(id)}`;
 
-  const positionPath = (symbol: string) => `/v1/positions/${encodeURIComponent(symbol)}`;
+  /** Every account-bound route names its account. The Mac has no default. */
+  const inAccount = (path: string, accountId: string) =>
+    `${path}?account_id=${encodeURIComponent(accountId)}`;
+  const positionPath = (symbol: string, action: string, accountId: string) =>
+    inAccount(`/v1/positions/${encodeURIComponent(symbol)}/${action}`, accountId);
 
   return {
     health: () => call({ method: 'GET', path: '/v1/health', response: schema.Health }),
@@ -24,6 +28,16 @@ export function createClient(fetch: Fetch, connection: Connection) {
       call({ method: 'GET', path: '/v1/devices', response: z.array(schema.DeviceView) }),
     revokeDevice: (id: string) =>
       call<void>({ method: 'DELETE', path: `/v1/devices/${encodeURIComponent(id)}` }),
+
+    accounts: () =>
+      call({ method: 'GET', path: '/v1/accounts', response: z.array(schema.Account) }),
+    createPaperAccount: (name: string, startingCash: string) =>
+      call({
+        method: 'POST',
+        path: '/v1/accounts',
+        body: { name, starting_cash: startingCash } satisfies schema.PaperAccountRequest,
+        response: schema.Account,
+      }),
 
     ticket: (id: string) =>
       call({ method: 'GET', path: ticketPath(id), response: schema.TicketView }),
@@ -57,26 +71,31 @@ export function createClient(fetch: Fetch, connection: Connection) {
     turnKillSwitchOff: (body: schema.SignedAnswer) =>
       call({ method: 'POST', path: '/v1/kill-switch/off', body, response: schema.KillSwitchView }),
 
-    challengePositionClose: (symbol: string, price: string) =>
+    challengePositionClose: (accountId: string, symbol: string, price: string) =>
       call({
         method: 'POST',
-        path: `${positionPath(symbol)}/close/challenge`,
+        path: positionPath(symbol, 'close/challenge', accountId),
         body: { price_per_share: price } satisfies schema.PositionProposal,
         response: schema.PositionChallengeView,
       }),
-    closePosition: (symbol: string, price: string, answer: schema.SignedAnswer) =>
+    closePosition: (
+      accountId: string,
+      symbol: string,
+      price: string,
+      answer: schema.SignedAnswer,
+    ) =>
       call({
         method: 'POST',
-        path: `${positionPath(symbol)}/close`,
+        path: positionPath(symbol, 'close', accountId),
         body: { price_per_share: price, answer } satisfies schema.PositionClose,
         response: schema.PositionChange,
       }),
 
     /** Only writes the order down. It still needs an approval, like any other order. */
-    prepareSale: (symbol: string, quantity: number) =>
+    prepareSale: (accountId: string, symbol: string, quantity: number) =>
       call({
         method: 'POST',
-        path: `${positionPath(symbol)}/sell`,
+        path: positionPath(symbol, 'sell', accountId),
         body: { quantity } satisfies schema.SaleRequest,
         response: schema.SaleView,
       }),
@@ -102,23 +121,34 @@ export function createClient(fetch: Fetch, connection: Connection) {
         response: schema.PreferencesContentOutput,
       }),
 
-    today: () => call({ method: 'GET', path: '/v1/today', response: schema.TodayView }),
+    today: (accountId: string) =>
+      call({ method: 'GET', path: inAccount('/v1/today', accountId), response: schema.TodayView }),
     latestRun: () => call({ method: 'GET', path: '/v1/runs/latest', response: schema.RunReport }),
-    pitch: (id: string) =>
+    pitch: (accountId: string, id: string) =>
       call({
         method: 'GET',
-        path: `/v1/pitches/${encodeURIComponent(id)}`,
+        path: inAccount(`/v1/pitches/${encodeURIComponent(id)}`, accountId),
         response: schema.PitchView,
       }),
-    portfolio: () => call({ method: 'GET', path: '/v1/portfolio', response: schema.PortfolioView }),
-    team: () => call({ method: 'GET', path: '/v1/team', response: schema.TeamView }),
+    portfolio: (accountId: string) =>
+      call({
+        method: 'GET',
+        path: inAccount('/v1/portfolio', accountId),
+        response: schema.PortfolioView,
+      }),
+    team: (accountId: string) =>
+      call({ method: 'GET', path: inAccount('/v1/team', accountId), response: schema.TeamView }),
     activity: (cursor: number | null) =>
       call({
         method: 'GET',
         path: cursor === null ? '/v1/activity' : `/v1/activity?cursor=${cursor}`,
         response: schema.ActivityPage,
       }),
-    tradeCounts: () =>
-      call({ method: 'GET', path: '/v1/trade-counts', response: schema.TradeCounts }),
+    tradeCounts: (accountId: string) =>
+      call({
+        method: 'GET',
+        path: inAccount('/v1/trade-counts', accountId),
+        response: schema.TradeCounts,
+      }),
   };
 }

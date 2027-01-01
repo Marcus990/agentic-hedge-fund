@@ -23,6 +23,9 @@ class Refusal(StrEnum):
     SALE_IN_PROGRESS = "sale_in_progress"
     SALE_NOT_ALLOWED = "sale_not_allowed"
     POSITION_STILL_TRADES = "position_still_trades"
+    ACCOUNT_NOT_FOUND = "account_not_found"
+    ACCOUNT_NAME_TAKEN = "account_name_taken"
+    TOO_MANY_ACCOUNTS = "too_many_accounts"
     KILL_SWITCH_ON = "kill_switch_on"
     KILL_SWITCH_ALREADY_OFF = "kill_switch_already_off"
 

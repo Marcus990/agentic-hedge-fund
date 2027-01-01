@@ -91,6 +91,12 @@ REFUSALS: dict[Refusal, tuple[HTTPStatus, str]] = {
         HTTPStatus.CONFLICT,
         "This stock had a price in the last few days, so it cannot be closed this way.",
     ),
+    Refusal.ACCOUNT_NOT_FOUND: (HTTPStatus.NOT_FOUND, "This account does not exist."),
+    Refusal.ACCOUNT_NAME_TAKEN: (
+        HTTPStatus.CONFLICT,
+        "Another account already has this name. Choose a different one.",
+    ),
+    Refusal.TOO_MANY_ACCOUNTS: (HTTPStatus.CONFLICT, "You already have the most accounts allowed."),
     Refusal.KILL_SWITCH_ON: (
         HTTPStatus.CONFLICT,
         "The kill switch is on, so nothing can be approved.",

@@ -26,12 +26,16 @@ from hedgefund.domain.records import RejectionReason, ResearchRun
 from hedgefund.domain.research import Fact, Pitch
 from hedgefund.pipeline.collection import CollectionPlan, Collector, Trends
 from hedgefund.pipeline.desk import PaperDesk
+from hedgefund.pipeline.desks import Desks
 from hedgefund.pipeline.models import ModelShelf
 from hedgefund.pipeline.run_log import Finished, RunLog, RunStoppedError
 from hedgefund.pipeline.sources import Sources
 from hedgefund.risk.results import Outcome as RiskOutcome
 
 _NO_FACTS: tuple[Fact, ...] = ()
+
+type Accounts = dict[PaperDesk, PortfolioSnapshot]
+"""The accounts that have money in them, and what each held when the run began."""
 
 
 class NoAnswerError(RuntimeError):
@@ -62,14 +66,14 @@ class DailyWork:
         connection: sqlite3.Connection,
         clock: Clock,
         *,
-        desk: PaperDesk,
+        desks: Desks,
         sources: Sources,
         team: Team,
         plan: CollectionPlan,
     ) -> None:
         self._connection = connection
         self._clock = clock
-        self._desk = desk
+        self._desks = desks
         self._collector = Collector(connection, clock, sources, plan)
         self._team = team
 
@@ -84,12 +88,12 @@ class DailyWork:
         collect = self._collector
         log.require("prices", collect.prices)
         log.attempt("listings", collect.listings, None)
-        log.attempt("dividends", lambda: collect.dividends(self._desk.measured_symbols()), None)
+        log.attempt("dividends", lambda: collect.dividends(self._desks.measured_symbols()), None)
         log.attempt("dividend payments", self._pay_dividends, None)
-        account = log.require("account", self._account)
-        log.attempt("position reviews", lambda: self._review(account), None)
+        accounts = log.require("account", self._value_accounts)
+        log.attempt("position reviews", lambda: self._review(accounts), None)
         companies = log.require("companies", collect.companies)
-        held = {holding.symbol for holding in account.holdings}
+        held = {item.symbol for account in accounts.values() for item in account.holdings}
         log.attempt("holdings", lambda: collect.sectors(sorted(held), companies), None)
         stocks = log.require("stocks", collect.stocks)
         log.attempt("company figures", lambda: collect.figures(stocks, companies), None)
@@ -113,39 +117,60 @@ class DailyWork:
 
         now = self._clock.now()
         run = ResearchRun(started_at=now, cutoff=now)
-        self._desk.research.add_run(run)
+        self._desks.research.add_run(run)
         log.require("analysts", lambda: self._study(run, chosen, facts))
         log.require("skeptic", lambda: self._challenge(run, chosen, facts))
-        decision = log.require("portfolio manager", lambda: self._decide(run, chosen, facts))
+        decision = log.require(
+            "portfolio manager", lambda: self._decide(run, chosen, facts, accounts)
+        )
         unsized: frozenset[str] = frozenset()
         if decision.pitches:
-            unsized = log.require("tickets", lambda: self._propose(decision.pitches))
+            unsized = log.require("tickets", lambda: self._propose(decision.pitches, accounts))
         self._finish_studies(run, {company.symbol for company in chosen} - unsized)
 
     def _finish_studies(self, run: ResearchRun, symbols: Collection[str]) -> None:
         """Remember what need not be studied again soon. Unanswered questions still do."""
         unanswered = {
             attempt.symbol
-            for attempt in self._desk.research.rejections(run.id)
+            for attempt in self._desks.research.rejections(run.id)
             if attempt.reason is RejectionReason.MODEL_UNAVAILABLE
         }
         finished = sorted(set(symbols) - unanswered)
-        self._desk.research.finish_studies(run.id, finished, self._clock.now())
+        self._desks.research.finish_studies(run.id, finished, self._clock.now())
 
-    def _account(self) -> Finished[PortfolioSnapshot]:
-        account = self._desk.snapshot()
-        if account.total_value <= 0:
-            raise EmptyAccountError("the paper account is empty; add practice money first")
-        return Finished(account, f"{len(account.holdings)} holdings")
+    def _value_accounts(self) -> Finished[Accounts]:
+        """Every account with money in it. One that cannot be valued must not stop the rest."""
+        valued: Accounts = {}
+        notes, problems = [], []
+        for desk in self._desks.all():
+            try:
+                account = desk.snapshot()
+            except AccountDataError as error:
+                problems.append(f"{desk.account.name}: {error}")
+                continue
+            if account.total_value > 0:
+                valued[desk] = account
+                notes.append(f"{desk.account.name}: {len(account.holdings)} holdings")
+        if not valued and problems:
+            raise AccountDataError("; ".join(problems))
+        if not valued:
+            raise EmptyAccountError("every account is empty; add practice money first")
+        return Finished(valued, "; ".join([*notes, *problems]))
 
     def _pay_dividends(self) -> Finished[None]:
-        paid = self._desk.pay_dividends()
-        notes = [f"US${payment.amount} from {payment.dividend.symbol}" for payment in paid]
+        notes = [
+            f"{desk.account.name}: US${payment.amount} from {payment.dividend.symbol}"
+            for desk in self._desks.all()
+            for payment in desk.pay_dividends()
+        ]
         return Finished(None, "; ".join(notes) or "none due")
 
-    def _review(self, account: PortfolioSnapshot) -> Finished[None]:
-        reviews = self._desk.reviews(account)
-        notes = [f"{symbol}: {' '.join(reasons)}" for symbol, reasons in reviews.items()]
+    def _review(self, accounts: Accounts) -> Finished[None]:
+        notes = [
+            f"{desk.account.name}, {symbol}: {' '.join(reasons)}"
+            for desk, account in accounts.items()
+            for symbol, reasons in desk.reviews(account).items()
+        ]
         return Finished(None, "; ".join(notes) or "nothing to review")
 
     def _study(
@@ -169,15 +194,21 @@ class DailyWork:
         return Finished(None, _tally(outcomes))
 
     def _decide(
-        self, run: ResearchRun, chosen: Sequence[Company], facts: Mapping[str, tuple[Fact, ...]]
+        self,
+        run: ResearchRun,
+        chosen: Sequence[Company],
+        facts: Mapping[str, tuple[Fact, ...]],
+        accounts: Accounts,
     ) -> Finished[Decision]:
+        """Choose once, with the first account in mind. The rules then judge each account."""
+        desk, portfolio = next(iter(accounts.items()))
         decision = run_manager(
             self._session(self._team.deciders),
             run,
             [Candidate(company.symbol, company.name) for company in chosen],
             [fact for found in facts.values() for fact in found],
-            portfolio=self._desk.snapshot(),
-            limits=self._desk.preferences.limits,
+            portfolio=portfolio,
+            limits=desk.preferences.limits,
         )
         lost = [attempt for attempt in decision.rejected if attempt.symbol is None]
         if lost:
@@ -185,26 +216,29 @@ class DailyWork:
         ideas = ", ".join(pitch.symbol for pitch in decision.pitches) or "no ideas"
         return Finished(decision, f"{ideas}, {len(decision.rejected)} rejected by checks")
 
-    def _propose(self, pitches: Sequence[Pitch]) -> Finished[frozenset[str]]:
-        """Size each pitch by itself. Returns the ones that could not be sized today."""
+    def _propose(self, pitches: Sequence[Pitch], accounts: Accounts) -> Finished[frozenset[str]]:
+        """Size each pitch for each account. Returns the ones that could not be sized today."""
         notes, unsized = [], set()
-        for pitch in pitches:
-            try:
-                sized = self._desk.propose(pitch)
-            except AccountDataError as error:
-                unsized.add(pitch.symbol)
-                self._desk.research.set_block(pitch.id, [f"It could not be sized: {error}."])
-                notes.append(f"{pitch.symbol}: not sized, {error}")
-                continue
-            if sized.ticket is not None:
-                notes.append(f"{pitch.symbol}: {sized.ticket.quantity} shares await approval")
-            else:
-                blocks = sized.report.with_outcome(RiskOutcome.BLOCK)
-                notes.append(f"{pitch.symbol}: {' '.join(block.reason for block in blocks)}")
+        for desk in accounts:
+            for pitch in pitches:
+                name = f"{desk.account.name}, {pitch.symbol}"
+                try:
+                    sized = desk.propose(pitch)
+                except AccountDataError as error:
+                    unsized.add(pitch.symbol)
+                    reasons = [f"It could not be sized: {error}."]
+                    self._desks.research.set_block(desk.account.id, pitch.id, reasons)
+                    notes.append(f"{name}: not sized, {error}")
+                    continue
+                if sized.ticket is not None:
+                    notes.append(f"{name}: {sized.ticket.quantity} shares await approval")
+                else:
+                    blocks = sized.report.with_outcome(RiskOutcome.BLOCK)
+                    notes.append(f"{name}: {' '.join(block.reason for block in blocks)}")
         return Finished(frozenset(unsized), "; ".join(notes))
 
     def _session(self, model: LanguageModel) -> AgentSession:
-        return AgentSession(model, self._desk.research, self._clock)
+        return AgentSession(model, self._desks.research, self._clock)
 
 
 def _tally[Record](outcomes: Sequence[Outcome[Record]]) -> str:
