@@ -5,6 +5,7 @@ from decimal import Decimal
 import pytest
 from pydantic import ValidationError
 
+from hedgefund.agents.numbers import unsupported
 from hedgefund.db.facts import FactRepository
 from hedgefund.db.prices import Split
 from hedgefund.screener.facts import price_facts
@@ -112,6 +113,7 @@ def test_price_facts_are_citable_and_repeatable(database: sqlite3.Connection) ->
         "momentum_excluding_latest_month": Decimal("0.1"),
     }
     assert all(fact.published_at.date() > PRICE_DAY for fact in facts)
+    assert all(unsupported(f"It stood there on {PRICE_DAY}", [fact]) == () for fact in facts)
     repository = FactRepository(database)
     assert repository.add_many(facts) == 3
     corrected = price_facts([make_summary(momentum="0.2")], retrieved_at=KNOWN_BY)

@@ -23,7 +23,11 @@ from hedgefund.collectors.sec.companies import (
 from hedgefund.collectors.sec.events import EVENT_HANDLERS
 from hedgefund.collectors.sec.failures import PageFailures
 from hedgefund.collectors.sec.form4 import InsiderTradeReader
-from hedgefund.collectors.sec.fundamentals import fundamental_facts, fundamentals_as_of
+from hedgefund.collectors.sec.fundamentals import (
+    fundamental_facts,
+    fundamentals_as_of,
+    restate_shares,
+)
 from hedgefund.collectors.sec.insiders import ClusterRule, cluster_facts, find_clusters
 from hedgefund.collectors.sec.scanner import FilingScanner
 from hedgefund.collectors.sec.securities import refresh_securities
@@ -267,10 +271,13 @@ class Collector:
             None, f"{found.new_filings} new, {read.processed} read, {len(read.failed)} unreadable"
         )
 
-    def fundamentals(self, chosen: Sequence[Company]) -> Finished[tuple[Fact, ...]]:
+    def fundamentals(
+        self, chosen: Sequence[Company], stocks: Sequence[PriceSummary]
+    ) -> Finished[tuple[Fact, ...]]:
         """Figures and insider buying. One unreadable company does not stop the others."""
         facts: list[Fact] = []
         failures = PageFailures()
+        splits = {stock.symbol: stock.splits for stock in stocks}
         for company in chosen:
             now = self._clock.now()
             clusters = find_clusters(
@@ -287,7 +294,8 @@ class Collector:
                 _log.warning("no figures for %s: %s", company.symbol, error)
                 continue
             failures.page_was_read()
-            facts += fundamental_facts(company, fundamentals_as_of(observations, now), now)
+            figures = restate_shares(fundamentals_as_of(observations, now), splits[company.symbol])
+            facts += fundamental_facts(company, figures, now)
         return Finished(tuple(facts), f"{len(facts)} figures")
 
     def short_interest(self, chosen: Sequence[Company]) -> Finished[tuple[Fact, ...]]:

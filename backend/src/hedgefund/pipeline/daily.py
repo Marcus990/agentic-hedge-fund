@@ -103,7 +103,7 @@ class DailyWork:
             return
         log.require("filings", lambda: collect.filings(chosen))
         todays = [
-            *log.require("fundamentals", lambda: collect.fundamentals(chosen)),
+            *log.require("fundamentals", lambda: collect.fundamentals(chosen, stocks)),
             *log.require("context", lambda: collect.attention(chosen, stocks)),
             *log.attempt("short interest", lambda: collect.short_interest(chosen), _NO_FACTS),
             *log.attempt("earnings dates", lambda: collect.earnings_dates(chosen), _NO_FACTS),

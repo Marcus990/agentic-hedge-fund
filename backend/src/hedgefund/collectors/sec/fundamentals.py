@@ -2,7 +2,7 @@
 
 import hashlib
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 from enum import StrEnum
@@ -18,6 +18,7 @@ from hedgefund.collectors.sec.xbrl import (
     company_facts_url,
     history_as_of,
 )
+from hedgefund.db.prices import SplitHistory
 from hedgefund.domain.research import Fact
 
 _YEAR_DAYS = range(350, 381)  # 52 or 53 weeks, or a calendar year.
@@ -238,6 +239,30 @@ def _derive(name: str, value: Decimal, unit: str, left: Figure, right: Figure) -
         filed=max(left.filed, right.filed),
         tags=tuple(dict.fromkeys(left.tags + right.tags)),
     )
+
+
+def restate_shares(results: Mapping[str, Result], splits: SplitHistory) -> Mapping[str, Result]:
+    """Put the share count on the same basis as the latest price.
+
+    Reports restate shares for splits up to the day they are filed, so only later
+    ones matter. A count whose later splits are unknown is left out, because beside
+    a price it would give a wrong value for the company.
+    """
+    shares = results.get(Metric.DILUTED_SHARES)
+    if not isinstance(shares, Figure):
+        return results
+    others = {name: result for name, result in results.items() if name != Metric.DILUTED_SHARES}
+    factor = splits.share_factor(shares.filed)
+    if factor is None:
+        return others
+    if factor == 1:
+        return results
+    restated = replace(
+        shares,
+        value=(shares.value * factor).quantize(Decimal(1)),
+        basis=f"{shares.basis}, restated here for a stock split after the report",
+    )
+    return others | {Metric.DILUTED_SHARES: restated}
 
 
 def fundamental_facts(

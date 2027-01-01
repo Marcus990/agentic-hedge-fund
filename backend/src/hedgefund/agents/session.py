@@ -16,7 +16,7 @@ from hedgefund.agents.prompts import Prompt
 from hedgefund.clock import Clock
 from hedgefund.db.research import ResearchRepository
 from hedgefund.domain.records import RejectedAttempt, RejectionReason, ResearchRun
-from hedgefund.domain.research import AgentRole, Fact
+from hedgefund.domain.research import AgentRole
 
 
 @dataclass(frozen=True)
@@ -95,12 +95,6 @@ class AgentSession:
         )
         self.research.add_rejection(attempt)
         return Rejected(attempt)
-
-
-def describe_facts(facts: Mapping[str, Fact]) -> list[dict[str, object]]:
-    """The fields of each fact that an agent needs."""
-    fields = {"id", "source", "metric", "value", "unit", "text", "published_at"}
-    return [fact.model_dump(include=fields, exclude_none=True) for fact in facts.values()]
 
 
 def _reason(error: ModelError) -> RejectionReason:
