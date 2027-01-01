@@ -10,9 +10,10 @@ export function ConnectionCard() {
   const { run, isBusy, error } = useAction(unpair);
   return (
     <Card>
-      <AppText variant="heading">Connection</AppText>
-      <AppText>This phone is paired with your Mac at:</AppText>
-      <AppText selectable>{baseUrl}</AppText>
+      <AppText variant="heading">Your Mac</AppText>
+      <AppText selectable tone="muted">
+        {baseUrl}
+      </AppText>
       {!faceIdIsAvailable && (
         <Notice tone="caution" title="Approvals are off">
           Face ID is not available. Set it up in the Settings app and allow it for this app.

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { RefreshControl, ScrollView, StyleSheet } from 'react-native';
+import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 
 import { space, useColors } from '@/theme';
 
@@ -7,14 +7,17 @@ import { AppText } from './AppText';
 import { PaperLabel } from './PaperLabel';
 
 interface ScreenProps {
-  title: string;
+  /** Left out only by a screen that opens with its own heading. */
+  title?: string;
+  /** One control at the top right. */
+  action?: ReactNode;
   children: ReactNode;
   isRefreshing?: boolean;
   onRefresh?: () => void;
 }
 
 /** The frame of every screen: scrolling, safe areas, the title and the paper label. */
-export function Screen({ title, children, isRefreshing = false, onRefresh }: ScreenProps) {
+export function Screen({ title, action, children, isRefreshing = false, onRefresh }: ScreenProps) {
   const colors = useColors();
   return (
     <ScrollView
@@ -33,13 +36,17 @@ export function Screen({ title, children, isRefreshing = false, onRefresh }: Scr
         )
       }
     >
-      <PaperLabel />
-      <AppText variant="title">{title}</AppText>
+      <View style={styles.top}>
+        <PaperLabel />
+        {action}
+      </View>
+      {title !== undefined && <AppText variant="title">{title}</AppText>}
       {children}
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
+  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   content: { padding: space.md, paddingBottom: space.xl, gap: space.md },
 });

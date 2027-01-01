@@ -8,9 +8,9 @@ import { AppText } from './AppText';
 export function PaperLabel() {
   const colors = useColors();
   return (
-    <View style={[styles.label, { borderColor: colors.accent }]}>
-      <AppText variant="small" tone="accent" style={styles.text}>
-        Paper trading · no real money
+    <View style={[styles.label, { backgroundColor: colors.surface }]}>
+      <AppText variant="small" tone="accent">
+        Paper money
       </AppText>
     </View>
   );
@@ -18,11 +18,8 @@ export function PaperLabel() {
 
 const styles = StyleSheet.create({
   label: {
-    alignSelf: 'flex-start',
-    paddingHorizontal: space.sm,
+    paddingHorizontal: 12,
     paddingVertical: space.xs,
-    borderRadius: radius.control,
-    borderWidth: 1,
+    borderRadius: radius.pill,
   },
-  text: { fontWeight: '600' },
 });

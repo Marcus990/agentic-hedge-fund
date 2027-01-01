@@ -55,16 +55,20 @@ export function KillSwitchCard() {
   return (
     <Card>
       <AppText variant="heading">Kill switch</AppText>
-      <AppText>
-        Stops everything: no order can be approved or sent while it is on. Orders that wait to be
-        sent are cancelled for good. It cannot call back an order that was already sent.
+      <AppText tone="muted">
+        Blocks every order and cancels the ones not sent yet. It cannot call back a sent order.
       </AppText>
       <ResourceView resource={resource}>
         {({ is_on: isOn, changed_at: changedAt }) => (
           <>
-            <Notice tone={isOn ? 'caution' : 'info'} title={isOn ? 'It is on' : 'It is off'}>
-              {changedAt === null ? 'It was never used.' : `Since ${dateTime(changedAt)}`}
-            </Notice>
+            <AppText variant="strong" tone={isOn ? 'caution' : 'text'}>
+              {isOn ? 'It is on' : 'It is off'}
+            </AppText>
+            {changedAt !== null && (
+              <AppText variant="small" tone="muted">
+                Since {dateTime(changedAt)}
+              </AppText>
+            )}
             {!isOn && (
               <Button
                 label="Turn on the kill switch"

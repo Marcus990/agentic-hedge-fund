@@ -1,5 +1,5 @@
 import { useCallback } from 'react';
-import { Alert } from 'react-native';
+import { Alert, StyleSheet, View } from 'react-native';
 
 import type { DeviceView } from '@/api';
 import { AppText, Button, Card, Notice, ResourceView } from '@/components';
@@ -7,6 +7,7 @@ import { date } from '@/format';
 import { useAction } from '@/hooks/use-action';
 import { useResource } from '@/hooks/use-resource';
 import { usePairedSession } from '@/session';
+import { space } from '@/theme';
 
 /** Phones that can still act. Removed ones are only history, so they are left out. */
 export function DevicesCard() {
@@ -34,7 +35,7 @@ export function DevicesCard() {
           devices
             .filter((device) => device.revoked_at === null)
             .map((device) => (
-              <Card key={device.id}>
+              <View key={device.id} style={styles.device}>
                 <AppText variant="strong">
                   {device.name}
                   {device.is_current && ' (this phone)'}
@@ -50,7 +51,7 @@ export function DevicesCard() {
                     onPress={() => confirm(device)}
                   />
                 )}
-              </Card>
+              </View>
             ))
         }
       </ResourceView>
@@ -62,3 +63,5 @@ export function DevicesCard() {
     </Card>
   );
 }
+
+const styles = StyleSheet.create({ device: { gap: space.xs, paddingVertical: space.xs } });

@@ -1,4 +1,5 @@
 import { Stack } from 'expo-router';
+import { useColorScheme } from 'react-native';
 
 import { PrivacyShield } from '@/components';
 import { services } from '@/services';
@@ -6,7 +7,11 @@ import { SessionProvider, useSession } from '@/session';
 import { useColors } from '@/theme';
 
 /** The screen shows its own title, so the bar holds only the way back. */
-const DETAIL = { headerShown: true, title: '', headerBackTitle: 'Back' };
+const DETAIL = {
+  headerShown: true,
+  title: '',
+  headerBackButtonDisplayMode: 'minimal',
+} as const;
 
 export default function RootLayout() {
   return (
@@ -19,6 +24,7 @@ export default function RootLayout() {
 
 function Navigator() {
   const colors = useColors();
+  const isDark = useColorScheme() === 'dark';
   const { state } = useSession();
   if (state.status === 'loading') return null;
   const isPaired = state.status === 'paired';
@@ -26,6 +32,8 @@ function Navigator() {
     <Stack
       screenOptions={{
         headerShown: false,
+        // Below a header, iOS keeps the clock black on a dark page unless it is told.
+        statusBarStyle: isDark ? 'light' : 'dark',
         headerTintColor: colors.accent,
         headerStyle: { backgroundColor: colors.background },
         headerShadowVisible: false,
@@ -38,7 +46,10 @@ function Navigator() {
         <Stack.Screen name="order/[id]" options={DETAIL} />
         <Stack.Screen name="position/[symbol]" options={DETAIL} />
         <Stack.Screen name="sell/[symbol]" options={DETAIL} />
-        <Stack.Screen name="research" options={DETAIL} />
+        <Stack.Screen name="company/[symbol]" options={DETAIL} />
+        <Stack.Screen name="holding/[symbol]" options={DETAIL} />
+        <Stack.Screen name="results" options={DETAIL} />
+        <Stack.Screen name="settings" options={DETAIL} />
         <Stack.Screen name="preferences" options={DETAIL} />
       </Stack.Protected>
       <Stack.Protected guard={!isPaired}>

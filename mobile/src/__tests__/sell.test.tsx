@@ -3,7 +3,7 @@ import { renderRouter } from 'expo-router/testing-library';
 
 import type { OrderView } from '@/api';
 import { fakeServices } from '@/testing/fake-services';
-import { order, orderChallenge, ticket } from '@/testing/fixtures';
+import { order, orderChallenge, ticket, portfolio } from '@/testing/fixtures';
 
 let mockServices: ReturnType<typeof fakeServices>;
 jest.mock('@/services', () => ({
@@ -15,28 +15,6 @@ jest.mock('@/services', () => ({
 const SELL = 'POST /v1/positions/ACME/sell';
 const APPROVE = `POST /v1/tickets/${order.id}/approve`;
 const sellOrder: OrderView = { ...order, pitch_id: null, side: 'sell', quantity: 12 };
-const holding = {
-  symbol: 'ACME',
-  name: 'Acme Tools, Inc.',
-  kind: 'stock',
-  sector: null,
-  quantity: '12',
-  average_cost: '30',
-  market_price: '43',
-  opened_at: '2026-01-02T15:00:00Z',
-  market_value: '516',
-  unrealized_gain: '156',
-  weight: '0.05',
-  review_reasons: [],
-  stopped_trading: false,
-};
-const portfolio = {
-  as_of: new Date().toISOString(),
-  cash: '100',
-  total_value: '616',
-  unrealized_gain: '156',
-  holdings: [holding],
-};
 const sale = (warnings: string[] = [], content = sellOrder) => ({
   ticket: ticket({ order: content, notional: '510' }),
   warnings,
@@ -49,7 +27,7 @@ beforeEach(async () => {
     .on('GET /v1/portfolio', { body: portfolio })
     .on(SELL, { body: sale() })
     .on(`POST /v1/tickets/${order.id}/challenge`, { body: orderChallenge(sellOrder, '510') });
-  await renderRouter('./src/app', { initialUrl: '/portfolio' });
+  await renderRouter('./src/app', { initialUrl: '/holding/ACME' });
   await press('Sell ACME…');
 });
 

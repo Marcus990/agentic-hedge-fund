@@ -7,32 +7,32 @@ export function TicketStatus({ ticket: { state, reasons, order } }: { ticket: Ti
   switch (state) {
     case 'awaiting_decision':
       return (
-        <Notice tone="info" title="Waiting for your decision">
-          {`Open until ${dateTime(order.expires_at)}. If you do nothing, no order is placed.`}
-        </Notice>
+        <AppText variant="small" tone="muted">
+          Open until {dateTime(order.expires_at)}
+        </AppText>
       );
     case 'expired':
       return (
         <Notice tone="info" title="Expired">
-          The time to decide has passed. No order was placed.
+          No order was placed.
         </Notice>
       );
     case 'skipped':
       return (
         <Notice tone="info" title="Skipped">
-          You decided against this. No order was placed.
+          No order was placed.
         </Notice>
       );
     case 'approved':
       return (
         <Notice tone="caution" title="Approved, result not known yet">
-          Your Mac keeps trying to send the order. There is no need to approve it again.
+          Your Mac keeps trying. There is no need to approve it again.
         </Notice>
       );
     case 'submitted':
       return (
         <Notice tone="info" title="Sent">
-          The paper account has the order. See Portfolio for what you hold now.
+          Your practice account has the order.
         </Notice>
       );
     case 'rejected':
@@ -40,7 +40,7 @@ export function TicketStatus({ ticket: { state, reasons, order } }: { ticket: Ti
         <Notice tone="caution" title="Stopped after your approval">
           <AppText>No order was placed.</AppText>
           {reasons.map((reason) => (
-            <AppText key={reason}>• {reason}</AppText>
+            <AppText key={reason}>{reason}</AppText>
           ))}
         </Notice>
       );

@@ -11,19 +11,15 @@ export function AgentRecords({ records }: { records: readonly AgentRecord[] }) {
   const finished = records.filter(({ liked, doubted }) => isFinished(liked) || isFinished(doubted));
   if (finished.length === 0) {
     return (
-      <Card>
-        <AppText>
-          No opinion has finished yet. About three months after an analyst scores a stock, you can
-          see here if it was right.
-        </AppText>
-      </Card>
+      <AppText tone="muted">
+        No opinion has finished yet. Each one is judged after about three months.
+      </AppText>
     );
   }
   return (
     <>
       <AppText tone="muted">
-        A useful analyst&apos;s favorites do better than the stocks it doubted. Fees are not
-        included, because these are opinions and not trades.
+        A good analyst&apos;s favorites beat the stocks it doubted. Before fees.
       </AppText>
       {finished.map((record) => (
         <AgentRecordCard key={record.agent} record={record} />

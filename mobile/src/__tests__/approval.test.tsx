@@ -45,7 +45,7 @@ test('shows the order from the challenge, signs it and reports the result', asyn
   expect(screen.getByLabelText(/Limit price: US\$42.50 a share/)).toBeOnTheScreen();
   expect(screen.getByLabelText(/Total, at most: US\$425.00/)).toBeOnTheScreen();
   expect(screen.getByLabelText(/Open until: Mon.*4:00/)).toBeOnTheScreen();
-  expect(screen.getByText(/Paper trading ·/)).toBeOnTheScreen();
+  expect(screen.getByText('Paper money')).toBeOnTheScreen();
 
   await pressApprove();
   expect(await screen.findByText('Sent')).toBeOnTheScreen();

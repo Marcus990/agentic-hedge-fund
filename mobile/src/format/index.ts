@@ -73,3 +73,17 @@ function group(digits: string): string {
 function read(text: string): Decimal | null {
   return /^-?\d+(\.\d+)?$/.test(text) ? new Decimal(text) : null;
 }
+
+const UNITS = [
+  [1e12, 'T'],
+  [1e9, 'B'],
+  [1e6, 'M'],
+  [1e3, 'K'],
+] as const;
+
+/** Large company figures, such as `$1.24B`. Too rough for the owner's own money. */
+export function shortMoney(amount: number): string {
+  const rounded = Number(Math.abs(amount).toPrecision(3));
+  const [size, unit] = UNITS.find(([least]) => rounded >= least) ?? [1, ''];
+  return `${amount < 0 ? '−' : ''}$${Number((rounded / size).toPrecision(3))}${unit}`;
+}

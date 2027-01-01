@@ -63,7 +63,7 @@ export function ClosePosition({ symbol }: { symbol: string }) {
         <Notice tone="info" title="Position closed">
           {`${plural(closed.quantity, 'share')} of ${symbol} left your practice account.`}
         </Notice>
-        <Button label="Done" onPress={() => router.dismissTo('/portfolio')} />
+        <Button label="Done" onPress={() => router.dismissTo('/')} />
       </>
     );
   }

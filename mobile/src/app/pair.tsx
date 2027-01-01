@@ -42,8 +42,7 @@ function PairForm({ scanned }: { scanned: Details }) {
   return (
     <Screen title="Connect to your Mac">
       <AppText>
-        AI agents on your Mac study stocks and sometimes bring you an idea. You decide what happens,
-        and every order uses practice money.
+        AI agents on your Mac study stocks. You decide what happens, with practice money.
       </AppText>
       {earlierMessage !== null && (
         <Notice tone="caution" title="Please note">

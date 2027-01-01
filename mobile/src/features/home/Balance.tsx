@@ -1,0 +1,54 @@
+import { StyleSheet, View } from 'react-native';
+
+import type { PortfolioView } from '@/api';
+import { AppText, Notice } from '@/components';
+import { dateTime, gain, money } from '@/format';
+import { space } from '@/theme';
+
+/** Longer than a long weekend, when markets are closed and figures stay the same. */
+const OLD_AFTER_MS = 4 * 24 * 60 * 60 * 1000;
+
+interface BalanceProps {
+  portfolio: PortfolioView | null;
+  loadedAt: Date | null;
+}
+
+export function Balance({ portfolio, loadedAt }: BalanceProps) {
+  if (portfolio === null) {
+    return (
+      <Notice tone="info" title="No account figures yet">
+        They appear after the first run on your Mac.
+      </Notice>
+    );
+  }
+  const { as_of: asOf, total_value: total, unrealized_gain: change, cash, holdings } = portfolio;
+  const isOld = loadedAt !== null && loadedAt.getTime() - Date.parse(asOf) > OLD_AFTER_MS;
+  const tone = change.startsWith('-') ? 'danger' : 'gain';
+  return (
+    <>
+      <View style={styles.balance}>
+        <AppText accessibilityRole="header" tone="muted">
+          Practice account
+        </AppText>
+        <AppText variant="display" numberOfLines={1} adjustsFontSizeToFit>
+          {money(total)}
+        </AppText>
+        {holdings.length > 0 && (
+          <AppText variant="strong" tone={Number(change) === 0 ? 'muted' : tone}>
+            {gain(change)}
+          </AppText>
+        )}
+        <AppText variant="small" tone="muted">
+          {money(cash)} in cash · {dateTime(asOf)}
+        </AppText>
+      </View>
+      {isOld && (
+        <Notice tone="caution" title="These figures are old">
+          Your Mac may not have run, or a stock may have stopped trading.
+        </Notice>
+      )}
+    </>
+  );
+}
+
+const styles = StyleSheet.create({ balance: { gap: space.xs, paddingVertical: space.sm } });

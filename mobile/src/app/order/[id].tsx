@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { ActivityIndicator } from 'react-native';
 
-import { AppText, Button, Notice, Screen, SessionNotice } from '@/components';
+import { Button, Notice, Screen, SessionNotice } from '@/components';
 import { OrderDetails, SkipButton, TicketStatus, useApproval } from '@/features/approval';
 import { useFaceIdIsAvailable } from '@/hooks/use-face-id';
 
@@ -12,7 +12,7 @@ export default function OrderScreen() {
   const faceIdIsAvailable = useFaceIdIsAvailable();
 
   return (
-    <Screen title="Review the order">
+    <Screen>
       <SessionNotice />
       {body()}
     </Screen>
@@ -38,9 +38,6 @@ export default function OrderScreen() {
                 Face ID is not available. Set it up in the Settings app and allow it for this app.
               </Notice>
             )}
-            <AppText tone="muted">
-              Your Mac checks the safety rules again before it sends anything.
-            </AppText>
             <Button
               label="Approve with Face ID"
               busy={isSending}

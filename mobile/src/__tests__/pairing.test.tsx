@@ -19,16 +19,16 @@ async function openApp(options?: Parameters<typeof fakeServices>[0]) {
   return mockServices;
 }
 
-test('pairs, and then shows Today', async () => {
+test('pairs, and then shows Home', async () => {
   const { mac } = await openApp({ isPaired: false });
   mac
     .on('GET /v1/health', { body: { status: 'ok' } })
     .on('POST /v1/pairing', { status: 201, body: { device_id: DEVICE, token: 't' } });
-  expect(await screen.findByText(/Paper trading/)).toBeOnTheScreen();
+  expect(await screen.findByText('Paper money')).toBeOnTheScreen();
   await userEvent.type(screen.getByLabelText('Address of your Mac'), 'mac.example.ts.net');
   await userEvent.type(screen.getByLabelText('Pairing code'), 'ABCDE-FGHJK');
   await userEvent.press(screen.getByRole('button', { name: 'Pair this phone' }));
-  expect(await screen.findByRole('header', { name: 'Today' })).toBeOnTheScreen();
+  expect(await screen.findByRole('button', { name: 'Settings' })).toBeOnTheScreen();
 });
 
 test('a scanned code fills in the form, and the owner still decides', async () => {
@@ -61,7 +61,7 @@ test('a link does nothing on a phone that is already paired', async () => {
   await renderRouter('./src/app', {
     initialUrl: '/pair?address=https%3A%2F%2Fevil.example&code=X',
   });
-  expect(await screen.findByRole('header', { name: 'Today' })).toBeOnTheScreen();
+  expect(await screen.findByRole('button', { name: 'Settings' })).toBeOnTheScreen();
   expect(screen.queryByText('Connect to your Mac')).toBeNull();
 });
 

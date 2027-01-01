@@ -1,7 +1,7 @@
 import { Linking, StyleSheet, View } from 'react-native';
 
 import type { Evidence, SourceView } from '@/api';
-import { AppText, Card } from '@/components';
+import { AppText, Disclosure } from '@/components';
 import { sourceLabel } from '@/features/labels';
 import { date } from '@/format';
 import { space } from '@/theme';
@@ -23,8 +23,7 @@ interface EvidenceListProps {
 export function EvidenceList({ title, evidence, sources }: EvidenceListProps) {
   if (evidence.length === 0) return null;
   return (
-    <Card>
-      <AppText variant="heading">{title}</AppText>
+    <Disclosure title={title}>
       {evidence.map((item, index) => (
         <View key={index} style={styles.item}>
           <AppText>
@@ -38,7 +37,7 @@ export function EvidenceList({ title, evidence, sources }: EvidenceListProps) {
           )}
         </View>
       ))}
-    </Card>
+    </Disclosure>
   );
 }
 
