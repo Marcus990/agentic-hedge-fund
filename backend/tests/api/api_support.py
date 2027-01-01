@@ -1,6 +1,6 @@
 """A phone, a clock and an API over a real database file, for tests."""
 
-from collections.abc import Iterator
+from collections.abc import Collection, Iterator
 from contextlib import closing, contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
@@ -21,6 +21,7 @@ from hedgefund.approvals.encoding import encode_base64url
 from hedgefund.approvals.execution import ExecutionReceipt, RiskVerdict
 from hedgefund.approvals.selling import PlannedSale
 from hedgefund.broker.moomoo_cloud import BrokerAccount
+from hedgefund.broker.moomoo_orders import BrokerOrder
 from hedgefund.db.connection import connect
 from hedgefund.db.orders import PositionClosure
 from hedgefund.domain.accounts import PRACTICE_ACCOUNT_ID, Account
@@ -164,6 +165,7 @@ class FakeOrders:
     snapshot: PortfolioSnapshot | None = None
     trade_times: list[datetime] = field(default_factory=list)
     review_reasons: dict[str, tuple[str, ...]] = field(default_factory=dict)
+    broker_orders: dict[UUID, BrokerOrder] = field(default_factory=dict)
 
     def portfolio_snapshot(self) -> PortfolioSnapshot | None:
         return self.snapshot
@@ -177,6 +179,9 @@ class FakeOrders:
 
     def trades_since(self, moment: datetime) -> list[datetime]:
         return [time for time in self.trade_times if time >= moment]
+
+    def progress(self, ticket_ids: Collection[UUID]) -> dict[UUID, BrokerOrder]:
+        return {key: order for key, order in self.broker_orders.items() if key in ticket_ids}
 
 
 @dataclass
@@ -259,6 +264,9 @@ class NoBrokerAccounts:
 
     def accounts(self) -> tuple[BrokerAccount, ...]:
         return ()
+
+    def allows_orders(self) -> bool:
+        return False
 
 
 @dataclass

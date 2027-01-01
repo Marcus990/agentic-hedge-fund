@@ -30,7 +30,14 @@ export const order: OrderView = {
 };
 
 export function ticket(change: Partial<TicketView> = {}): TicketView {
-  return { order, notional: '425', state: 'awaiting_decision', reasons: [], ...change };
+  return {
+    order,
+    notional: '425',
+    state: 'awaiting_decision',
+    reasons: [],
+    progress: null,
+    ...change,
+  };
 }
 
 export function orderChallenge(content: OrderView = order, notional = '425') {
@@ -151,6 +158,7 @@ export const holding: HoldingView = {
   kind: 'stock',
   sector: 'industrials',
   quantity: '12',
+  sellable_shares: 12,
   average_cost: '30',
   market_price: '43',
   market_value: '516',

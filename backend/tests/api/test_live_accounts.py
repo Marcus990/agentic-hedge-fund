@@ -23,6 +23,7 @@ from moomoo_support import (
     ACCOUNT_ROW,
     POSITION,
     FakeMoomoo,
+    FakeOrderBook,
     Owner,
     no_waiting,
     ok,
@@ -33,7 +34,9 @@ LIVE = {"name": "TFSA", "ending": "6543"}
 
 @pytest.fixture
 def moomoo() -> FakeMoomoo:
-    return FakeMoomoo()
+    moomoo = FakeMoomoo()
+    FakeOrderBook(moomoo)
+    return moomoo
 
 
 @pytest.fixture
@@ -152,7 +155,7 @@ def test_says_what_is_wrong_with_the_connection(
     assert phone_client.get("/v1/portfolio", params=PRACTICE).status_code == 200
 
 
-def test_ideas_say_that_orders_are_not_possible(
+def test_ideas_say_that_real_orders_are_off(
     signed_in: TestClient, clock: FakeClock, tmp_path: Path
 ) -> None:
     params = {"account_id": connect(signed_in).json()["id"]}
@@ -164,4 +167,4 @@ def test_ideas_say_that_orders_are_not_possible(
         research.add_pitch(run.id, make_pitch(clock.now()))
     (idea,) = signed_in.get("/v1/today", params=params).json()["ideas"]
     assert idea["ticket"] is None
-    assert "Orders are not possible" in idea["blocked_because"][0]
+    assert idea["blocked_because"] == ["Real orders are off for this account."]

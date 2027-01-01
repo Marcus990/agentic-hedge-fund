@@ -40,7 +40,7 @@ from hedgefund.pipeline.daily import DailyWork, open_team
 from hedgefund.pipeline.desk import PaperDesk
 from hedgefund.pipeline.desks import Desks
 from hedgefund.pipeline.models import ModelShelf
-from hedgefund.pipeline.moomoo import Connected, sign_in
+from hedgefund.pipeline.moomoo import Connected, MoomooConnection, sign_in
 from hedgefund.pipeline.service import api_dependencies
 from hedgefund.pipeline.sources import MissingSettingError, open_sources
 
@@ -59,7 +59,7 @@ def _run_server(config: uvicorn.Config) -> None:  # pragma: no cover
 
 def _run_day(connection: sqlite3.Connection, settings: Settings, clock: Clock) -> DailyRun:
     team = open_team(connection, settings, clock)
-    desks = Desks(connection, clock, settings)
+    desks = Desks(connection, clock, settings, broker=MoomooConnection(settings, clock))
     with open_sources(settings, clock) as sources:
         plan = CollectionPlan(index_symbol=settings.index_symbol)
         return DailyWork(

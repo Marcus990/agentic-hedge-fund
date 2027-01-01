@@ -12,8 +12,15 @@ from hedgefund.approvals.kill_switch import KillSwitch
 from hedgefund.approvals.refusals import Refusal, RefusedError
 from hedgefund.approvals.signing import Purpose, SignedAction
 from hedgefund.clock import Clock
-from hedgefund.db.approvals import ApprovalRepository, Decision, ExecutionStatus, TicketDecision
+from hedgefund.db.approvals import (
+    ApprovalRepository,
+    Decision,
+    Execution,
+    ExecutionStatus,
+    TicketDecision,
+)
 from hedgefund.db.connection import transaction
+from hedgefund.db.live_sends import LiveSendRepository
 from hedgefund.domain.portfolio import OrderTicket
 
 
@@ -22,6 +29,9 @@ class TicketState(StrEnum):
     EXPIRED = "expired"
     SKIPPED = "skipped"
     APPROVED = "approved"
+    """It will be sent, or is being sent right now."""
+    CHECK_BROKER = "check_broker"
+    """A real order went out, and nobody knows whether the broker has it."""
     SUBMITTED = "submitted"
     REJECTED = "rejected"
 
@@ -52,6 +62,7 @@ class ApprovalService:
         self._tickets = tickets
         self._executions = executions
         self._approvals = ApprovalRepository(connection)
+        self._sends = LiveSendRepository(connection)
         self._signed = SignedActions(connection)
         self._kill_switch = KillSwitch(connection, clock)
 
@@ -105,12 +116,19 @@ class ApprovalService:
         execution = self._approvals.execution(ticket.id)
         if execution is None:
             return TicketStatus(ticket, TicketState.SKIPPED)
+        if execution.status is ExecutionStatus.PENDING and self._is_lost(ticket.id, execution):
+            return TicketStatus(ticket, TicketState.CHECK_BROKER)
         states = {
             ExecutionStatus.PENDING: TicketState.APPROVED,
             ExecutionStatus.SUBMITTED: TicketState.SUBMITTED,
             ExecutionStatus.REJECTED: TicketState.REJECTED,
         }
         return TicketStatus(ticket, states[execution.status], execution.reasons)
+
+    def _is_lost(self, ticket_id: UUID, execution: Execution) -> bool:
+        claimed = execution.claimed_until
+        is_being_sent = claimed is not None and self._clock.now() < claimed
+        return not is_being_sent and self._sends.sent_at(ticket_id) is not None
 
     def _ticket(self, ticket_id: UUID) -> OrderTicket:
         ticket = self._tickets.get_ticket(ticket_id)

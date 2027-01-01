@@ -360,7 +360,7 @@
           "accounts"
         ],
         "summary": "Connect Moomoo Account",
-        "description": "Show a real account. It can only be read: no order can be made in it.",
+        "description": "Show a real account. Orders stay off until the owner turns them on with a signature.",
         "operationId": "connect_moomoo_account_v1_accounts_moomoo_post",
         "requestBody": {
           "content": {
@@ -533,7 +533,7 @@
           "approvals"
         ],
         "summary": "Approve",
-        "description": "Record a signed approval and try to send the paper order.\n\nThe state is `approved` while the outcome is unknown. The Mac keeps trying\nuntil the order expires.",
+        "description": "Record a signed approval and try to send the order.\n\nThe state is `approved` while the order waits to be sent. A paper order waits until\nit expires, and a real one for five minutes. It is `check_broker` if a real order\nwent out and its outcome is unknown. Such an order is never sent again.",
         "operationId": "approve_v1_tickets__ticket_id__approve_post",
         "security": [
           {
@@ -2478,6 +2478,10 @@
             "type": "string",
             "title": "Quantity"
           },
+          "sellable_shares": {
+            "type": "integer",
+            "title": "Sellable Shares"
+          },
           "average_cost": {
             "type": "string",
             "title": "Average Cost"
@@ -2529,6 +2533,7 @@
           "kind",
           "sector",
           "quantity",
+          "sellable_shares",
           "average_cost",
           "market_price",
           "market_value",
@@ -2870,12 +2875,17 @@
               }
             ],
             "title": "Changed At"
+          },
+          "allowed_by_broker": {
+            "type": "boolean",
+            "title": "Allowed By Broker"
           }
         },
         "type": "object",
         "required": [
           "limits",
-          "changed_at"
+          "changed_at",
+          "allowed_by_broker"
         ],
         "title": "LiveTradingView"
       },
@@ -2926,6 +2936,41 @@
           "notional"
         ],
         "title": "OrderChallengeView"
+      },
+      "OrderProgressView": {
+        "properties": {
+          "state": {
+            "$ref": "#/components/schemas/Progress"
+          },
+          "filled_quantity": {
+            "type": "string",
+            "title": "Filled Quantity"
+          },
+          "average_price": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Average Price"
+          },
+          "problem": {
+            "type": "string",
+            "title": "Problem"
+          }
+        },
+        "type": "object",
+        "required": [
+          "state",
+          "filled_quantity",
+          "average_price",
+          "problem"
+        ],
+        "title": "OrderProgressView",
+        "description": "What the broker did with an order so far."
       },
       "OrderSide": {
         "type": "string",
@@ -3635,6 +3680,17 @@
         ],
         "title": "PreferencesProposal"
       },
+      "Progress": {
+        "type": "string",
+        "enum": [
+          "working",
+          "partly_filled",
+          "filled",
+          "cancelled",
+          "failed"
+        ],
+        "title": "Progress"
+      },
       "RejectionReason": {
         "type": "string",
         "enum": [
@@ -4208,6 +4264,7 @@
           "expired",
           "skipped",
           "approved",
+          "check_broker",
           "submitted",
           "rejected"
         ],
@@ -4231,6 +4288,16 @@
             },
             "type": "array",
             "title": "Reasons"
+          },
+          "progress": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OrderProgressView"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -4238,7 +4305,8 @@
           "order",
           "notional",
           "state",
-          "reasons"
+          "reasons",
+          "progress"
         ],
         "title": "TicketView"
       },

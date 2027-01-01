@@ -1,12 +1,13 @@
 """What the screens read from the packages that own research, orders and scoring."""
 
-from collections.abc import Mapping, Sequence, Sized
+from collections.abc import Collection, Mapping, Sequence, Sized
 from datetime import datetime
 from decimal import Decimal
 from typing import Protocol
 from uuid import UUID
 
 from hedgefund.broker.moomoo_cloud import BrokerAccount
+from hedgefund.broker.moomoo_orders import BrokerOrder
 from hedgefund.domain.base import DomainModel, NonEmptyStr
 from hedgefund.domain.portfolio import OrderTicket, PortfolioSnapshot
 from hedgefund.domain.records import RunReport
@@ -44,6 +45,10 @@ class RunReader(Protocol):
 
 
 class BrokerDirectory(Protocol):
+    def allows_orders(self) -> bool:
+        """Whether the owner has let this app send orders, when signing in at the broker."""
+        ...
+
     def accounts(self) -> Sequence[BrokerAccount]:
         """The owner's accounts at the broker, or `AccountDataError`."""
         ...
@@ -61,6 +66,10 @@ class OrderReader(Protocol):
         ...
 
     def trades_since(self, moment: datetime) -> Sized: ...
+
+    def progress(self, ticket_ids: Collection[UUID]) -> Mapping[UUID, BrokerOrder]:
+        """What the broker shows for real orders that were sent. Empty for paper orders."""
+        ...
 
 
 class Results(DomainModel):

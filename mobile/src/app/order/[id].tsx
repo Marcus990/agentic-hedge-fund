@@ -4,6 +4,7 @@ import { ActivityIndicator } from 'react-native';
 import { Button, Notice, Screen, SessionNotice } from '@/components';
 import { orderOf, OrderDetails, SkipButton, TicketStatus, useApproval } from '@/features/approval';
 import { useFaceIdIsAvailable } from '@/hooks/use-face-id';
+import type { TicketView } from '@/api';
 
 /** Reviews one exact order. What it shows comes only from the challenge that gets signed. */
 export default function OrderScreen() {
@@ -62,7 +63,7 @@ export default function OrderScreen() {
             )}
             <OrderDetails order={ticket.order} notional={ticket.notional} />
             {isOpen && <Button label="Review again" onPress={() => void reload()} />}
-            {ticket.state === 'approved' && (
+            {mayStillChange(ticket) && (
               <Button label="Check again" kind="secondary" onPress={() => void checkOutcome()} />
             )}
             <Button label="Done" kind="secondary" onPress={() => router.dismissTo('/')} />
@@ -90,4 +91,12 @@ export default function OrderScreen() {
         );
     }
   }
+}
+
+/** A real order can wait at moomoo until the market closes. */
+function mayStillChange({ state, order, progress }: TicketView): boolean {
+  if (state === 'approved' || state === 'check_broker') return true;
+  const isOpen =
+    progress === null || progress.state === 'working' || progress.state === 'partly_filled';
+  return state === 'submitted' && order.mode === 'live' && isOpen;
 }

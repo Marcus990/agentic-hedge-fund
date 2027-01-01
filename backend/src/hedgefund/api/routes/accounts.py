@@ -76,5 +76,5 @@ def connect_moomoo_account(
     needs: Needs,
     device: CurrentDevice,  # noqa: ARG001 - only a paired phone may do this
 ) -> Account:
-    """Show a real account. It can only be read: no order can be made in it."""
+    """Show a real account. Orders stay off until the owner turns them on with a signature."""
     return needs.accounts.connect_live(body.name, body.ending, needs.broker.accounts())

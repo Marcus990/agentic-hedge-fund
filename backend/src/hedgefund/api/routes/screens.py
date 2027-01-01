@@ -26,7 +26,7 @@ router = APIRouter()
 
 TODAY = timedelta(hours=24)
 _MAX_PAGE = 50
-_ONLY_READ = "Orders are not possible in this account. It only shows what moomoo holds."
+_REAL_ORDERS_ARE_OFF = "Real orders are off for this account."
 _MAX_ROW_ID = 2**63 - 1
 
 PageSize = Annotated[int, Query(ge=1, le=_MAX_PAGE)]
@@ -75,6 +75,8 @@ class HoldingView(ResponseBody):
     kind: AssetKind
     sector: str | None
     quantity: PlainDecimal
+    sellable_shares: int
+    """Whole shares that no open order has promised away."""
     average_cost: PlainDecimal
     market_price: PlainDecimal
     market_value: PlainDecimal
@@ -161,7 +163,9 @@ def today(needs: Needs, desk: ChosenDesk) -> TodayView:
     since = now - TODAY
     ideas: list[tuple[UtcDatetime, Idea]] = []
     seen: set[UUID] = set()
-    for ticket in desk.orders.tickets_since(now - LONGEST_OPEN):
+    tickets = desk.orders.tickets_since(now - LONGEST_OPEN)
+    progress = desk.orders.progress({ticket.id for ticket in tickets})
+    for ticket in tickets:
         if ticket.created_at < since and ticket.is_expired(now):
             continue
         if ticket.pitch_id in seen:
@@ -170,7 +174,7 @@ def today(needs: Needs, desk: ChosenDesk) -> TodayView:
         if ticket.pitch_id is not None:
             seen.add(ticket.pitch_id)
             pitch = needs.research.get_pitch(ticket.pitch_id)
-        view = TicketView.of(needs.approvals.status_of(ticket))
+        view = TicketView.of(needs.approvals.status_of(ticket), progress.get(ticket.id))
         ideas.append((ticket.created_at, Idea(pitch=pitch, ticket=view, blocked_because=())))
     for pitch in needs.research.latest_pitches(_MAX_PAGE):
         # An idea from before the account existed was never judged for it.
@@ -247,7 +251,8 @@ def _holding_view(
 ) -> HoldingView:
     weight = holding.market_value / total if total else Decimal(0)
     return HoldingView(
-        **holding.model_dump(),
+        **holding.model_dump(exclude={"free_quantity"}),
+        sellable_shares=int(holding.sellable),
         name=name,
         market_value=holding.market_value,
         unrealized_gain=_gain(holding),
@@ -275,7 +280,7 @@ def _pitch_view(needs: Dependencies, desk: AccountDesk, pitch: Pitch) -> PitchVi
 
 def _blocked(needs: Dependencies, desk: AccountDesk, pitch: Pitch) -> tuple[str, ...]:
     if desk.sales is None:
-        return (_ONLY_READ,)
+        return (_REAL_ORDERS_ARE_OFF,)
     return tuple(needs.research.block_reasons(desk.account.id, pitch.id))
 
 

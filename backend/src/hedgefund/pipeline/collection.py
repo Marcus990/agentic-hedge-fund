@@ -59,7 +59,7 @@ from hedgefund.pipeline.company_figures import (
     refresh_figures,
     stored_fundamentals,
 )
-from hedgefund.pipeline.desk import LISTING_AGE, SECTOR_AGE, MarketView
+from hedgefund.pipeline.order_desk import LISTING_AGE, SECTOR_AGE, MarketView
 from hedgefund.pipeline.run_log import Finished
 from hedgefund.pipeline.sources import Sources
 from hedgefund.screener.facts import measure_facts, price_facts

@@ -16,12 +16,18 @@ from hedgefund.clock import Clock
 from hedgefund.db.approvals import ApprovalRepository, Execution, ExecutionStatus, TicketDecision
 from hedgefund.db.connection import transaction
 from hedgefund.db.devices import DeviceRepository
+from hedgefund.domain.accounts import AccountMode
 from hedgefund.domain.base import DomainModel, NonEmptyStr
 from hedgefund.domain.portfolio import OrderTicket
 
 logger = logging.getLogger(__name__)
 
+_TOO_LATE = "It could not be sent within 5 minutes of your approval. Nothing was sent."
+
 CLAIM_LIFETIME = timedelta(minutes=1)
+
+LIVE_PATIENCE = timedelta(minutes=5)
+"""A real order goes out soon after its approval or not at all, so none can surprise."""
 
 
 class TicketReader(Protocol):
@@ -132,7 +138,7 @@ class ExecutionService:
             ticket = self._tickets.get_ticket(ticket_id)
             if ticket is None or ticket.digest() != decision.digest:
                 return _rejected(ticket_id, "The order changed after you approved it.")
-            verdict = self._risk.recheck(ticket)
+            verdict = self._judge(ticket, decision)
             if not verdict.allowed:
                 return _rejected(ticket_id, *(verdict.reasons or ("Blocked by a risk rule.",)))
             # Last, so that stopping or revoking takes effect as late as possible.
@@ -146,6 +152,12 @@ class ExecutionService:
         return Execution(
             ticket_id=ticket_id, status=ExecutionStatus.SUBMITTED, reference=receipt.reference
         )
+
+    def _judge(self, ticket: OrderTicket, decision: TicketDecision) -> RiskVerdict:
+        waited = self._clock.now() - decision.decided_at
+        if ticket.mode is AccountMode.LIVE and waited > LIVE_PATIENCE:
+            return RiskVerdict(allowed=False, reasons=(_TOO_LATE,))
+        return self._risk.recheck(ticket)
 
     def _late_blocker(self, ticket: OrderTicket, decision: TicketDecision) -> str | None:
         device = self._devices.get(decision.device_id)

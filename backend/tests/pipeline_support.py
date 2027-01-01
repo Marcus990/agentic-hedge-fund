@@ -29,7 +29,7 @@ from hedgefund.domain.accounts import PRACTICE_ACCOUNT_ID
 from hedgefund.pipeline.collection import CollectionPlan
 from hedgefund.pipeline.daily import DailyWork, Team
 from hedgefund.pipeline.desk import PaperDesk
-from hedgefund.pipeline.desks import Desks
+from hedgefund.pipeline.desks import Desks, RealBroker
 from hedgefund.pipeline.sources import Sources
 from sec_support import (
     ACME,
@@ -201,13 +201,15 @@ class DailyHarness:
         self.analysts = FakeLanguageModel(ANALYST_REPLIES)
         self.deciders = FakeLanguageModel((memo, decision("fundamentals-1", "filings-1")))
         self.plan = replace(CollectionPlan(), min_market_symbols=1)
+        self.broker: RealBroker | None = None
         self.desk = self.desk_at(timedelta(0))
 
     def desk_at(self, after: timedelta) -> PaperDesk:
         return self.desks_at(after).of(PRACTICE_ACCOUNT_ID)
 
     def desks_at(self, after: timedelta) -> Desks:
-        return Desks(self.database, FixedClock(self.now + after), Settings(_env_file=None))
+        clock = FixedClock(self.now + after)
+        return Desks(self.database, clock, Settings(_env_file=None), broker=self.broker)
 
     def deposit(self, amount: int = 20_000) -> None:
         self.desk.orders.add_cash(

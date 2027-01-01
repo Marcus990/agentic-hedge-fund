@@ -14,8 +14,8 @@ from hedgefund.domain.accounts import PRACTICE_ACCOUNT_ID
 from hedgefund.domain.portfolio import AssetKind, OrderSide, OrderTicket
 from hedgefund.domain.records import ResearchRun
 from hedgefund.domain.research import EvidenceKind, Pitch
-from hedgefund.pipeline.desk import MarketView
 from hedgefund.pipeline.desks import Desks
+from hedgefund.pipeline.order_desk import MarketView
 from hedgefund.risk.results import Outcome, RiskCode
 from trade_factories import make_evidence, make_pitch
 

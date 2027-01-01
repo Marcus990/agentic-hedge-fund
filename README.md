@@ -3,9 +3,10 @@
 A small team of AI research agents that studies US-listed stocks, argues about
 them, and brings a few well-sourced ideas to a human who makes every decision.
 
-> **Status: early MVP, paper trading only.** This repository contains no code
-> path that can place a live order. It is a personal software project, not
-> investment, tax or legal advice.
+> **Status: early MVP.** It trades on paper. It can send a real order to the
+> owner's own moomoo account only after they turn that on, and then only with their
+> Face ID on each exact order. It is a personal software project, not investment, tax
+> or legal advice.
 
 ## How it works
 

@@ -5,11 +5,12 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date
 from decimal import ROUND_DOWN, Decimal
+from typing import Protocol
 from uuid import NAMESPACE_URL, UUID, uuid5
 
 from hedgefund.clock import market_date
 from hedgefund.db.dividends import Dividend, DividendRepository
-from hedgefund.db.orders import OrderRepository, replay
+from hedgefund.db.orders import Fill, replay
 from hedgefund.db.prices import PriceRepository
 
 KEPT_AFTER_TAX = Decimal("0.85")
@@ -33,9 +34,15 @@ class Payment:
         return uuid5(NAMESPACE_URL, f"dividend:{self.dividend.id}")
 
 
+class FillHistory(Protocol):
+    def fills(self) -> tuple[Fill, ...]:
+        """Everything that changed a position, in the order it happened."""
+        ...
+
+
 class DividendBook:
     def __init__(
-        self, dividends: DividendRepository, orders: OrderRepository, prices: PriceRepository
+        self, dividends: DividendRepository, orders: FillHistory, prices: PriceRepository
     ) -> None:
         self._dividends = dividends
         self._orders = orders

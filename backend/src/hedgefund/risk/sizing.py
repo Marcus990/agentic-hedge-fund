@@ -7,6 +7,7 @@ from decimal import Decimal
 from uuid import UUID
 
 from hedgefund.broker.market import Quote, SecurityProfile
+from hedgefund.domain.accounts import AccountMode
 from hedgefund.domain.portfolio import OrderSide, OrderTicket, PortfolioSnapshot, Preferences
 from hedgefund.domain.research import Pitch
 from hedgefund.risk.context import RiskPolicy, Trade, TradeContext
@@ -39,8 +40,13 @@ def size_pitch(
     security: SecurityProfile | None,
     quote: Quote | None,
     lifetime: timedelta = TICKET_LIFETIME,
+    mode: AccountMode = AccountMode.PAPER,
+    largest_order: Decimal | None = None,
 ) -> SizedPitch:
-    """Buy whole shares toward the suggested weight, counting shares already held."""
+    """Buy whole shares toward the suggested weight, counting shares already held.
+
+    `largest_order` may make the order smaller, and never larger.
+    """
     one_share = TradeContext(
         symbol=pitch.symbol,
         side=OrderSide.BUY,
@@ -58,6 +64,8 @@ def size_pitch(
     )
     held = sum((holding.market_value for holding in one_share.held), Decimal(0))
     room = pitch.suggested_weight * portfolio.total_value - held
+    if largest_order is not None:
+        room = min(room, largest_order)
     quantity = int(room // limit_price)
     if quantity < 1:
         return SizedPitch(_too_small(engine.evaluate(one_share)), None)
@@ -67,6 +75,7 @@ def size_pitch(
         return SizedPitch(report, None)
     ticket = OrderTicket(
         account_id=account_id,
+        mode=mode,
         pitch_id=pitch.id,
         symbol=pitch.symbol,
         side=OrderSide.BUY,
