@@ -72,5 +72,5 @@ def sign_in(settings: Settings, clock: Clock) -> Connected:  # pragma: no cover 
 
 def _open_page(address: str) -> None:  # pragma: no cover - opens a browser
     print(f"Sign in on moomoo's own page. If it does not open, use this link:\n\n{address}\n")
-    print("Tick quote:read and trade:read only. Leave both :write permissions off.")
+    print("Choose your accounts, and tick Market Quote and Trade Query.")
     webbrowser.open(address)
