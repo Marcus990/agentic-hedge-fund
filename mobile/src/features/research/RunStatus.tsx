@@ -30,7 +30,7 @@ export function RunStatus({ run, hasIdeas }: { run: RunSummary | null; hasIdeas:
       <Button
         label="See the research"
         kind="secondary"
-        onPress={() => router.navigate('/research')}
+        onPress={() => router.navigate('/agents')}
       />
     </Card>
   );

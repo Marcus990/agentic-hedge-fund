@@ -54,6 +54,8 @@ function Navigator() {
         <Stack.Screen name="accounts" options={DETAIL} />
         <Stack.Screen name="account/[id]" options={DETAIL} />
         <Stack.Screen name="add-account" options={DETAIL} />
+        <Stack.Screen name="agent/[agent]" options={DETAIL} />
+        <Stack.Screen name="source/[source]" options={DETAIL} />
         <Stack.Screen name="results" options={DETAIL} />
         <Stack.Screen name="settings" options={DETAIL} />
         <Stack.Screen name="preferences" options={DETAIL} />

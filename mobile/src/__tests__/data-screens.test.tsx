@@ -139,7 +139,7 @@ describe('Track record', () => {
       },
     });
     await open('/results');
-    expect(await screen.findByText('Accounts analyst')).toBeOnTheScreen();
+    expect(await screen.findByText('Financials analyst')).toBeOnTheScreen();
     expect(screen.getByText('Stocks it liked')).toBeOnTheScreen();
     expect(screen.getByLabelText('Average result: 5%')).toBeOnTheScreen();
     expect(screen.getByLabelText(/Finished without a price: 1/)).toBeOnTheScreen();

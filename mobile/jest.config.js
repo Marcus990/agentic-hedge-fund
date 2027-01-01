@@ -5,6 +5,8 @@ process.env.TZ = 'America/Toronto';
 
 module.exports = {
   preset: 'jest-expo',
+  // Loads the version of the animation library that works without a phone.
+  resolver: 'react-native-reanimated/jest/resolver',
   testMatch: ['**/*.test.ts', '**/*.test.tsx'],
   clearMocks: true,
   // Removed together with the packages, unlike the default folder shared by all projects.

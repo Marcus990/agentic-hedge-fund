@@ -7,6 +7,7 @@ import type {
   PreferencesContentOutput,
   RunReport,
   RunSummary,
+  TeamActivity,
   TicketView,
 } from '@/api';
 import { contentDigest } from '@/signing/digest';
@@ -141,6 +142,61 @@ export const run: RunReport = {
         { year_ends_on: '2024-12-31', amount: -45_000_000 },
         { year_ends_on: '2025-12-31', amount: 310_000_000 },
       ],
+    },
+  ],
+};
+
+export const team: TeamActivity = {
+  outcome: 'finished',
+  started_at: run.started_at,
+  finished_at: run.finished_at,
+  current_step: null,
+  sources: [
+    {
+      source: 'sec',
+      state: 'done',
+      steps: [
+        {
+          name: 'filings',
+          detail: '12 new, 12 read, 0 unreadable',
+          failed: false,
+          finished_at: '2026-01-05T13:10:00Z',
+        },
+      ],
+    },
+    { source: 'finra', state: 'failed', steps: [] },
+    { source: 'moomoo', state: 'done', steps: [] },
+  ],
+  agents: [
+    {
+      agent: 'fundamentals',
+      state: 'done',
+      symbol: null,
+      accepted: 1,
+      rejected: 0,
+      reads: [{ source: 'sec', facts: 35 }],
+      hears: [],
+    },
+    {
+      agent: 'skeptic',
+      state: 'done',
+      symbol: null,
+      accepted: 1,
+      rejected: 0,
+      reads: [
+        { source: 'sec', facts: 35 },
+        { source: 'finra', facts: 0 },
+      ],
+      hears: ['fundamentals'],
+    },
+    {
+      agent: 'portfolio_manager',
+      state: 'done',
+      symbol: null,
+      accepted: 0,
+      rejected: 0,
+      reads: [],
+      hears: ['fundamentals', 'skeptic'],
     },
   ],
 };

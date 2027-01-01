@@ -283,7 +283,7 @@ account these routes answer `account_is_paper` (409).
 | Route | Screen | Returns |
 |---|---|---|
 | `GET /v1/today` | Home | Ideas from the last 24 hours, each with a pitch, an order or both |
-| `GET /v1/runs/latest` | Research | What the team did last, company by company, even without an idea |
+| `GET /v1/runs/latest` | Agents | What the team did last, company by company, even without an idea |
 | `GET /v1/runs/latest/activity` | Agents | Each source and agent, what flows between them, and who is working now |
 | `GET /v1/pitches/{id}` | Home, Track record | A pitch with the scorecards and skeptic memo behind it |
 | `GET /v1/portfolio` | Home | The latest snapshot. Show `as_of`, because it may be old |
