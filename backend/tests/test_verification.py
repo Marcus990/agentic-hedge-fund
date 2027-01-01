@@ -250,3 +250,21 @@ def test_numbers_in_words_match_facts(now: datetime) -> None:
     assert unsupported("Sales were one hundred twenty-five million.", [fact]) == ()
     source = make_fact(now, value=None, text="Management said that orders doubled.")
     assert unsupported("Orders doubled.", [source]) == ()
+
+
+@pytest.mark.parametrize(
+    ("value", "unit", "is_supported"),
+    [
+        ("2.0", "ratio", True),
+        ("1.94", "ratio", True),
+        ("2.3", "ratio", False),
+        ("-2.0", "ratio", False),
+        ("2.0", "USD", False),
+    ],
+)
+def test_twice_may_restate_a_cited_ratio(
+    now: datetime, value: str, unit: str, is_supported: bool
+) -> None:
+    debt = make_fact(now, value=Decimal(value), unit=unit, text=None)
+    missing = unsupported("Debt is about twice equity.", [debt])
+    assert missing == (() if is_supported else ("twice",))

@@ -117,6 +117,9 @@ _MULTIPLES = re.compile(
 )
 """Comparisons that somebody had to calculate."""
 
+_TIMES = {"twice": Decimal(2), "thrice": Decimal(3)}
+"""Words that only restate a ratio, if a fact gives one."""
+
 _MONTHS = ("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec")
 _MONTH = (
     r"(?P<month>jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|"
@@ -255,6 +258,7 @@ def unsupported(text: str, facts: Iterable[Fact]) -> tuple[str, ...]:
         multiple
         for multiple in written.multiples
         if not any(multiple in source.multiples for source in sources)
+        and not any(_restates(multiple, fact) for fact in facts)
     ]
     return tuple(missing)
 
@@ -270,6 +274,14 @@ def known_fact_dates(facts: Iterable[Fact]) -> frozenset[date]:
             if found.year is not None
         )
     return frozenset(dates)
+
+
+def _restates(multiple: str, fact: Fact) -> bool:
+    """Whether a word such as "twice" is a rounded way to say a ratio such as 1.97."""
+    times = _TIMES.get(multiple)
+    if times is None or fact.value is None or fact.unit != "ratio":
+        return False
+    return abs(times - fact.value) <= fact.value * ROUNDING_TOLERANCE
 
 
 def _same(number: WrittenNumber, source: WrittenNumber) -> bool:
