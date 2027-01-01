@@ -12,12 +12,14 @@ from hedgefund.collectors.sec.fundamentals import (
     divide,
     fundamental_facts,
     fundamentals_as_of,
+    restate_shares,
 )
 from hedgefund.collectors.sec.metrics import Measure, Metric
 from hedgefund.collectors.sec.xbrl import (
     Observation,
     Period,
 )
+from hedgefund.db.prices import Split, SplitHistory
 from sec_support import ACME
 
 # Acme's fiscal year ends on September 30, so "Q1" is October to December.
@@ -250,3 +252,38 @@ def test_facts_cite_the_filing_day_and_change_id_when_restated() -> None:
     assert restated.id != fact.id
     [again] = fundamental_facts(ACME, results(ASSETS), KNOWN_BY + timedelta(days=1))
     assert again.id == fact.id
+
+
+SHARES = observe("WeightedAverageNumberOfDilutedSharesOutstanding", Q1, 154, FILED_Q1)
+
+
+def split_on(day: date, *, since: date = FILED_PRIOR_Q1) -> SplitHistory:
+    """Eight new shares for each old one."""
+    split = Split("s", ACME.symbol, day, split_from=Decimal(1), split_to=Decimal(8))
+    return SplitHistory(since, KNOWN_BY.date(), (split,))
+
+
+def test_a_share_count_is_restated_for_a_later_split() -> None:
+    later = split_on(FILED_Q1 + timedelta(days=1))
+    found = restate_shares(results(SHARES, ASSETS), later)
+    shares = figure(found[Metric.DILUTED_SHARES])
+    assert shares.value == 154 * 8
+    assert "restated here for a stock split" in shares.basis
+    assert figure(found[Metric.ASSETS]).value == 1000
+
+
+def test_a_report_already_covers_a_split_up_to_its_filing_day() -> None:
+    found = results(SHARES)
+    assert restate_shares(found, split_on(FILED_Q1)) == found
+
+
+def test_a_share_count_is_left_out_when_later_splits_are_unknown() -> None:
+    unknown = split_on(FILED_Q1, since=FILED_Q1 + timedelta(days=1))
+    found = restate_shares(results(SHARES, ASSETS), unknown)
+    assert Metric.DILUTED_SHARES not in found
+    assert Metric.ASSETS in found
+
+
+def test_a_missing_share_count_stays_missing() -> None:
+    found = results(ASSETS)
+    assert restate_shares(found, split_on(FILED_Q1)) == found

@@ -11,7 +11,6 @@ from hedgefund.agents.session import (
     Outcome,
     Rejected,
     Skipped,
-    describe_facts,
 )
 from hedgefund.agents.verification import verify_memo
 from hedgefund.domain.records import RejectionReason, ResearchRun
@@ -32,7 +31,7 @@ def run_skeptic(
         {
             "symbol": symbol,
             "as_of": run.cutoff,
-            "facts": describe_facts(visible),
+            "facts": SKEPTIC.describe(visible),
             "scorecards": [card.model_dump(exclude={"id", "created_at"}) for card in scorecards],
         },
         SkepticMemoDraft,

@@ -11,7 +11,6 @@ from hedgefund.agents.session import (
     Outcome,
     Rejected,
     Skipped,
-    describe_facts,
 )
 from hedgefund.agents.verification import verify_scorecard
 from hedgefund.domain.records import RejectionReason, ResearchRun
@@ -39,7 +38,7 @@ def run_analyst(
             "symbol": symbol,
             "as_of": run.cutoff,
             "allowed_evidence_kinds": sorted(role.evidence_kinds),
-            "facts": describe_facts(visible),
+            "facts": role.describe(visible),
         },
         ScorecardDraft,
     )

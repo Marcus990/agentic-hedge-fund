@@ -12,6 +12,8 @@ from fnmatch import fnmatchcase
 from hedgefund.agents.prompts import Prompt
 from hedgefund.domain.research import AgentRole, Evidence, EvidenceKind, Fact
 
+_SHOWN = {"id", "source", "metric", "value", "unit", "text", "published_at"}
+
 
 @dataclass(frozen=True)
 class FactRule:
@@ -58,6 +60,16 @@ class RoleDefinition:
         """Whether any fact could back evidence, rather than only add context."""
         return any(self._kinds(fact) for fact in facts.values())
 
+    def describe(self, facts: Mapping[str, Fact]) -> list[dict[str, object]]:
+        """What the agent sees of each fact, with the kinds of evidence it can back."""
+        return [
+            {
+                **fact.model_dump(include=_SHOWN, exclude_none=True),
+                "can_back": sorted(self._kinds(fact)),
+            }
+            for fact in facts.values()
+        ]
+
     def check_kinds(
         self, evidence: Iterable[Evidence], facts: Mapping[str, Fact]
     ) -> tuple[str, ...]:
@@ -87,7 +99,7 @@ class RoleDefinition:
 def _analyst(
     agent: AgentRole, *rules: FactRule, hidden_metrics: tuple[str, ...] = ()
 ) -> RoleDefinition:
-    prompt = Prompt((f"{agent}.v1", "scorecard.v1", "evidence.v1"))
+    prompt = Prompt((f"{agent}.v1", "scorecard.v1", "evidence.v2"))
     return RoleDefinition(agent, prompt, rules, hidden_metrics)
 
 
@@ -130,7 +142,7 @@ ANALYSTS = (
 
 SKEPTIC = RoleDefinition(
     AgentRole.SKEPTIC,
-    Prompt(("skeptic.v1", "evidence.v1")),
+    Prompt(("skeptic.v1", "evidence.v2")),
     (
         *(rule for role in ANALYSTS for rule in role.rules),
         FactRule("finra", "*", EvidenceKind.MARKET_EVENT),

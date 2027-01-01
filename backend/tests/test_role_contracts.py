@@ -128,6 +128,18 @@ def test_a_moved_earnings_date_is_an_event_but_an_expected_one_is_context(now: d
     assert found == {EvidenceKind.MARKET_EVENT}
 
 
+def test_agents_are_told_what_each_fact_can_back(now: datetime) -> None:
+    client: SecClient = None  # type: ignore[assignment]  # this reader makes no request
+    [report] = read_report(client, filing(FilingKind.ANNUAL_REPORT, "10-K"), now)
+    moved = DateChange(symbol=ACME.symbol, period_end=DAY, old=DAY, new=None, retrieved_at=now)
+    change = date_change_fact(moved)
+    shown = ROLES[AgentRole.CATALYST].describe({fact.id: fact for fact in (report, change)})
+    assert [(fact["id"], fact["can_back"]) for fact in shown] == [
+        (report.id, []),
+        (change.id, ["market_event"]),
+    ]
+
+
 def test_creator_facts_only_ever_show_attention(now: datetime) -> None:
     call = CreatorCall(
         creator="Someone",
