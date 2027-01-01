@@ -1,5 +1,6 @@
 export {
   killSwitchOffMessage,
+  liveTradingOnMessage,
   orderApprovalMessage,
   positionCloseMessage,
   preferencesMessage,

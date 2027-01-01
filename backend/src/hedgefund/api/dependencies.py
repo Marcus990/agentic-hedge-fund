@@ -28,6 +28,7 @@ from hedgefund.approvals.execution import (
     TicketReader,
 )
 from hedgefund.approvals.kill_switch import KillSwitch
+from hedgefund.approvals.live_trading import LiveTrading
 from hedgefund.approvals.pairing import PairingService
 from hedgefund.approvals.preferences import PreferencesService
 from hedgefund.approvals.refusals import Refusal, RefusedError
@@ -87,6 +88,9 @@ class Dependencies:
     @property
     def accounts(self) -> AccountService:
         return AccountService(self.connection, self.clock)
+
+    def live_trading(self, account_id: UUID) -> LiveTrading:
+        return LiveTrading(self.connection, self.clock, self.accounts.get(account_id))
 
     def closing(self, desk: AccountDesk) -> ClosingService:
         if desk.positions is None:

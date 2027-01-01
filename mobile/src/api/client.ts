@@ -16,6 +16,8 @@ export function createClient(fetch: Fetch, connection: Connection) {
   /** Every account-bound route names its account. The Mac has no default. */
   const inAccount = (path: string, accountId: string) =>
     `${path}?account_id=${encodeURIComponent(accountId)}`;
+  const liveTradingPath = (accountId: string) =>
+    `/v1/accounts/${encodeURIComponent(accountId)}/live-trading`;
   const positionPath = (symbol: string, action: string, accountId: string) =>
     inAccount(`/v1/positions/${encodeURIComponent(symbol)}/${action}`, accountId);
 
@@ -84,6 +86,37 @@ export function createClient(fetch: Fetch, connection: Connection) {
       }),
     turnKillSwitchOff: (body: schema.SignedAnswer) =>
       call({ method: 'POST', path: '/v1/kill-switch/off', body, response: schema.KillSwitchView }),
+
+    liveTrading: (accountId: string) =>
+      call({
+        method: 'GET',
+        path: liveTradingPath(accountId),
+        response: schema.LiveTradingView,
+      }),
+    challengeLiveTradingOn: (accountId: string, limits: schema.LiveLimitsOutput) =>
+      call({
+        method: 'POST',
+        path: `${liveTradingPath(accountId)}/on/challenge`,
+        body: { limits } satisfies schema.LiveTradingRequest,
+        response: schema.LiveTradingChallengeView,
+      }),
+    turnLiveTradingOn: (
+      accountId: string,
+      limits: schema.LiveLimitsOutput,
+      answer: schema.SignedAnswer,
+    ) =>
+      call({
+        method: 'POST',
+        path: `${liveTradingPath(accountId)}/on`,
+        body: { limits, answer } satisfies schema.LiveTradingStart,
+        response: schema.LiveTradingView,
+      }),
+    turnLiveTradingOff: (accountId: string) =>
+      call({
+        method: 'POST',
+        path: `${liveTradingPath(accountId)}/off`,
+        response: schema.LiveTradingView,
+      }),
 
     challengePositionClose: (accountId: string, symbol: string, price: string) =>
       call({

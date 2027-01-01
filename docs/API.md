@@ -103,6 +103,7 @@ Copy the last five values exactly from the challenge. The app should check that
 |---|---|---|---|---|
 | Approve an order | `order-approval` | ticket ID, lowercase | `approve` | `order` |
 | Turn off the kill switch | `kill-switch-off` | `change_id` as text | `turn-off` | `change` |
+| Allow real orders, or change their limits | `live-trading-on` | account ID, lowercase | `turn-on` | `change` |
 | Close a position that stopped trading | `position-close` | stock symbol | `close` | `change` |
 | Allow more risk | `preferences-change` | `preferences` | `apply` | `preferences` |
 
@@ -248,6 +249,21 @@ Errors are `account_not_found` and `broker_account_not_found` (404), and
 `account_name_taken`, `too_many_accounts` and `broker_account_taken` (409).
 `broker_not_connected` (503) needs a new sign-in on the Mac, and `broker_unavailable`
 (503) passes by itself.
+
+### Real orders
+
+| Route | Signature |
+|---|---|
+| `GET /v1/accounts/{id}/live-trading` | no |
+| `POST /v1/accounts/{id}/live-trading/on/challenge` | no |
+| `POST /v1/accounts/{id}/live-trading/on` | **yes** |
+| `POST /v1/accounts/{id}/live-trading/off` | no |
+
+Real orders start off in every live account, and `limits` is then `null`. Turning them on
+needs `{"limits": {"largest_order": "500", "largest_day": "1000"}}` in US dollars, which
+the owner signs. Changing the limits is the same request. This only gives permission: no
+order can be sent to moomoo yet, and later each one will need its own signature. In a
+practice account these routes answer `account_is_paper` (409).
 
 ## Screens
 

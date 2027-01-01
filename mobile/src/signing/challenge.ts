@@ -6,7 +6,11 @@ const DOMAIN = 'agentic-hedge-fund/signed-action/v1';
 const NONCE = /^[A-Za-z0-9_-]{43}$/;
 
 export type Purpose =
-  'order-approval' | 'kill-switch-off' | 'preferences-change' | 'position-close';
+  | 'order-approval'
+  | 'kill-switch-off'
+  | 'preferences-change'
+  | 'position-close'
+  | 'live-trading-on';
 
 export interface Challenge {
   purpose: string;

@@ -848,6 +848,259 @@
         ]
       }
     },
+    "/v1/accounts/{account_id}/live-trading": {
+      "get": {
+        "tags": [
+          "accounts"
+        ],
+        "summary": "Get Live Trading",
+        "operationId": "get_live_trading_v1_accounts__account_id__live_trading_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "account_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Account Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LiveTradingView"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "default": {
+            "description": "Any other failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/accounts/{account_id}/live-trading/on/challenge": {
+      "post": {
+        "tags": [
+          "accounts"
+        ],
+        "summary": "Request Live Trading",
+        "operationId": "request_live_trading_v1_accounts__account_id__live_trading_on_challenge_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "account_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Account Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LiveTradingRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LiveTradingChallengeView"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "default": {
+            "description": "Any other failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/accounts/{account_id}/live-trading/on": {
+      "post": {
+        "tags": [
+          "accounts"
+        ],
+        "summary": "Turn On Live Trading",
+        "description": "Allow real orders up to these limits. Each order still needs its own signature.",
+        "operationId": "turn_on_live_trading_v1_accounts__account_id__live_trading_on_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "account_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Account Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LiveTradingStart"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LiveTradingView"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "default": {
+            "description": "Any other failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/accounts/{account_id}/live-trading/off": {
+      "post": {
+        "tags": [
+          "accounts"
+        ],
+        "summary": "Turn Off Live Trading",
+        "operationId": "turn_off_live_trading_v1_accounts__account_id__live_trading_off_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "account_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Account Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LiveTradingView"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "default": {
+            "description": "Any other failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/positions/{symbol}/close/challenge": {
       "post": {
         "tags": [
@@ -1773,6 +2026,8 @@
           "order_rejected",
           "kill_switch_on",
           "kill_switch_off",
+          "live_trading_on",
+          "live_trading_off",
           "preferences_changed",
           "position_closed",
           "dividend_paid"
@@ -2435,6 +2690,194 @@
           "ending"
         ],
         "title": "LiveAccountRequest"
+      },
+      "LiveLimits-Input": {
+        "properties": {
+          "largest_order": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1000000.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Largest Order"
+          },
+          "largest_day": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1000000.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Largest Day"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "largest_order",
+          "largest_day"
+        ],
+        "title": "LiveLimits",
+        "description": "The most that one real order, and all of one market day, may be worth.\n\nThey cap what a mistake can cost, on top of the normal risk rules."
+      },
+      "LiveLimits-Output": {
+        "properties": {
+          "largest_order": {
+            "type": "string",
+            "title": "Largest Order"
+          },
+          "largest_day": {
+            "type": "string",
+            "title": "Largest Day"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "largest_order",
+          "largest_day"
+        ],
+        "title": "LiveLimits",
+        "description": "The most that one real order, and all of one market day, may be worth.\n\nThey cap what a mistake can cost, on top of the normal risk rules."
+      },
+      "LiveTradingChallengeView": {
+        "properties": {
+          "purpose": {
+            "type": "string",
+            "title": "Purpose"
+          },
+          "nonce": {
+            "type": "string",
+            "title": "Nonce"
+          },
+          "subject": {
+            "type": "string",
+            "title": "Subject"
+          },
+          "digest": {
+            "type": "string",
+            "title": "Digest"
+          },
+          "decision": {
+            "type": "string",
+            "title": "Decision"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At"
+          },
+          "change": {
+            "$ref": "#/components/schemas/LiveTradingProposal"
+          }
+        },
+        "type": "object",
+        "required": [
+          "purpose",
+          "nonce",
+          "subject",
+          "digest",
+          "decision",
+          "expires_at",
+          "change"
+        ],
+        "title": "LiveTradingChallengeView"
+      },
+      "LiveTradingProposal": {
+        "properties": {
+          "account_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Account Id"
+          },
+          "after_change": {
+            "type": "integer",
+            "title": "After Change"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/LiveLimits-Output"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "account_id",
+          "after_change",
+          "limits"
+        ],
+        "title": "LiveTradingProposal",
+        "description": "What the owner signs to turn real orders on, or to change the limits."
+      },
+      "LiveTradingRequest": {
+        "properties": {
+          "limits": {
+            "$ref": "#/components/schemas/LiveLimits-Input"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "limits"
+        ],
+        "title": "LiveTradingRequest"
+      },
+      "LiveTradingStart": {
+        "properties": {
+          "limits": {
+            "$ref": "#/components/schemas/LiveLimits-Input"
+          },
+          "answer": {
+            "$ref": "#/components/schemas/SignedAnswer"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "limits",
+          "answer"
+        ],
+        "title": "LiveTradingStart"
+      },
+      "LiveTradingView": {
+        "properties": {
+          "limits": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LiveLimits-Output"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "changed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Changed At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "limits",
+          "changed_at"
+        ],
+        "title": "LiveTradingView"
       },
       "OrderChallengeView": {
         "properties": {
