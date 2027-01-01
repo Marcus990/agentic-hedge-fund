@@ -65,20 +65,25 @@ beforeEach(async () => {
         ],
       },
     });
-  await renderRouter('./src/app');
-  await press('Account: Practice');
 });
 
+const openHome = () => renderRouter('./src/app');
+const openAdding = async () => renderRouter('./src/app', { initialUrl: '/add-account' });
+const tab = (name: string | RegExp) => screen.findByRole('tab', { name });
+const showReal = () => mockServices.mac.on('GET /v1/accounts', { body: [PRACTICE, OTHER, REAL] });
+
 test('switching shows the other account and nothing of the first', async () => {
-  await press(/^Bold ideas/);
+  await openHome();
+  await userEvent.press(await tab(/^Bold ideas/));
   expect(await screen.findByText('US$5,000.00')).toBeOnTheScreen();
-  expect(screen.getByRole('button', { name: 'Account: Bold ideas' })).toBeOnTheScreen();
+  expect(await tab(/^Bold ideas/)).toBeSelected();
   expect(screen.queryByText('US$616.00')).toBeNull();
 });
 
 test('never shows the money of one account under the name of another', async () => {
   mockServices.mac.on(`GET /v1/portfolio?account_id=${OTHER.id}`, new Error('offline'));
-  await press(/^Bold ideas/);
+  await openHome();
+  await userEvent.press(await tab(/^Bold ideas/));
   expect(await screen.findByText('No connection to your Mac')).toBeOnTheScreen();
   expect(screen.queryByText('US$616.00')).toBeNull();
 });
@@ -89,6 +94,7 @@ test('a new practice account opens at once', async () => {
     sent = body;
     return { status: 201, body: OTHER };
   });
+  await openAdding();
   await userEvent.type(await screen.findByLabelText('Name'), ' Bold ideas ');
   await press('Create account');
   expect(await screen.findByText('US$5,000.00')).toBeOnTheScreen();
@@ -96,6 +102,7 @@ test('a new practice account opens at once', async () => {
 });
 
 test('a missing name or a bad amount is never sent', async () => {
+  await openAdding();
   await press('Create account');
   expect(await screen.findByText('Give the account a name.')).toBeOnTheScreen();
   await userEvent.type(screen.getByLabelText('Name'), 'Bold');
@@ -107,6 +114,7 @@ test('a missing name or a bad amount is never sent', async () => {
 
 test('shows why the Mac refused a name', async () => {
   mockServices.mac.refuse(CREATE, 409, 'account_name_taken', 'This name is taken.');
+  await openAdding();
   await userEvent.type(await screen.findByLabelText('Name'), 'Practice');
   await press('Create account');
   expect(await screen.findByText('This name is taken.')).toBeOnTheScreen();
@@ -118,6 +126,8 @@ test('a real account is marked as real money and cannot be traded', async () => 
     sent = body;
     return { status: 201, body: REAL };
   });
+  showReal();
+  await openAdding();
   await press('Show this account');
   expect(await screen.findByText('US$2,500.25')).toBeOnTheScreen();
   expect(sent).toEqual({ name: 'My account', ending: '6543' });
@@ -126,7 +136,7 @@ test('a real account is marked as real money and cannot be traded', async () => 
   expect(screen.getByText('450 CAD')).toBeOnTheScreen();
   expect(screen.getByText('No order in this account')).toBeOnTheScreen();
   await press(/^Acme Tools/);
-  expect(await screen.findByText(/turn on real orders in Settings/)).toBeOnTheScreen();
+  expect(await screen.findByText(/turn on real orders for this account/)).toBeOnTheScreen();
   expect(screen.queryByRole('button', { name: /^Sell/ })).toBeNull();
 });
 
@@ -139,8 +149,110 @@ test('figures that moomoo does not give are explained next to the ideas', async 
       'broker_unavailable',
       'Try again in a minute.',
     );
+  showReal();
+  await openAdding();
   await press('Show this account');
   expect(await screen.findByText('No figures from moomoo')).toBeOnTheScreen();
   expect(screen.getByText('Try again in a minute.')).toBeOnTheScreen();
   expect(screen.getByText('New idea')).toBeOnTheScreen();
+});
+
+test('opens with the account that was shown last, with the name it has now', async () => {
+  const { mac } = mockServices;
+  mockServices = { ...fakeServices({ opensWith: { ...OTHER, name: 'Old name' } }), mac };
+  mockServices.fetch = mac.fetch;
+  await openHome();
+  expect(await screen.findByText('US$5,000.00')).toBeOnTheScreen();
+  expect(await tab('Bold ideas, practice')).toBeSelected();
+  expect(screen.queryByText('Old name')).toBeNull();
+});
+
+test('leaves an account that no longer exists', async () => {
+  const { mac } = mockServices;
+  mockServices = { ...fakeServices({ opensWith: REAL }), mac };
+  mockServices.fetch = mac.fetch;
+  await openHome();
+  expect(await screen.findByText('US$616.00')).toBeOnTheScreen();
+  expect(await tab('Practice, practice')).toBeSelected();
+});
+
+test('opens with practice money when the saved account cannot be read', async () => {
+  mockServices.chosenAccount.load.mockRejectedValue(new Error('damaged'));
+  await openHome();
+  expect(await screen.findByText('US$616.00')).toBeOnTheScreen();
+});
+
+test('remembers the account that was chosen', async () => {
+  await openHome();
+  await userEvent.press(await tab(/^Bold ideas/));
+  expect(mockServices.chosenAccount.save).toHaveBeenLastCalledWith(OTHER);
+});
+
+describe('the overview', () => {
+  const SECOND: Account = { ...REAL, id: '44444444-4444-4444-8444-444444444444', name: 'FHSA' };
+
+  async function openOverview() {
+    await openHome();
+    await press('All accounts');
+  }
+
+  test('adds up real money only', async () => {
+    mockServices.mac
+      .on('GET /v1/accounts', { body: [PRACTICE, REAL, SECOND] })
+      .on(`GET /v1/portfolio?account_id=${SECOND.id}`, {
+        body: { ...portfolio, total_value: '100.10', holdings: [], unrealized_gain: '0' },
+      });
+    await openOverview();
+    expect(await screen.findByText('Total real money')).toBeOnTheScreen();
+    expect(screen.getByText('US$2,600.35')).toBeOnTheScreen();
+    await press(/^FHSA/);
+    expect(await tab('FHSA, real money')).toBeSelected();
+  });
+
+  test('says when the total leaves an account out', async () => {
+    mockServices.mac
+      .on('GET /v1/accounts', { body: [PRACTICE, REAL, SECOND] })
+      .refuse(`GET /v1/portfolio?account_id=${SECOND.id}`, 503, 'broker_unavailable', 'Later.');
+    await openOverview();
+    expect(await screen.findByText('Total of 1 of 2 accounts')).toBeOnTheScreen();
+    expect(screen.getByText('Later.')).toBeOnTheScreen();
+  });
+
+  test('renames an account everywhere', async () => {
+    const { mac } = mockServices;
+    let sent: unknown;
+    mac.on(`PATCH /v1/accounts/${OTHER.id}`, ({ body }) => {
+      sent = body;
+      const renamed = { ...OTHER, name: 'Long term' };
+      mac.on('GET /v1/accounts', { body: [PRACTICE, renamed] });
+      return { body: renamed };
+    });
+    mockServices.chosenAccount.load.mockResolvedValue(OTHER);
+    await openOverview();
+    await press('Manage Bold ideas');
+    const field = await screen.findByLabelText('Name');
+    expect(screen.getByRole('button', { name: 'Save name' })).toBeDisabled();
+    await userEvent.clear(field);
+    await userEvent.type(field, ' Long term ');
+    await press('Save name');
+    expect(await screen.findByRole('header', { name: 'Long term' })).toBeOnTheScreen();
+    expect(sent).toEqual({ name: 'Long term' });
+    expect(mockServices.chosenAccount.save).toHaveBeenLastCalledWith(
+      expect.objectContaining({ name: 'Long term' }),
+    );
+  });
+
+  test('explains a name that is taken', async () => {
+    mockServices.mac.refuse(
+      `PATCH /v1/accounts/${OTHER.id}`,
+      409,
+      'account_name_taken',
+      'This name is taken.',
+    );
+    await openOverview();
+    await press('Manage Bold ideas');
+    await userEvent.type(await screen.findByLabelText('Name'), '!');
+    await press('Save name');
+    expect(await screen.findByText('This name is taken.')).toBeOnTheScreen();
+  });
 });

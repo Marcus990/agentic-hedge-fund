@@ -17,7 +17,7 @@ const DETAIL = {
 export default function RootLayout() {
   return (
     <SessionProvider services={services}>
-      <AccountProvider>
+      <AccountProvider saved={services.chosenAccount}>
         <Navigator />
       </AccountProvider>
       <PrivacyShield />
@@ -52,6 +52,8 @@ function Navigator() {
         <Stack.Screen name="company/[symbol]" options={DETAIL} />
         <Stack.Screen name="holding/[symbol]" options={DETAIL} />
         <Stack.Screen name="accounts" options={DETAIL} />
+        <Stack.Screen name="account/[id]" options={DETAIL} />
+        <Stack.Screen name="add-account" options={DETAIL} />
         <Stack.Screen name="results" options={DETAIL} />
         <Stack.Screen name="settings" options={DETAIL} />
         <Stack.Screen name="preferences" options={DETAIL} />

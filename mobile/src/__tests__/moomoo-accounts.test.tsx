@@ -18,7 +18,7 @@ async function open(answer: (mac: FakeMac) => unknown) {
   mockServices = fakeServices();
   mockServices.mac.on('GET /v1/accounts', { body: [PRACTICE] });
   answer(mockServices.mac);
-  await renderRouter('./src/app', { initialUrl: '/accounts' });
+  await renderRouter('./src/app', { initialUrl: '/add-account' });
 }
 
 test('says how to connect moomoo, and the practice part still works', async () => {
@@ -33,7 +33,7 @@ test('warns about an account that can borrow', async () => {
 });
 
 test.each([
-  ['already shown', [{ ...found, connected_as: 'TFSA' }], 'All of them are in the list above.'],
+  ['already shown', [{ ...found, connected_as: 'TFSA' }], 'All of them are in the app already.'],
   ['missing', [], 'moomoo shows no account that can hold US stocks.'],
 ])('offers nothing when the account is %s', async (_, body, message) => {
   await open((mac) => mac.on(MOOMOO, { body }));

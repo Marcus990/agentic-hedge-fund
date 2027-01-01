@@ -1,10 +1,11 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 
-import { createClient, type ApiClient, type Fetch } from '@/api';
+import { createClient, type Account, type ApiClient, type Fetch } from '@/api';
 import type { KeyVault } from '@/signing';
 
 import type { ConnectionStore, SavedConnection } from './connection-store';
+import type { SavedItem } from './keychain-item';
 import { pairPhone, type PairingInput } from './pairing';
 
 /** Everything outside React that the app uses. Tests pass fakes. */
@@ -12,6 +13,8 @@ export interface Services {
   fetch: Fetch;
   vault: KeyVault;
   connections: ConnectionStore;
+  /** The account that the screens showed last. */
+  chosenAccount: SavedItem<Account>;
 }
 
 export interface PairedSession {
@@ -49,7 +52,7 @@ export function SessionProvider({
 }) {
   const [state, setState] = useState<SessionState>({ status: 'loading' });
   const [isAuthenticating, setIsAuthenticating] = useState(false);
-  const { fetch, vault, connections } = services;
+  const { fetch, vault, connections, chosenAccount } = services;
 
   const open = useCallback(
     ({ baseUrl, token, deviceId }: SavedConnection) => {
@@ -101,6 +104,7 @@ export function SessionProvider({
           ));
         await vault.remove();
         await connections.clear();
+        await chosenAccount.clear();
         setState({
           status: 'unpaired',
           message: macKnows
@@ -109,7 +113,7 @@ export function SessionProvider({
         });
       },
     }),
-    [state, isAuthenticating, vault, fetch, connections, open, sign, withFaceId],
+    [state, isAuthenticating, vault, fetch, connections, chosenAccount, open, sign, withFaceId],
   );
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;

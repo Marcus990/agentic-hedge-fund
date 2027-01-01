@@ -13,8 +13,11 @@ interface ScreenProps {
   title?: string;
   /** One control at the top right. */
   action?: ReactNode;
-  /** For a screen about one order, which may belong to another account. */
-  mode?: Account['mode'] | undefined;
+  /**
+   * For a screen about one order, which may belong to another account. `null` is for a
+   * screen that is not about the money of any one account.
+   */
+  mode?: Account['mode'] | null | undefined;
   children: ReactNode;
   isRefreshing?: boolean;
   onRefresh?: () => void;
@@ -31,6 +34,7 @@ export function Screen({
 }: ScreenProps) {
   const colors = useColors();
   const { account } = useAccount();
+  const label = mode === undefined ? account.mode : mode;
   return (
     <ScrollView
       style={{ backgroundColor: colors.background }}
@@ -48,10 +52,12 @@ export function Screen({
         )
       }
     >
-      <View style={styles.top}>
-        <MoneyLabel mode={mode ?? account.mode} />
-        {action}
-      </View>
+      {(label !== null || action !== undefined) && (
+        <View style={styles.top}>
+          {label === null ? <View /> : <MoneyLabel mode={label} />}
+          {action}
+        </View>
+      )}
       {title !== undefined && <AppText variant="title">{title}</AppText>}
       {children}
     </ScrollView>

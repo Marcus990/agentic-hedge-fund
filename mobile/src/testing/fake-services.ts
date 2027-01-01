@@ -1,5 +1,5 @@
 import { PRACTICE } from '@/accounts';
-import type { Fetch } from '@/api';
+import type { Account, Fetch } from '@/api';
 import type { Services } from '@/session';
 import type { KeyVault } from '@/signing';
 
@@ -57,7 +57,13 @@ export function fakeVault() {
   } satisfies KeyVault;
 }
 
-export function fakeServices({ isPaired = true } = {}) {
+interface FakeOptions {
+  isPaired?: boolean;
+  /** The account that was on the screen when the app was closed. */
+  opensWith?: Account | null;
+}
+
+export function fakeServices({ isPaired = true, opensWith = null }: FakeOptions = {}) {
   let saved: typeof SAVED | null = isPaired ? SAVED : null;
   const mac = new FakeMac();
   const vault = fakeVault();
@@ -70,5 +76,17 @@ export function fakeServices({ isPaired = true } = {}) {
       saved = null;
     }),
   };
-  return { mac, vault, connections, fetch: mac.fetch } satisfies Services & { mac: FakeMac };
+  let account = opensWith;
+  const chosenAccount = {
+    load: jest.fn(async () => account),
+    save: jest.fn(async (next: Account) => {
+      account = next;
+    }),
+    clear: jest.fn(async () => {
+      account = null;
+    }),
+  };
+  return { mac, vault, connections, chosenAccount, fetch: mac.fetch } satisfies Services & {
+    mac: FakeMac;
+  };
 }

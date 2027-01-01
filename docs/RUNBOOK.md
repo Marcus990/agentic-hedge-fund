@@ -112,8 +112,8 @@ weeks, and then you run the same command again. You can also end it in moomoo's 
 They are off until you do both of these:
 
 1. Run `connect-moomoo --allow-orders` and tick **Trade Execution** at moomoo.
-2. In the app, show the real account, open Settings, and turn on real orders. You choose
-   the most for one order and for one day, and confirm with Face ID.
+2. In the app, open all accounts, tap the three dots next to the real one, and turn on
+   real orders. You choose the most for one order and for one day, and confirm with Face ID.
 
 Then you can sell from a holding, and the next daily run also sizes its ideas for this
 account. Nothing is sent until you approve that exact order with Face ID. Ideas to buy
