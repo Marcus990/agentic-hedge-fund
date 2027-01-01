@@ -52,7 +52,20 @@ def _ratio(numerator: Decimal | None, denominator: Decimal | None) -> Decimal | 
 
 def _market_value(summary: PriceSummary, fundamentals: Fundamentals) -> Decimal | None:
     shares = _current_shares(summary, fundamentals.shares)
-    return None if shares is None else shares * summary.close
+    value = None if shares is None else shares * summary.close
+    if value is None or not is_plausible_value(value, fundamentals.net_income):
+        return None
+    return value
+
+
+def is_plausible_value(market_value: Decimal, net_income: Decimal | None) -> bool:
+    """Whether a company's value fits its yearly profit or loss.
+
+    Some companies report their share count in thousands or millions without saying
+    so. They then seem to cost less than one year of profit, and would top any list
+    of cheap stocks.
+    """
+    return net_income is None or market_value > abs(net_income)
 
 
 def _share_growth(summary: PriceSummary, fundamentals: Fundamentals) -> Decimal | None:

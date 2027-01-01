@@ -16,6 +16,14 @@ _SHARE_KIND = re.compile(
 """What an exchange adds after the name of the company, such as "Common Stock"."""
 
 
+_NOT_COMMON = re.compile(
+    r"\d\s?%|\bpreferred\s+(stock|shares?|units?|securit)|\bpfd\b|"
+    r"\b(notes|debentures|bonds)\b.*\bdue\b|\bcapital securities\b",
+    re.IGNORECASE,
+)
+"""Words that name a bond or a preferred share. Sources label some of them as common stock."""
+
+
 class Listing(DomainModel):
     """One security as the source describes it. `None` means the source gave no value."""
 
@@ -27,6 +35,11 @@ class Listing(DomainModel):
     @property
     def company_name(self) -> str:
         return _SHARE_KIND.sub("", self.name) or self.name
+
+    @property
+    def is_common(self) -> bool:
+        """False if the name says that this is a bond or a preferred share."""
+        return _NOT_COMMON.search(self.name) is None
 
 
 class SuspiciousListError(ValueError):

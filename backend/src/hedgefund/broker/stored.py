@@ -10,7 +10,7 @@ from datetime import timedelta
 from hedgefund.broker.base import SecurityDirectory
 from hedgefund.broker.market import Quote, SecurityProfile
 from hedgefund.clock import Clock, market_date
-from hedgefund.db.listings import ListingRepository
+from hedgefund.db.listings import Listing, ListingRepository
 from hedgefund.db.prices import PriceRepository
 from hedgefund.domain.portfolio import AssetKind
 from hedgefund.market_days import closed_at
@@ -84,7 +84,7 @@ class ListedSecurities:
             if listing is not None:
                 found[symbol] = SecurityProfile(
                     symbol=symbol,
-                    kind=_KINDS.get(listing.type_code or ""),
+                    kind=_kind(listing),
                     us_listed=True if listing.exchange in _LISTED_ON else None,
                 )
         return found
@@ -103,6 +103,16 @@ class CombinedDirectory:
             for symbol in symbols
             if any(symbol in answer for answer in answers)
         }
+
+
+def _kind(listing: Listing) -> AssetKind | None:
+    """None for a bond or preferred share that the source calls common stock.
+
+    Foreign companies may list only their preferred shares, so those stay stocks.
+    """
+    if listing.type_code == "CS" and not listing.is_common:
+        return None
+    return _KINDS.get(listing.type_code or "")
 
 
 def _combine(profiles: list[SecurityProfile]) -> SecurityProfile:

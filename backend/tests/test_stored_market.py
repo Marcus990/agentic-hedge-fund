@@ -96,6 +96,17 @@ def test_only_plain_shares_and_etfs_are_recognised(
     assert profiles == {"ACME": SecurityProfile(symbol="ACME", kind=kind, us_listed=listed)}
 
 
+@pytest.mark.parametrize(("type_code", "kind"), [("CS", None), ("ADRC", AssetKind.STOCK)])
+def test_a_preferred_share_sold_as_common_stock_has_no_kind(
+    database: sqlite3.Connection, type_code: str, kind: AssetKind | None
+) -> None:
+    listings = ListingRepository(database, min_size=1)
+    name = "Acme Depositary Shares, each of one Preferred Share"
+    listings.replace([Listing(symbol="ACME", name=name, type_code=type_code)], MONDAY_MORNING)
+    directory = ListedSecurities(listings, FixedClock(MONDAY_MORNING), max_age=WEEK)
+    assert directory.profiles(["ACME"])["ACME"].kind is kind
+
+
 def test_an_old_or_missing_list_tells_nothing(database: sqlite3.Connection) -> None:
     listings = ListingRepository(database, min_size=1)
     now = FixedClock(MONDAY_MORNING)

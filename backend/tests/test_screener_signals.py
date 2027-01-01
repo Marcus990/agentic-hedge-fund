@@ -97,6 +97,12 @@ def test_share_count_older_than_known_splits_is_unknown() -> None:
     assert signals.values[Component.VALUE] is None
 
 
+@pytest.mark.parametrize("net_income", [Decimal(100_000_000), Decimal(-100_000_000)])
+def test_a_share_count_in_millions_does_not_look_cheap(net_income: Decimal) -> None:
+    signals = measure(make_summary(), make_fundamentals(net_income=net_income), CONFIG)
+    assert signals.values[Component.VALUE] is None
+
+
 @pytest.mark.parametrize(
     "changes", [{"total_assets": 0}, {"total_debt": -1}, {"net_income": "NaN"}]
 )
