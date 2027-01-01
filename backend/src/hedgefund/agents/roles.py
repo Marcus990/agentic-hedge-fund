@@ -123,7 +123,7 @@ ANALYSTS = (
         FactRule("sec", "sec.report"),
         FactRule("massive", "*"),
         hidden_metrics=_OPINIONS,
-        version=3,
+        version=4,
     ),
     _analyst(
         AgentRole.FILINGS,
@@ -153,7 +153,7 @@ ANALYSTS = (
 
 SKEPTIC = RoleDefinition(
     AgentRole.SKEPTIC,
-    Prompt(("skeptic.v2", "evidence.v2")),
+    Prompt(("skeptic.v3", "evidence.v2")),
     (
         *(rule for role in ANALYSTS for rule in role.rules),
         FactRule("finra", "*", EvidenceKind.MARKET_EVENT),

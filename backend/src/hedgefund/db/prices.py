@@ -51,6 +51,14 @@ class PriceBar:
 
 
 @dataclass(frozen=True, slots=True)
+class TradingDay:
+    day: date
+    close: Decimal
+    dollar_volume: Decimal
+    """At the close. A split changes neither side of it, so old days stay comparable."""
+
+
+@dataclass(frozen=True, slots=True)
 class Split:
     """`split_from` old shares became `split_to` new shares on `execution_date`."""
 
@@ -124,7 +132,7 @@ class PriceSummary:
 
 
 _ONE_SYMBOL = """
-    SELECT price_bars.day, price_bars.close FROM price_days
+    SELECT price_bars.day, price_bars.close, price_bars.volume FROM price_days
     CROSS JOIN price_bars ON price_bars.day = price_days.day AND price_bars.symbol = ?
 """
 """Bars are sorted by day, then symbol. Going day by day finds one symbol directly,
@@ -221,6 +229,10 @@ class PriceRepository:
 
     def closes(self, symbol: str, start: date, end: date) -> dict[date, Decimal]:
         """Closing prices by day, all on the share basis of `end`."""
+        return {item.day: item.close for item in self.trading(symbol, start, end)}
+
+    def trading(self, symbol: str, start: date, end: date) -> tuple[TradingDay, ...]:
+        """Each day that the symbol traded, oldest first, on the share basis of `end`."""
         since = self._split_coverage(start, end)
         splits = tuple(s for s in self._splits_of(symbol) if s.execution_date <= end)
         history = SplitHistory(since, end, splits)
@@ -228,13 +240,14 @@ class PriceRepository:
             f"{_ONE_SYMBOL} WHERE price_days.day BETWEEN ? AND ? ORDER BY price_days.day",
             (symbol, *_iso(start, end)),
         )
-        found = {}
+        found = []
         for row in rows:
             day = date.fromisoformat(row["day"])
             factor = history.share_factor(day)
             assert factor is not None  # noqa: S101 - the coverage was checked
-            found[day] = _from_scaled(row["close"]) / factor
-        return found
+            close = _from_scaled(row["close"])
+            found.append(TradingDay(day, close / factor, close * row["volume"]))
+        return tuple(found)
 
     def has_split(self, symbol: str, *, after: date, through: date) -> bool:
         """Whether a price from `after` is on a different share basis than `through`."""
