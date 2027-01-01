@@ -209,8 +209,9 @@ class DailyWork:
 
 def _tally[Record](outcomes: Sequence[Outcome[Record]]) -> str:
     """Counts in words, or an error if the model never answered anything."""
-    unanswered = [outcome for outcome in outcomes if _is_unanswered(outcome)]
-    if unanswered and not any(isinstance(outcome, Accepted) for outcome in outcomes):
+    asked = [outcome for outcome in outcomes if isinstance(outcome, Accepted | Rejected)]
+    unanswered = [outcome for outcome in asked if _is_unanswered(outcome)]
+    if unanswered and len(unanswered) == len(asked):
         raise NoAnswerError(f"{len(unanswered)} questions got no answer from the model")
     counts = Counter(
         "accepted"

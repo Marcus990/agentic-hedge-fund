@@ -35,14 +35,15 @@ class _CachedTokens(BaseModel):
 class _Usage(BaseModel):
     prompt_tokens: int = Field(ge=0)
     completion_tokens: int = Field(ge=0)
+    total_tokens: int = Field(default=0, ge=0)
     prompt_tokens_details: _CachedTokens | None = None
 
     def total(self) -> TokenUsage:
         details = self.prompt_tokens_details
         cached = min((details and details.cached_tokens) or 0, self.prompt_tokens)
-        return TokenUsage(
-            input=self.prompt_tokens - cached, cache_read=cached, output=self.completion_tokens
-        )
+        # Some providers leave hidden thinking out of the answer's count, yet bill it as output.
+        output = max(self.completion_tokens, self.total_tokens - self.prompt_tokens)
+        return TokenUsage(input=self.prompt_tokens - cached, cache_read=cached, output=output)
 
 
 class _Message(BaseModel):
