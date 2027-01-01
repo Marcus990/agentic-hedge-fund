@@ -179,6 +179,12 @@ export function createClient(fetch: Fetch, connection: Connection) {
     today: (accountId: string) =>
       call({ method: 'GET', path: inAccount('/v1/today', accountId), response: schema.TodayView }),
     latestRun: () => call({ method: 'GET', path: '/v1/runs/latest', response: schema.RunReport }),
+    teamActivity: () =>
+      call({
+        method: 'GET',
+        path: '/v1/runs/latest/activity',
+        response: schema.TeamActivity,
+      }),
     pitch: (accountId: string, id: string) =>
       call({
         method: 'GET',

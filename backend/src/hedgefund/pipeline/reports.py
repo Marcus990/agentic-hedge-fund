@@ -8,7 +8,9 @@ from hedgefund.db.daily_runs import DailyRun, DailyRunRepository, RunStatus, Ste
 from hedgefund.db.facts import FactRepository
 from hedgefund.db.listings import ListingRepository
 from hedgefund.db.research import ResearchRepository
+from hedgefund.domain.activity import TeamActivity
 from hedgefund.domain.records import CompanyStudy, Gap, RunOutcome, RunReport
+from hedgefund.pipeline.activity import StoredActivity
 from hedgefund.pipeline.run_log import ABANDONED_AFTER
 
 
@@ -21,6 +23,10 @@ class StoredRuns:
         self._facts = FactRepository(connection)
         self._research = research
         self._clock = clock
+        self._activity = StoredActivity(connection, research, clock)
+
+    def activity(self) -> TeamActivity:
+        return self._activity.describe(self.latest())
 
     def latest(self) -> RunReport | None:
         run = self._runs.latest()

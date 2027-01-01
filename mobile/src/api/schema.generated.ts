@@ -64,6 +64,9 @@ export const ActivityPage = z.object({
 });
 export type ActivityPage = z.infer<typeof ActivityPage>;
 
+export const ActivityState = z.enum(['waiting', 'working', 'done', 'failed', 'idle']);
+export type ActivityState = z.infer<typeof ActivityState>;
+
 export const AgentRole = z.enum([
   'fundamentals',
   'filings',
@@ -76,6 +79,23 @@ export const AgentRole = z.enum([
   'performance_reviewer',
 ]);
 export type AgentRole = z.infer<typeof AgentRole>;
+
+export const Inflow = z.object({ source: z.string().min(1), facts: z.union([z.int(), z.null()]) });
+export type Inflow = z.infer<typeof Inflow>;
+
+export const AgentActivity = z.object({
+  agent: AgentRole,
+  state: ActivityState,
+  symbol: z.union([
+    z.string().regex(new RegExp('^[A-Z][A-Z0-9]{0,5}([.-][A-Z]{1,2})?$')),
+    z.null(),
+  ]),
+  accepted: z.int(),
+  rejected: z.int(),
+  reads: z.array(Inflow),
+  hears: z.array(AgentRole),
+});
+export type AgentActivity = z.infer<typeof AgentActivity>;
 
 export const Results = z.object({
   finished_ideas: z.int(),
@@ -541,6 +561,31 @@ export type SaleRequest = z.infer<typeof SaleRequest>;
 
 export const SaleView = z.object({ ticket: TicketView, warnings: z.array(z.string()) });
 export type SaleView = z.infer<typeof SaleView>;
+
+export const SourceStep = z.object({
+  name: z.string().min(1),
+  detail: z.string(),
+  failed: z.boolean(),
+  finished_at: z.iso.datetime(),
+});
+export type SourceStep = z.infer<typeof SourceStep>;
+
+export const SourceActivity = z.object({
+  source: z.string().min(1),
+  state: ActivityState,
+  steps: z.array(SourceStep),
+});
+export type SourceActivity = z.infer<typeof SourceActivity>;
+
+export const TeamActivity = z.object({
+  outcome: z.union([RunOutcome, z.null()]),
+  started_at: z.union([z.iso.datetime(), z.null()]),
+  finished_at: z.union([z.iso.datetime(), z.null()]),
+  current_step: z.union([z.string(), z.null()]),
+  sources: z.array(SourceActivity),
+  agents: z.array(AgentActivity),
+});
+export type TeamActivity = z.infer<typeof TeamActivity>;
 
 export const TrackRecord = z.object({
   finished_ideas: z.int(),

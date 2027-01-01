@@ -59,6 +59,7 @@ class RunLog:
         self, name: str, action: Callable[[], Finished[T]], *, required: bool
     ) -> Finished[T] | None:
         result: Finished[T] | None = None
+        self._save(current_step=name)
         try:
             result = action()
             status, detail = StepStatus.DONE, result.detail
@@ -80,7 +81,7 @@ class RunLog:
             required=required,
             finished_at=self._clock.now(),
         )
-        self._save(steps=(*self._run.steps, step))
+        self._save(steps=(*self._run.steps, step), current_step=None)
 
     def _save(self, **changes: object) -> None:
         self._run = self._run.model_copy(update=changes)

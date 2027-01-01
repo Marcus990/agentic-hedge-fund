@@ -25,7 +25,7 @@ def run_skeptic(
     visible = SKEPTIC.visible(facts, symbol, run.cutoff)
     if not scorecards or not visible:
         return Skipped("no finished research to challenge")
-    task = Assignment(run, SKEPTIC.agent, SKEPTIC.prompt, symbol)
+    task = Assignment(run, SKEPTIC.agent, SKEPTIC.prompt, symbol, tuple(visible.values()))
     draft = session.ask(
         task,
         {

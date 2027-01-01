@@ -8,6 +8,7 @@ from uuid import UUID
 
 from hedgefund.broker.moomoo_cloud import BrokerAccount
 from hedgefund.broker.moomoo_orders import BrokerOrder
+from hedgefund.domain.activity import TeamActivity
 from hedgefund.domain.base import DomainModel, NonEmptyStr
 from hedgefund.domain.portfolio import OrderTicket, PortfolioSnapshot
 from hedgefund.domain.records import RunReport
@@ -41,6 +42,10 @@ class ResearchReader(Protocol):
 class RunReader(Protocol):
     def latest(self) -> RunReport | None:
         """The latest daily run, which may still be going."""
+        ...
+
+    def activity(self) -> TeamActivity:
+        """Every source and agent, and what each did in that run."""
         ...
 
 
