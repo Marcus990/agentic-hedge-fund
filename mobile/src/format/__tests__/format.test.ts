@@ -1,4 +1,4 @@
-import { date, dateTime, gain, money, percent, plural, quantity } from '..';
+import { date, dateTime, gain, money, percent, plural, quantity, shortMoney } from '..';
 
 test.each([
   ['0', 'US$0.00'],
@@ -40,4 +40,14 @@ test('a plain date does not move to the day before', () => {
 
 test('plural', () => {
   expect([plural(1, 'share'), plural(1000, 'share')]).toEqual(['1 share', '1,000 shares']);
+});
+
+test.each([
+  [1_236_000_000, '$1.24B'],
+  [-45_000_000, '−$45M'],
+  [999_960_000, '$1B'],
+  [12_500, '$12.5K'],
+  [0, '$0'],
+])('shortMoney(%s) is %s', (amount, text) => {
+  expect(shortMoney(amount)).toBe(text);
 });

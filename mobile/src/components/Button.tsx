@@ -29,7 +29,7 @@ export function Button({ label, onPress, kind = 'primary', disabled, busy, hint 
       onPress={onPress}
       style={({ pressed }) => [
         styles.button,
-        { backgroundColor: palette.fill, borderColor: palette.border },
+        { backgroundColor: palette.fill },
         pressed && styles.pressed,
         disabled && styles.disabled,
       ]}
@@ -45,11 +45,11 @@ export function Button({ label, onPress, kind = 'primary', disabled, busy, hint 
 function paletteFor(kind: Kind, colors: Colors) {
   switch (kind) {
     case 'primary':
-      return { fill: colors.accent, border: colors.accent, text: colors.onAccent };
+      return { fill: colors.accent, text: colors.onAccent };
     case 'secondary':
-      return { fill: colors.surface, border: colors.border, text: colors.text };
+      return { fill: colors.raised, text: colors.text };
     case 'danger':
-      return { fill: colors.danger, border: colors.danger, text: colors.onDanger };
+      return { fill: colors.danger, text: colors.onDanger };
   }
 }
 
@@ -60,10 +60,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: space.sm,
-    paddingHorizontal: space.md,
+    paddingHorizontal: space.lg,
     paddingVertical: space.sm,
-    borderRadius: radius.control,
-    borderWidth: 1,
+    borderRadius: radius.pill,
   },
   label: { textAlign: 'center', flexShrink: 1 },
   pressed: { opacity: 0.75 },

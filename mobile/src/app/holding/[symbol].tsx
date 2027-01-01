@@ -1,0 +1,89 @@
+import { router, useLocalSearchParams } from 'expo-router';
+
+import type { HoldingView } from '@/api';
+import {
+  AppText,
+  Button,
+  Card,
+  DetailRow,
+  Notice,
+  ResourceView,
+  Screen,
+  SessionNotice,
+} from '@/components';
+import { gain, money, percent, quantity } from '@/format';
+import { useResource } from '@/hooks/use-resource';
+import { usePairedSession } from '@/session';
+
+export default function HoldingScreen() {
+  const { symbol } = useLocalSearchParams<{ symbol: string }>();
+  const { client } = usePairedSession();
+  const resource = useResource(client.portfolio);
+  const holding = resource.data?.holdings.find((item) => item.symbol === symbol);
+  return (
+    <Screen
+      title={holding?.name ?? symbol}
+      isRefreshing={resource.isRefreshing}
+      onRefresh={resource.refresh}
+    >
+      <SessionNotice />
+      <ResourceView resource={resource}>
+        {() =>
+          holding === undefined ? (
+            <AppText tone="muted">You do not hold {symbol}.</AppText>
+          ) : (
+            <Holding holding={holding} />
+          )
+        }
+      </ResourceView>
+    </Screen>
+  );
+}
+
+function Holding({ holding }: { holding: HoldingView }) {
+  const { symbol } = holding;
+  return (
+    <>
+      <AppText variant="small" tone="muted">
+        {[symbol, holding.kind === 'etf' ? 'Fund' : 'Stock', holding.sector]
+          .filter(Boolean)
+          .join(' · ')}
+      </AppText>
+      <AppText variant="display" numberOfLines={1} adjustsFontSizeToFit>
+        {money(holding.market_value)}
+      </AppText>
+      {holding.review_reasons.length > 0 && (
+        <Notice tone="info" title="Worth another look">
+          {holding.review_reasons.map((reason, index) => (
+            <AppText key={index}>{reason}</AppText>
+          ))}
+          <AppText variant="small" tone="muted">
+            This is not advice to sell.
+          </AppText>
+        </Notice>
+      )}
+      <Card>
+        <DetailRow label="Since you bought it" value={gain(holding.unrealized_gain)} />
+        <DetailRow label="Part of the account" value={percent(holding.weight)} />
+        <DetailRow label="Shares" value={quantity(holding.quantity)} />
+        <DetailRow label="Average price paid" value={money(holding.average_cost)} />
+        <DetailRow label="Latest price" value={money(holding.market_price)} />
+      </Card>
+      {holding.stopped_trading ? (
+        <Button
+          label={`Close ${symbol}…`}
+          kind="secondary"
+          hint="For a company that was bought or left the exchange. Asks for Face ID later"
+          onPress={() => router.push({ pathname: '/position/[symbol]', params: { symbol } })}
+        />
+      ) : (
+        <Button
+          label={`Sell ${symbol}…`}
+          kind="secondary"
+          hint="Asks how many shares. Nothing is sold until you approve it"
+          onPress={() => router.push({ pathname: '/sell/[symbol]', params: { symbol } })}
+        />
+      )}
+    </>
+  );
+}

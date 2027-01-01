@@ -15,16 +15,13 @@ interface NoticeProps {
 export function Notice({ tone, title, children }: NoticeProps) {
   const colors = useColors();
   const look = {
-    info: { fill: colors.surface, edge: colors.border, title: 'text' },
-    caution: { fill: colors.cautionSurface, edge: colors.caution, title: 'caution' },
-    danger: { fill: colors.dangerSurface, edge: colors.danger, title: 'danger' },
+    info: { fill: colors.surface, title: 'text' },
+    caution: { fill: colors.cautionSurface, title: 'caution' },
+    danger: { fill: colors.dangerSurface, title: 'danger' },
   } as const;
-  const { fill, edge, title: titleTone } = look[tone];
+  const { fill, title: titleTone } = look[tone];
   return (
-    <View
-      accessibilityLiveRegion="polite"
-      style={[styles.notice, { backgroundColor: fill, borderColor: edge }]}
-    >
+    <View accessibilityLiveRegion="polite" style={[styles.notice, { backgroundColor: fill }]}>
       <AppText variant="strong" tone={titleTone}>
         {title}
       </AppText>
@@ -34,5 +31,5 @@ export function Notice({ tone, title, children }: NoticeProps) {
 }
 
 const styles = StyleSheet.create({
-  notice: { padding: space.md, gap: space.xs, borderRadius: radius.card, borderWidth: 1 },
+  notice: { padding: space.md, gap: space.xs, borderRadius: radius.card },
 });

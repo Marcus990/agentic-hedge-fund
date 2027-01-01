@@ -1,6 +1,12 @@
 export { AppText } from './AppText';
 export { Button } from './Button';
 export { Card } from './Card';
+export { Disclosure } from './Disclosure';
+export { IconButton } from './IconButton';
+export { List, ListRow } from './ListRow';
+export { ProfitChart } from './ProfitChart';
+export { describeScores, ScoreBars, ScoreMeter, type Score } from './ScoreBars';
+export { Section } from './Section';
 export { Notice } from './Notice';
 export { Screen } from './Screen';
 export { TextField } from './TextField';

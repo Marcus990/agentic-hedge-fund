@@ -2,10 +2,11 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback } from 'react';
 
 import type { PitchView, TicketView } from '@/api';
-import { Button, Notice, ResourceView, Screen, SessionNotice } from '@/components';
+import { AppText, Button, ResourceView, Screen, SessionNotice } from '@/components';
 import { SkipButton, TicketStatus } from '@/features/approval';
-import { BlockedNotice } from '@/features/today/BlockedNotice';
-import { PitchDetails } from '@/features/today/PitchDetails';
+import { BlockedNotice } from '@/features/idea/BlockedNotice';
+import { PitchDetails } from '@/features/idea/PitchDetails';
+import { date, money, plural } from '@/format';
 import { useResource } from '@/hooks/use-resource';
 import { usePairedSession } from '@/session';
 
@@ -24,7 +25,7 @@ export default function IdeaScreen() {
 
   return (
     <Screen
-      title={pitch === undefined ? 'Idea' : `${pitch.company_name} (${pitch.symbol})`}
+      title={pitch?.company_name ?? 'Idea'}
       isRefreshing={resource.isRefreshing}
       onRefresh={resource.refresh}
     >
@@ -54,13 +55,24 @@ export default function IdeaScreen() {
 }
 
 function Status({ research, ticket }: { research: PitchView; ticket: TicketView | null }) {
-  if (ticket !== null) return <TicketStatus ticket={ticket} />;
+  if (ticket !== null) {
+    const { side, quantity, symbol } = ticket.order;
+    return (
+      <>
+        <AppText variant="strong">
+          {side === 'buy' ? 'Buy' : 'Sell'} {plural(quantity, 'share')} of {symbol} ·{' '}
+          {money(ticket.notional)}
+        </AppText>
+        <TicketStatus ticket={ticket} />
+      </>
+    );
+  }
   if (research.blocked_because.length > 0) {
     return <BlockedNotice reasons={research.blocked_because} />;
   }
   return (
-    <Notice tone="info" title="Only the research is shown here">
-      If this idea has an order that is still open, it is on the Today screen.
-    </Notice>
+    <AppText variant="small" tone="muted">
+      {research.pitch.symbol} · {date(research.pitch.created_at)}
+    </AppText>
   );
 }

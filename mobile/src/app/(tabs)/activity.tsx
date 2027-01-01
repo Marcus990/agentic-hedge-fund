@@ -3,12 +3,13 @@ import {
   Button,
   Card,
   DetailRow,
+  List,
   Notice,
   ResourceView,
   Screen,
   SessionNotice,
 } from '@/components';
-import { ActivityCard } from '@/features/activity/ActivityCard';
+import { ActivityRow } from '@/features/activity/ActivityRow';
 import { useActivity } from '@/features/activity/use-activity';
 
 export default function ActivityScreen() {
@@ -20,22 +21,21 @@ export default function ActivityScreen() {
         {({ counts }) => (
           <>
             <Card>
-              <AppText variant="heading">Trades</AppText>
-              <DetailRow label="Last 7 days" value={String(counts.last_7_days)} />
+              <DetailRow label="Trades in 7 days" value={String(counts.last_7_days)} />
               <DetailRow
-                label="Last 365 days"
+                label="Trades in a year"
                 value={String(counts.last_365_days)}
-                explanation="Fewer is better. Fees add up, and very frequent trading in a real TFSA can be taxed."
+                explanation="Fewer is better. Frequent trading in a real TFSA can be taxed."
               />
             </Card>
             {page?.items.length === 0 && (
-              <Card>
-                <AppText>Nothing has happened yet. Your decisions will be listed here.</AppText>
-              </Card>
+              <AppText tone="muted">Nothing yet. Your decisions will be listed here.</AppText>
             )}
-            {page?.items.map((item) => (
-              <ActivityCard key={item.id} item={item} />
-            ))}
+            <List>
+              {page?.items.map((item) => (
+                <ActivityRow key={item.id} item={item} />
+              ))}
+            </List>
             {older.error !== null && (
               <Notice tone="caution" title="Older entries did not load">
                 {older.error}

@@ -1,6 +1,6 @@
 import { StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
 
-import { radius, space, TOUCH_TARGET, useColors } from '@/theme';
+import { FONT, radius, space, TOUCH_TARGET, useColors } from '@/theme';
 
 import { AppText } from './AppText';
 
@@ -24,7 +24,7 @@ export function TextField({ label, help, error, ...input }: TextFieldProps) {
           styles.input,
           {
             color: colors.text,
-            backgroundColor: colors.surface,
+            backgroundColor: colors.background,
             borderColor: error === undefined ? colors.muted : colors.danger,
           },
         ]}
@@ -50,6 +50,7 @@ const styles = StyleSheet.create({
     minHeight: TOUCH_TARGET,
     paddingHorizontal: space.md,
     paddingVertical: space.sm,
+    fontFamily: FONT,
     fontSize: 16,
     borderRadius: radius.control,
     borderWidth: 1,

@@ -6,7 +6,7 @@ import { Screen } from '../Screen';
 
 test('every screen frame says that this is paper trading', async () => {
   await render(<Screen title="Welcome">{null}</Screen>);
-  expect(screen.getByText(/Paper trading/)).toBeOnTheScreen();
+  expect(screen.getByText('Paper money')).toBeOnTheScreen();
   expect(screen.getByRole('header', { name: 'Welcome' })).toBeOnTheScreen();
 });
 

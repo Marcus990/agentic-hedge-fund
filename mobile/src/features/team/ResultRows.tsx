@@ -16,7 +16,7 @@ export function ResultRows({ results }: { results: Results }) {
         <DetailRow
           label="Finished without a price"
           value={String(unscored)}
-          explanation="Not part of the average. They can hide a large loss."
+          explanation="Not in the average. They can hide a large loss."
         />
       )}
       {ours !== null && <DetailRow label="Average result" value={percent(ours)} />}
@@ -24,7 +24,7 @@ export function ResultRows({ results }: { results: Results }) {
         <DetailRow
           label="The whole market"
           value={percent(index)}
-          explanation="What a simple fund of the 500 largest US companies did over the same time."
+          explanation="The 500 largest US companies over the same time."
         />
       )}
     </>

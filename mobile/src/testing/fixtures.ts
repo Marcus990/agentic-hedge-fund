@@ -1,6 +1,8 @@
 import type {
+  HoldingView,
   OrderView,
   PitchView,
+  PortfolioView,
   PreferencesContentOutput,
   RunReport,
   RunSummary,
@@ -138,6 +140,30 @@ export const runSummary: RunSummary = {
   outcome: 'finished',
   companies: 1,
   undecided: 0,
+};
+
+export const holding: HoldingView = {
+  symbol: 'ACME',
+  name: 'Acme Tools, Inc.',
+  kind: 'stock',
+  sector: 'industrials',
+  quantity: '12',
+  average_cost: '30',
+  market_price: '43',
+  market_value: '516',
+  unrealized_gain: '156',
+  weight: '0.05',
+  opened_at: '2026-01-02T15:00:00Z',
+  review_reasons: [],
+  stopped_trading: false,
+};
+
+export const portfolio: PortfolioView = {
+  as_of: '2026-01-05T14:00:00Z',
+  cash: '100',
+  total_value: '616',
+  unrealized_gain: '156',
+  holdings: [holding],
 };
 
 export const today = {

@@ -5,13 +5,9 @@ import { radius, space, useColors } from '@/theme';
 
 export function Card({ children }: { children: ReactNode }) {
   const colors = useColors();
-  return (
-    <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-      {children}
-    </View>
-  );
+  return <View style={[styles.card, { backgroundColor: colors.surface }]}>{children}</View>;
 }
 
 const styles = StyleSheet.create({
-  card: { padding: space.md, gap: space.sm, borderRadius: radius.card, borderWidth: 1 },
+  card: { padding: 20, gap: space.sm, borderRadius: radius.card },
 });

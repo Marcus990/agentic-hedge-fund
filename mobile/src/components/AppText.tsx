@@ -1,9 +1,9 @@
 import { StyleSheet, Text, type TextProps } from 'react-native';
 
-import { useColors, type Colors } from '@/theme';
+import { FONT, useColors, type Colors } from '@/theme';
 
-type Variant = 'title' | 'heading' | 'body' | 'strong' | 'small';
-type Tone = Extract<keyof Colors, 'text' | 'muted' | 'accent' | 'caution' | 'danger'>;
+type Variant = 'display' | 'title' | 'heading' | 'body' | 'strong' | 'small';
+type Tone = Extract<keyof Colors, 'text' | 'muted' | 'accent' | 'gain' | 'caution' | 'danger'>;
 
 export interface AppTextProps extends TextProps {
   variant?: Variant;
@@ -24,9 +24,35 @@ export function AppText({ variant = 'body', tone = 'text', style, ...rest }: App
 }
 
 const styles = StyleSheet.create({
-  title: { fontSize: 30, lineHeight: 37, fontWeight: '700' },
-  heading: { fontSize: 19, lineHeight: 25, fontWeight: '600' },
-  body: { fontSize: 16, lineHeight: 23 },
-  strong: { fontSize: 16, lineHeight: 23, fontWeight: '600' },
-  small: { fontSize: 14, lineHeight: 20 },
+  display: {
+    fontFamily: FONT,
+    fontSize: 46,
+    lineHeight: 54,
+    fontWeight: '600',
+    letterSpacing: -1.6,
+    fontVariant: ['tabular-nums'],
+  },
+  title: {
+    fontFamily: FONT,
+    fontSize: 30,
+    lineHeight: 36,
+    fontWeight: '600',
+    letterSpacing: -0.7,
+  },
+  heading: {
+    fontFamily: FONT,
+    fontSize: 20,
+    lineHeight: 26,
+    fontWeight: '600',
+    letterSpacing: -0.3,
+  },
+  body: { fontFamily: FONT, fontSize: 16, lineHeight: 23, fontWeight: '400' },
+  strong: {
+    fontFamily: FONT,
+    fontSize: 16,
+    lineHeight: 23,
+    fontWeight: '600',
+    fontVariant: ['tabular-nums'],
+  },
+  small: { fontFamily: FONT, fontSize: 14, lineHeight: 20, fontWeight: '500' },
 });

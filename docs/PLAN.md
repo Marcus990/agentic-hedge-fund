@@ -248,11 +248,10 @@ The app is the dashboard, and the only place a trade can be approved. Notificati
 
 | Screen | What it shows |
 |---|---|
-| **Today** | New ideas or "nothing new today", with the reason, risks, skeptic's case, and Approve or Skip |
-| **Portfolio** | Total value, holdings, gain or loss, index comparison, and why you own each stock |
-| **Team** | What each agent found, its track record, and full team vs simple screener vs index |
-| **Activity** | Every idea, approval, order and trade count |
-| **Settings** | Risk level, exclusions, limits, notifications and the kill switch |
+| **Home** | Account value, new ideas with Approve or Skip, and what you hold |
+| **Research** | Each company that the team studied, its scores, its profits and the case against it. Also the track record |
+| **Activity** | Everything that was decided, sent or changed |
+| **Settings** (from Home) | Kill switch, limits and paired phones |
 
 ### What kind of app
 
