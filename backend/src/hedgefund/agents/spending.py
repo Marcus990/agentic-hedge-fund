@@ -69,6 +69,10 @@ ANTHROPIC_PRICES = PriceTable(
 )
 
 
+NO_CHARGE = ModelPrice(*[Decimal(0)] * 4)
+"""For answers that a subscription already covers."""
+
+
 class SpendingGuard:
     """Reserves the most a call could cost, then settles what it did cost.
 

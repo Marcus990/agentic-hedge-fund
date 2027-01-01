@@ -1,4 +1,7 @@
-"""Opens any model by name: Claude, or one that the owner added to the model file."""
+"""Opens any model by name: Claude, or one that the owner added to the model file.
+
+A Claude name uses an API key. With `plan:` before it, the owner's Claude plan is used.
+"""
 
 import sqlite3
 from dataclasses import replace
@@ -12,7 +15,8 @@ from hedgefund.agents.catalog import load_catalog
 from hedgefund.agents.chat_model import ChatModel
 from hedgefund.agents.model import LanguageModel, ModelSetupError
 from hedgefund.agents.patience import PatientModel
-from hedgefund.agents.spending import ANTHROPIC_PRICES, SpendingGuard
+from hedgefund.agents.plan_model import PREFIX, PlanModel
+from hedgefund.agents.spending import ANTHROPIC_PRICES, NO_CHARGE, SpendingGuard
 from hedgefund.clock import Clock
 from hedgefund.config import Settings
 from hedgefund.db.model_calls import ModelCallRepository
@@ -24,24 +28,34 @@ class ModelShelf:
     def __init__(self, connection: sqlite3.Connection, settings: Settings, clock: Clock) -> None:
         self._settings = settings
         self._others = load_catalog(settings.models_file)
-        clashes = sorted(self._others.keys() & ANTHROPIC_PRICES.prices.keys())
+        self._plan = {f"{PREFIX}{name}": NO_CHARGE for name in ANTHROPIC_PRICES.prices}
+        clashes = sorted(self._others.keys() & (ANTHROPIC_PRICES.prices.keys() | self._plan.keys()))
         if clashes:
             raise ModelSetupError(f"the model file reuses a Claude name: {', '.join(clashes)}")
-        prices = {name: entry.price for name, entry in self._others.items()}
+        prices = {
+            **ANTHROPIC_PRICES.prices,
+            **self._plan,
+            **{name: entry.price for name, entry in self._others.items()},
+        }
         self._guard = SpendingGuard(
             ModelCallRepository(connection),
             clock,
             daily_limit_usd=settings.model_daily_budget_usd,
             monthly_limit_usd=settings.model_monthly_budget_usd,
-            prices=replace(ANTHROPIC_PRICES, prices={**ANTHROPIC_PRICES.prices, **prices}),
+            prices=replace(
+                ANTHROPIC_PRICES, prices={**ANTHROPIC_PRICES.prices, **self._plan, **prices}
+            ),
         )
 
     def open(self, name: str) -> LanguageModel:
         if name in ANTHROPIC_PRICES.prices:
             return PatientModel(AnthropicModel(self._claude, self._guard, ModelProfile(name)))
+        if name in self._plan:
+            command, timeout = self._settings.claude_command, self._settings.model_timeout_seconds
+            return PatientModel(PlanModel(self._guard, name=name, command=command, timeout=timeout))
         entry = self._others.get(name)
         if entry is None:
-            known = ", ".join(sorted([*ANTHROPIC_PRICES.prices, *self._others]))
+            known = ", ".join(sorted([*ANTHROPIC_PRICES.prices, *self._plan, *self._others]))
             raise ModelSetupError(f"unknown model {name!r}. Known models: {known}")
         key = None if entry.key is None else self._settings.model_api_keys.get(entry.key)
         if entry.key is not None and key is None:

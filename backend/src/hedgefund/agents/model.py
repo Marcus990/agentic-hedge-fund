@@ -88,6 +88,10 @@ class UnknownPriceError(RunBlockedError):
     """The model has no known price, so its cost cannot be limited."""
 
 
+class PlanLimitError(RunBlockedError):
+    """The owner's plan allows no more for some hours, so waiting here is pointless."""
+
+
 class BudgetExceededError(RunBlockedError):
     """The next call could go over a budget."""
 
