@@ -9,6 +9,8 @@ export interface Colors {
   border: string;
   accent: string;
   onAccent: string;
+  /** Data on its way from a source to an agent. */
+  flow: string;
   gain: string;
   caution: string;
   cautionSurface: string;
@@ -27,6 +29,7 @@ export const lightColors: Colors = {
   border: '#E4E6EB',
   accent: '#4A52D9',
   onAccent: '#FFFFFF',
+  flow: '#0B7285',
   gain: '#15794B',
   caution: '#7A4A00',
   cautionSurface: '#FCF3E3',
@@ -44,6 +47,7 @@ export const darkColors: Colors = {
   border: '#262931',
   accent: '#8B93FF',
   onAccent: '#0B0C0F',
+  flow: '#4FD1E8',
   gain: '#4CC38A',
   caution: '#F2C078',
   cautionSurface: '#272014',

@@ -1,0 +1,168 @@
+import type { ActivityState, TeamActivity } from '@/api';
+
+export interface Point {
+  x: number;
+  y: number;
+}
+
+/** What a box on the map stands for. */
+export type NodeId = `source:${string}` | `agent:${string}` | 'rules' | 'you';
+
+export interface MapNode {
+  id: NodeId;
+  state: ActivityState;
+  /** The middle of the box. */
+  center: Point;
+}
+
+export interface MapEdge {
+  id: string;
+  /** Data comes from a source. A view is what one agent tells another. */
+  kind: 'data' | 'view';
+  /** `live` moves now, `carried` did in this run, and `quiet` carried nothing. */
+  flow: 'live' | 'carried' | 'quiet';
+  points: readonly Point[];
+}
+
+export interface TeamMap {
+  height: number;
+  box: { width: number; height: number };
+  nodes: readonly MapNode[];
+  edges: readonly MapEdge[];
+}
+
+const ROW = 56;
+const BOX_HEIGHT = 42;
+/** The space between two columns, where the lines run. */
+export const BETWEEN = 34;
+const COLUMNS = 3;
+/** Enough for a curve to look smooth at this size. */
+const STEPS = 16;
+
+/** Rows from the top, chosen so that few lines cross and none runs behind a box. */
+const SOURCE_ORDER = [
+  'finra',
+  'massive',
+  'valuation',
+  'sec',
+  'alpha_vantage',
+  'apple_charts',
+  'steam',
+  'wikipedia',
+  'creator',
+  'moomoo',
+];
+const AGENT_PLACES: Record<string, { column: number; row: number }> = {
+  fundamentals: { column: 1, row: 1.6 },
+  filings: { column: 1, row: 2.9 },
+  catalyst: { column: 1, row: 4.2 },
+  trend_scout: { column: 1, row: 5.7 },
+  creator_crowd: { column: 1, row: 7.1 },
+  skeptic: { column: 2, row: 0.6 },
+  portfolio_manager: { column: 2, row: 4.2 },
+};
+const RULES = { column: 2, row: 7.7 };
+const YOU = { column: 2, row: 9 };
+
+/** Places the team on a screen of a given width: sources, analysts, then the decision. */
+export function layOut(team: TeamActivity, width: number): TeamMap {
+  const box = { width: (width - BETWEEN * (COLUMNS - 1)) / COLUMNS, height: BOX_HEIGHT };
+  const at = (column: number, row: number): Point => ({
+    x: column * (box.width + BETWEEN) + box.width / 2,
+    y: row * ROW + BOX_HEIGHT / 2,
+  });
+
+  const known = SOURCE_ORDER.flatMap((name) => team.sources.find((s) => s.source === name) ?? []);
+  const unknown = team.sources.filter(({ source }) => !SOURCE_ORDER.includes(source));
+  const sources = [...known, ...unknown];
+  const agents = team.agents.flatMap((agent) => {
+    const place = AGENT_PLACES[agent.agent];
+    return place === undefined ? [] : [{ ...agent, center: at(place.column, place.row) }];
+  });
+  const manager = agents.find(({ agent }) => agent === 'portfolio_manager');
+  const hasIdeas = (manager?.accepted ?? 0) > 0;
+  const isSizing = team.current_step === 'tickets';
+  const outcomeOf = (isDone: boolean): ActivityState =>
+    isSizing ? 'working' : isDone ? 'done' : 'idle';
+
+  const nodes: MapNode[] = [
+    ...sources.map(({ source, state }, row) => ({
+      id: `source:${source}` as const,
+      state,
+      center: at(0, row),
+    })),
+    ...agents.map(({ agent, state, center }) => ({ id: `agent:${agent}` as const, state, center })),
+    { id: 'rules', state: outcomeOf(hasIdeas), center: at(RULES.column, RULES.row) },
+    { id: 'you', state: hasIdeas && !isSizing ? 'done' : 'idle', center: at(YOU.column, YOU.row) },
+  ];
+  const find = (id: NodeId) => nodes.find((node) => node.id === id);
+
+  const edges: MapEdge[] = [];
+  const connect = (from: NodeId, to: NodeId, kind: MapEdge['kind'], flow: MapEdge['flow']) => {
+    const [start, end] = [find(from), find(to)];
+    if (start === undefined || end === undefined) return;
+    const points = curve(start.center, end.center, box);
+    edges.push({ id: `${from}>${to}`, kind, flow, points });
+  };
+
+  const readByAnalysts = new Set(
+    agents.filter(({ hears }) => hears.length === 0).flatMap(({ reads }) => reads.map(nameOf)),
+  );
+  for (const { agent, state, accepted, reads, hears } of agents) {
+    const isWorking = state === 'working';
+    for (const { source, facts } of reads) {
+      // The skeptic reads everything. Only what it reads alone gets a line of its own.
+      if (hears.length > 0 && readByAnalysts.has(source)) continue;
+      const hasCarried = facts === null ? accepted > 0 : facts > 0;
+      const flow = !hasCarried ? 'quiet' : isWorking ? 'live' : 'carried';
+      connect(`source:${source}`, `agent:${agent}`, 'data', flow);
+    }
+    for (const name of hears) {
+      const hasSpoken = (agents.find((other) => other.agent === name)?.accepted ?? 0) > 0;
+      const hasHeard = state === 'done' || state === 'failed';
+      const flow = !hasSpoken ? 'quiet' : isWorking ? 'live' : hasHeard ? 'carried' : 'quiet';
+      connect(`agent:${name}`, `agent:${agent}`, 'view', flow);
+    }
+  }
+  const last = isSizing ? 'live' : hasIdeas ? 'carried' : 'quiet';
+  connect('agent:portfolio_manager', 'rules', 'view', last);
+  connect('source:moomoo', 'rules', 'data', last);
+  connect('rules', 'you', 'view', last);
+
+  const rows = Math.max(sources.length, YOU.row + 1);
+  return { height: (rows - 1) * ROW + BOX_HEIGHT, box, nodes, edges };
+}
+
+/** The most that one agent was given. The skeptic gets everything, so this is the whole. */
+export function factsFrom(team: TeamActivity, name: string): number {
+  const counts = team.agents.flatMap(({ reads }) =>
+    reads.filter(({ source }) => source === name).map(({ facts }) => facts ?? 0),
+  );
+  return Math.max(0, ...counts);
+}
+
+const nameOf = ({ source }: { source: string }) => source;
+
+/** From the edge of one box to the edge of the next, leaving and arriving straight. */
+function curve(from: Point, to: Point, box: TeamMap['box']): Point[] {
+  const isBelow = from.x === to.x;
+  const start = isBelow
+    ? { x: from.x, y: from.y + box.height / 2 }
+    : { x: from.x + box.width / 2, y: from.y };
+  const end = isBelow
+    ? { x: to.x, y: to.y - box.height / 2 }
+    : { x: to.x - box.width / 2, y: to.y };
+  const middle = (start.x + end.x) / 2;
+  return Array.from({ length: STEPS + 1 }, (_, step) => {
+    const t = step / STEPS;
+    return {
+      x: bezier(t, start.x, middle, middle, end.x),
+      y: bezier(t, start.y, start.y, end.y, end.y),
+    };
+  });
+}
+
+function bezier(t: number, a: number, b: number, c: number, d: number): number {
+  const s = 1 - t;
+  return s ** 3 * a + 3 * s ** 2 * t * b + 3 * s * t ** 2 * c + t ** 3 * d;
+}

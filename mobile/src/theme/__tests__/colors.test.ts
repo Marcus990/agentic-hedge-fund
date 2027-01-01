@@ -14,6 +14,8 @@ const TEXT_ON: [keyof Colors, keyof Colors][] = [
   ['accent', 'background'],
   ['accent', 'surface'],
   ['accent', 'raised'],
+  ['flow', 'background'],
+  ['flow', 'surface'],
   ['gain', 'background'],
   ['gain', 'surface'],
   ['onAccent', 'accent'],

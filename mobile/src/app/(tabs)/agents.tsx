@@ -1,4 +1,5 @@
 import { router } from 'expo-router';
+import { useState } from 'react';
 
 import type { CompanyStudy, RunReport } from '@/api';
 import {
@@ -10,21 +11,39 @@ import {
   ResourceView,
   ScoreBars,
   Screen,
+  Section,
   SessionNotice,
 } from '@/components';
+import { AgentMap } from '@/features/map/AgentMap';
+import { RunLine } from '@/features/map/RunLine';
+import { useTeam } from '@/features/map/use-team';
 import { Unfinished } from '@/features/research/RunStatus';
 import { concern, scoresOf } from '@/features/research/scores';
-import { dateTime } from '@/format';
-import { useResource } from '@/hooks/use-resource';
-import { usePairedSession } from '@/session';
 
-export default function ResearchScreen() {
-  const { client } = usePairedSession();
-  const resource = useResource(client.latestRun);
+export default function AgentsScreen() {
+  const resource = useTeam();
+  // The regular updates are silent. Only a pull by hand shows the spinner.
+  const [isPulled, setIsPulled] = useState(false);
   return (
-    <Screen title="Research" isRefreshing={resource.isRefreshing} onRefresh={resource.refresh}>
+    <Screen
+      title="Agents"
+      mode={null}
+      isRefreshing={isPulled && resource.isRefreshing}
+      onRefresh={() => {
+        setIsPulled(true);
+        resource.refresh();
+      }}
+    >
       <SessionNotice />
-      <ResourceView resource={resource}>{(run) => <Report run={run} />}</ResourceView>
+      <ResourceView resource={resource}>
+        {({ team, run }) => (
+          <>
+            <RunLine team={team} />
+            <AgentMap team={team} />
+            {run !== null && <Report run={run} />}
+          </>
+        )}
+      </ResourceView>
       <ListRow
         title="Track record"
         detail="How past ideas and each analyst did"
@@ -36,11 +55,11 @@ export default function ResearchScreen() {
 
 function Report({ run }: { run: RunReport }) {
   return (
-    <>
+    <Section title="Companies studied">
       <AppText variant="small" tone="muted">
-        {dateTime(run.started_at)} · Research, not advice to buy
+        Research, not advice to buy
       </AppText>
-      <Unfinished run={run} />
+      {run.outcome !== 'running' && <Unfinished run={run} />}
       {run.stopped_at !== null && (
         <Notice tone="info" title={`It stopped at “${run.stopped_at}”`}>
           {run.stopped_because}
@@ -54,7 +73,7 @@ function Report({ run }: { run: RunReport }) {
           <CompanyRow key={company.symbol} company={company} />
         ))}
       </List>
-    </>
+    </Section>
   );
 }
 

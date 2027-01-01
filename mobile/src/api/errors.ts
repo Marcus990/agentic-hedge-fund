@@ -11,6 +11,7 @@ export type KnownCode =
   | 'kill_switch_on'
   | 'kill_switch_already_off'
   | 'portfolio_unavailable'
+  | 'run_not_found'
   | 'signature_required'
   | 'ticket_already_decided'
   | 'ticket_expired'

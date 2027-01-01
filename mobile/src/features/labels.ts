@@ -1,7 +1,7 @@
 import type { AgentRole } from '@/api';
 
 export const AGENTS: Record<AgentRole, string> = {
-  fundamentals: 'Accounts analyst',
+  fundamentals: 'Financials analyst',
   filings: 'Filings analyst',
   catalyst: 'Events analyst',
   trend_scout: 'Trend scout',
@@ -21,6 +21,8 @@ const SOURCES: Record<string, string> = {
   steam: 'Steam',
   apple_charts: 'Apple charts',
   creator: 'Post by a creator',
+  valuation: 'Ratios, worked out on your Mac',
+  moomoo: 'Your accounts (moomoo)',
 };
 
 /** Shows the Mac's own name when the app does not know the source yet. */

@@ -3,7 +3,7 @@ import { renderRouter } from 'expo-router/testing-library';
 import { AppState, Linking } from 'react-native';
 
 import { fakeServices } from '@/testing/fake-services';
-import { portfolio, research, run, runSummary, ticket, today } from '@/testing/fixtures';
+import { portfolio, research, run, runSummary, team, ticket, today } from '@/testing/fixtures';
 
 let mockServices: ReturnType<typeof fakeServices>;
 jest.mock('@/services', () => ({
@@ -17,6 +17,7 @@ async function openToday(body: unknown = today, details = research) {
   mockServices.mac
     .on('GET /v1/today', { body })
     .on('GET /v1/portfolio', { body: portfolio })
+    .on('GET /v1/runs/latest/activity', { body: team })
     .on(`GET /v1/pitches/${research.pitch.id}`, { body: details })
     .on(`GET /v1/tickets/${ticket().order.id}`, { body: ticket() });
   await renderRouter('./src/app');
@@ -78,7 +79,7 @@ test('a company page has its profits, scores and the case against it', async () 
   expect(screen.queryByText('Sales fell.')).toBeNull();
   await userEvent.press(screen.getByRole('button', { name: 'Read the full case' }));
   expect(screen.getByText('Sales fell.')).toBeOnTheScreen();
-  await userEvent.press(screen.getByRole('button', { name: 'Accounts analyst: 4 out of 5' }));
+  await userEvent.press(screen.getByRole('button', { name: 'Financials analyst: 4 out of 5' }));
   expect(screen.getByText('Warning: One weak quarter')).toBeOnTheScreen();
 });
 
