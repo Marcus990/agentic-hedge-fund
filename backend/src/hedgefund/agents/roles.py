@@ -143,7 +143,7 @@ ANALYSTS = (
 
 SKEPTIC = RoleDefinition(
     AgentRole.SKEPTIC,
-    Prompt(("skeptic.v1", "evidence.v2")),
+    Prompt(("skeptic.v2", "evidence.v2")),
     (
         *(rule for role in ANALYSTS for rule in role.rules),
         FactRule("finra", "*", EvidenceKind.MARKET_EVENT),

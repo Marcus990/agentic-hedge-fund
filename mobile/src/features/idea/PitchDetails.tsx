@@ -21,7 +21,7 @@ export function PitchDetails({ research }: { research: PitchView }) {
         </AppText>
         <AppText>{pitch.variant_view}</AppText>
       </Card>
-      <SkepticCard memo={memo ?? { strongest_case: pitch.bear_case }} />
+      <SkepticCard memo={memo ?? { headline: null, strongest_case: pitch.bear_case }} />
       {scorecards.length > 0 && <Findings scorecards={scorecards} />}
       <Section title="Details">
         <List>

@@ -109,6 +109,8 @@ class SkepticMemo(DomainModel):
     id: UUID = Field(default_factory=uuid4)
     symbol: Symbol
     created_at: UtcDatetime
+    headline: NonEmptyStr | None = None
+    """The main worry in a few words. Empty in older memos."""
     strongest_case: NonEmptyStr
     evidence: tuple[Evidence, ...]
     missing_evidence: tuple[NonEmptyStr, ...] = ()

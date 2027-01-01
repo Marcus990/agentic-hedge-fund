@@ -157,6 +157,7 @@ def scorecard(kind: str, metric: str) -> Reply:
 def memo(request: RecordedRequest) -> Mapping[str, object]:
     fact_id = _fact_id(request, "fundamentals.")
     return {
+        "headline": "Demand may not last",
         "strongest_case": "Demand may be temporary",
         "evidence": [evidence("fundamentals", fact_id, "opposes")],
         "missing_evidence": [],

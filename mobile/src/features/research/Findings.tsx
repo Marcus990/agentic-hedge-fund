@@ -1,9 +1,9 @@
-import type { RejectionReason, Scorecard, SkepticMemo } from '@/api';
+import type { RejectionReason, Scorecard } from '@/api';
 import { AppText, Card, Disclosure, List, ScoreMeter, Section } from '@/components';
 import { AGENTS } from '@/features/labels';
 import { percent } from '@/format';
 
-import { firstSentence } from './scores';
+import { concern, type Worry } from './scores';
 
 const REASONS: Record<RejectionReason, string> = {
   refused: 'The AI model declined to answer.',
@@ -50,15 +50,17 @@ export function Findings({ scorecards, gaps = [] }: FindingsProps) {
 }
 
 /** Opens with one sentence, and holds the whole case one tap away. */
-export function SkepticCard({ memo }: { memo: Pick<SkepticMemo, 'strongest_case'> }) {
-  const first = firstSentence(memo.strongest_case);
-  const rest = memo.strongest_case.slice(first.length).trim();
+export function SkepticCard({ memo }: { memo: Worry }) {
+  const short = concern(memo);
+  const text = memo.strongest_case;
+  // Without a headline, the first sentence is already in view.
+  const rest = memo.headline === null ? text.slice(short.length).trim() : text;
   return (
     <Card>
       <AppText variant="small" tone="caution">
         The case against
       </AppText>
-      <AppText>{first}</AppText>
+      <AppText>{short}</AppText>
       {rest !== '' && (
         <Disclosure title="Read the full case" hasDivider={false}>
           <AppText>{rest}</AppText>
