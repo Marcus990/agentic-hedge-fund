@@ -83,8 +83,9 @@ Expo Go does not work, because it cannot use Face ID for the approval key.
 2. Put it behind private HTTPS with [Tailscale Serve](https://tailscale.com/kb/1312/serve):
    `tailscale serve 8787`. Never use Tailscale Funnel or a router port, which are public.
 3. Install Tailscale on the iPhone too, with the same Tailscale account.
-4. `uv run python -m hedgefund pair` shows a code. Enter it in the app, with the
-   `https://` address that Tailscale Serve printed.
+4. `uv run python -m hedgefund pair` shows a QR code. Point the iPhone's camera at it,
+   open Paper Fund, check the address and tap Pair. You can also enter the address and
+   the code by hand.
 
 `devices` lists paired phones and `revoke DEVICE_ID` blocks a lost one.
 

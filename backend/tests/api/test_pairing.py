@@ -134,8 +134,10 @@ def test_mac_commands_pair_list_and_revoke(
     tmp_path: Path, clock: FakeClock, capsys: pytest.CaptureFixture[str]
 ) -> None:
     settings = Settings(_env_file=None, database_path=tmp_path / "new.db")  # type: ignore[call-arg]
-    assert main(["pair"], settings, clock) == 0
-    code = capsys.readouterr().out.splitlines()[0].removeprefix("Pairing code: ")
+    assert main(["pair"], settings, clock, lambda: None) == 0
+    shown = capsys.readouterr().out
+    assert "by hand" in shown
+    code = shown.splitlines()[0].removeprefix("Pairing code: ")
     device_id = pair(TestClient(create_app(Backend(settings.database_path, clock))), code).json()[
         "device_id"
     ]
