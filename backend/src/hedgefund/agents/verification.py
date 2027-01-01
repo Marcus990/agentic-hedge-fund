@@ -19,7 +19,7 @@ def verify_scorecard(scorecard: Scorecard, facts: Facts, cutoff: datetime) -> tu
 
 
 def verify_memo(memo: SkepticMemo, facts: Facts, cutoff: datetime) -> tuple[str, ...]:
-    prose = (memo.strongest_case, *memo.missing_evidence, *memo.kill_criteria)
+    prose = (memo.headline or "", memo.strongest_case, *memo.missing_evidence, *memo.kill_criteria)
     return _verify(memo.symbol, memo.evidence, prose, facts, cutoff)
 
 

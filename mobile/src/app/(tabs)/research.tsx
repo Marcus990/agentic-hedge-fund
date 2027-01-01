@@ -13,7 +13,7 @@ import {
   SessionNotice,
 } from '@/components';
 import { Unfinished } from '@/features/research/RunStatus';
-import { firstSentence, scoresOf } from '@/features/research/scores';
+import { concern, scoresOf } from '@/features/research/scores';
 import { dateTime } from '@/format';
 import { useResource } from '@/hooks/use-resource';
 import { usePairedSession } from '@/session';
@@ -61,15 +61,15 @@ function Report({ run }: { run: RunReport }) {
 function CompanyRow({ company }: { company: CompanyStudy }) {
   const { symbol, company_name: name, skeptic_memo: memo } = company;
   const title = name ?? symbol;
-  const concern = memo === null ? 'No decision reached' : firstSentence(memo.strongest_case);
+  const worry = memo === null ? 'No decision reached' : concern(memo);
   const scores = scoresOf(company);
   return (
     <ListRow
       badge={symbol}
       title={title}
-      detail={concern}
+      detail={worry}
       trailing={<ScoreBars scores={scores} />}
-      label={`${title}. ${concern} ${describeScores(scores)}`}
+      label={`${title}. ${worry}. ${describeScores(scores)}`}
       onPress={() => router.push({ pathname: '/company/[symbol]', params: { symbol } })}
     />
   );

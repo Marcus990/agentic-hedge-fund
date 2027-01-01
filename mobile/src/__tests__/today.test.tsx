@@ -82,6 +82,19 @@ test('a company page has its profits, scores and the case against it', async () 
   expect(screen.getByText('Warning: One weak quarter')).toBeOnTheScreen();
 });
 
+test('a headline comes first, and the whole case is one tap away', async () => {
+  const { mac } = await openToday({ ...today, ideas: [] });
+  const [acme] = run.companies;
+  const memo = { ...acme!.skeptic_memo!, headline: 'Growth may not last' };
+  mac.on('GET /v1/runs/latest', { body: { ...run, companies: [{ ...acme, skeptic_memo: memo }] } });
+  await userEvent.press(await screen.findByRole('button', { name: 'See the research' }));
+  await userEvent.press(await screen.findByRole('button', { name: /Growth may not last/ }));
+  expect(await screen.findByText('The case against')).toBeOnTheScreen();
+  expect(screen.queryByText('Growth is slowing down')).toBeNull();
+  await userEvent.press(screen.getByRole('button', { name: 'Read the full case' }));
+  expect(screen.getByText('Growth is slowing down')).toBeOnTheScreen();
+});
+
 test('names the step at which the research stopped', async () => {
   const { mac } = await openToday({ ...today, ideas: [] });
   const stopped = { outcome: 'stopped', stopped_at: 'prices', stopped_because: 'no answer' };

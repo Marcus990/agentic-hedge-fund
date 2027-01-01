@@ -121,6 +121,7 @@ def test_a_run_that_never_finished_has_stopped(harness: DailyHarness) -> None:
 
 def memo_with_unknown_fact() -> dict[str, object]:
     return {
+        "headline": "Demand may not last",
         "strongest_case": "Demand may be temporary",
         "evidence": [
             {

@@ -3143,6 +3143,18 @@
             "format": "date-time",
             "title": "Created At"
           },
+          "headline": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Headline"
+          },
           "strongest_case": {
             "type": "string",
             "minLength": 1,

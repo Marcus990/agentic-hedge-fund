@@ -26,6 +26,7 @@ def facts(now: datetime) -> list[Fact]:
 
 def rebuttal(**changes: Any) -> dict[str, Any]:
     values: dict[str, Any] = {
+        "headline": "Demand may not last",
         "strongest_case": "Short sellers are active",
         "evidence": [
             {
@@ -66,7 +67,7 @@ def test_nothing_to_challenge_means_no_call(desk: Desk, now: datetime) -> None:
 @pytest.mark.parametrize(
     ("changes", "problem"),
     [
-        ({"strongest_case": "Sales will fall 30%"}, "30%"),
+        ({"headline": "Demand may not last", "strongest_case": "Sales will fall 30%"}, "30%"),
         ({"evidence": [rebuttal()["evidence"][0] | {"direction": "supports"}]}, "supporting"),
         ({"evidence": [rebuttal()["evidence"][0] | {"kind": "fundamentals"}]}, "cannot back"),
     ],

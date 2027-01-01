@@ -1,4 +1,4 @@
-import type { CompanyStudy, Scorecard } from '@/api';
+import type { CompanyStudy, Scorecard, SkepticMemo } from '@/api';
 import type { Score } from '@/components';
 import { AGENTS } from '@/features/labels';
 
@@ -12,7 +12,13 @@ export function scoresOf({ scorecards, gaps }: Pick<CompanyStudy, 'scorecards' |
   ].sort((a, b) => a.name.localeCompare(b.name));
 }
 
-/** The first sentence, because a list has room for one thought. */
-export function firstSentence(text: string): string {
+/** The main worry in a few words. Older memos have none, so their first sentence stands in. */
+export function concern({ headline, strongest_case: text }: Worry): string {
+  return headline ?? firstSentence(text);
+}
+
+export type Worry = Pick<SkepticMemo, 'headline' | 'strongest_case'>;
+
+function firstSentence(text: string): string {
   return /^.+?[.!?](?=\s+[A-Z])/s.exec(text)?.[0] ?? text;
 }

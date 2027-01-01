@@ -88,6 +88,7 @@ export const research: PitchView = {
     id: '55555555-5555-4555-8555-555555555555',
     symbol: 'ACME',
     created_at: '2026-01-05T13:52:00Z',
+    headline: null,
     strongest_case: 'Growth is slowing down',
     evidence: [
       {

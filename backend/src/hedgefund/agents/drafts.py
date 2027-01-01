@@ -47,6 +47,7 @@ class ScorecardDraft(DomainModel):
 
 
 class SkepticMemoDraft(DomainModel):
+    headline: NonEmptyStr
     strongest_case: NonEmptyStr
     evidence: tuple[EvidenceDraft, ...]
     missing_evidence: tuple[NonEmptyStr, ...]

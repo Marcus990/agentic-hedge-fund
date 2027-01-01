@@ -59,6 +59,7 @@ def make_memo(now: datetime, **changes: Any) -> SkepticMemo:
     values: dict[str, Any] = {
         "symbol": "ACME",
         "created_at": now,
+        "headline": "Demand may not last",
         "strongest_case": "Demand may be temporary",
         "evidence": (make_evidence(direction=Direction.OPPOSES),),
         "kill_criteria": ("Revenue shrinks",),

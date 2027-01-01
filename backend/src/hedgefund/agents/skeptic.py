@@ -41,6 +41,7 @@ def run_skeptic(
     memo = SkepticMemo(
         symbol=symbol,
         created_at=session.clock.now(),
+        headline=draft.headline,
         strongest_case=draft.strongest_case,
         evidence=tuple(item.finish() for item in draft.evidence),
         missing_evidence=draft.missing_evidence,

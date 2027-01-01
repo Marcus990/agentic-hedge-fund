@@ -132,6 +132,7 @@ export const SkepticMemo = z.object({
   id: z.guid(),
   symbol: z.string().regex(new RegExp('^[A-Z][A-Z0-9]{0,5}([.-][A-Z]{1,2})?$')),
   created_at: z.iso.datetime(),
+  headline: z.union([z.string().min(1), z.null()]),
   strongest_case: z.string().min(1),
   evidence: z.array(Evidence),
   missing_evidence: z.array(z.string().min(1)),
