@@ -6,6 +6,8 @@ import pytest
 from pydantic import SecretStr
 
 from agent_desk import FixedClock
+from hedgefund.broker.moomoo_cloud import BrokerAccount
+from hedgefund.broker.moomoo_session import SignInError
 from hedgefund.clock import Clock
 from hedgefund.config import Settings
 from hedgefund.db.daily_runs import DailyRun, DailyRunRepository, Step, StepStatus
@@ -138,3 +140,31 @@ def test_a_creator_call_is_logged_once(
         assert expected in capsys.readouterr().out
     assert main([*command, "--said-on", "2026-02-01"], settings, FixedClock(now)) == 1
     assert "before it was made" in capsys.readouterr().err
+
+
+def test_connecting_moomoo_shows_only_the_end_of_a_number(
+    settings: Settings, now: datetime, capsys: pytest.CaptureFixture[str]
+) -> None:
+    found = (
+        BrokerAccount(id="281756479876543", name="My account", is_cash=True),
+        BrokerAccount(id="281756479870000", name="Other", is_cash=False),
+    )
+    assert (
+        main(["connect-moomoo"], settings, FixedClock(now), Actions(sign_in=lambda *_: found)) == 0
+    )
+    shown = capsys.readouterr().out
+    assert "My account, cash account, number ending in 6543" in shown
+    assert "Other, account that can borrow" in shown
+    assert "2817" not in shown
+    assert main(["connect-moomoo"], settings, FixedClock(now), Actions(sign_in=lambda *_: ())) == 0
+    assert "no Canadian account" in capsys.readouterr().out
+
+
+def test_a_failed_moomoo_sign_in_is_explained(
+    settings: Settings, now: datetime, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def refuse(*_: object) -> tuple[BrokerAccount, ...]:
+        raise SignInError("leave trade:write off")
+
+    assert main(["connect-moomoo"], settings, FixedClock(now), Actions(sign_in=refuse)) == 1
+    assert "Not connected: leave trade:write off" in capsys.readouterr().err

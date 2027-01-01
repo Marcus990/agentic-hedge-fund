@@ -1,0 +1,281 @@
+"""Reads accounts from moomoo's cloud API. Nothing here can place an order.
+
+Account numbers never appear in errors or logs, so moomoo's own messages are redacted,
+and so are the addresses that the HTTP library logs.
+"""
+
+import logging
+import re
+import time
+from collections.abc import Callable, Mapping
+from datetime import UTC, datetime
+from decimal import Decimal
+from http import HTTPStatus
+from typing import Annotated, Any
+
+import httpx
+from pydantic import (
+    BaseModel,
+    BeforeValidator,
+    Field,
+    SecretStr,
+    TypeAdapter,
+    ValidationError,
+)
+
+from hedgefund.broker.base import AccountDataError, SecurityDirectory
+from hedgefund.broker.market import SecurityProfile
+from hedgefund.broker.moomoo_session import HOST, NotConnectedError, Scope, SessionKeeper
+from hedgefund.clock import Clock
+from hedgefund.collectors.http import RateLimiter
+from hedgefund.domain.base import DomainModel, Symbol
+from hedgefund.domain.portfolio import AssetKind, Holding, OtherHolding, PortfolioSnapshot
+
+CANADA = "FUTUCA"
+US_MARKET = 2
+_US_PREFIX = "US."
+_TOO_MANY_REQUESTS = -11
+_LONG_NUMBER = re.compile(r"\d{4,}")
+
+
+class _HideAccountNumbers(logging.Filter):
+    """moomoo puts the account number in the address of a request."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        message = record.getMessage()
+        if HOST in message:
+            record.msg, record.args = _LONG_NUMBER.sub("[number]", message), ()
+        return True
+
+
+logging.getLogger("httpx").addFilter(_HideAccountNumbers())
+_SYMBOL: TypeAdapter[str] = TypeAdapter(Symbol)
+
+
+def moomoo_limiter(
+    monotonic: Callable[[], float] = time.monotonic, sleep: Callable[[float], None] = time.sleep
+) -> RateLimiter:
+    """Below moomoo's 100 requests a minute."""
+    return RateLimiter(80, 60, monotonic=monotonic, sleep=sleep)
+
+
+def _blank_is_missing(value: object) -> object:
+    return None if value in ("", "N/A") else value
+
+
+_Amount = Annotated[Decimal, Field(allow_inf_nan=False)]
+_MaybeAmount = Annotated[_Amount | None, BeforeValidator(_blank_is_missing)]
+
+
+class BrokerAccount(DomainModel):
+    """An account at moomoo that the owner allowed this app to see."""
+
+    id: str = Field(repr=False)
+    """Never show or log all of it."""
+    name: str
+    is_cash: bool
+    """A cash account cannot borrow."""
+
+    @property
+    def ending(self) -> str:
+        """Enough for the owner to recognise it, as on a bank card."""
+        return self.id[-4:]
+
+
+class _AccountRow(BaseModel):
+    account_id_str: str = Field(pattern=r"^\d+$")
+    security_firm: str
+    enable_market: list[int] | None = None
+    acc_type: str = ""
+    display_name: str = ""
+
+
+class _Accounts(BaseModel):
+    accounts: list[_AccountRow] = []
+
+
+class _Funds(BaseModel):
+    currency: str
+    us_cash: _Amount
+    total_assets: _Amount
+
+
+class _PositionRow(BaseModel):
+    position_side: str
+    code: str
+    stock_name: str = ""
+    security_type: str = ""
+    qty: _Amount
+    currency: str
+    nominal_price: _MaybeAmount = None
+    cost_price: _MaybeAmount = None
+    cost_price_valid: bool = True
+    market_val: _MaybeAmount = None
+    open_time: int | None = None
+
+
+class MoomooTransport:
+    """Sends requests with a working token, and turns every failure into one error."""
+
+    def __init__(self, http: httpx.Client, keeper: SessionKeeper, limiter: RateLimiter) -> None:
+        self._http = http
+        self._keeper = keeper
+        self._limiter = limiter
+
+    def get[Result](
+        self, path: str, shape: type[Result], params: Mapping[str, str] | None = None
+    ) -> Result:
+        token = self._keeper.token(Scope.ACCOUNT)
+        response = self._send(path, params, token)
+        if response.status_code == HTTPStatus.UNAUTHORIZED:
+            token = self._keeper.token(Scope.ACCOUNT, rejected=token)
+            response = self._send(path, params, token)
+        if response.status_code in {HTTPStatus.UNAUTHORIZED, HTTPStatus.FORBIDDEN}:
+            raise NotConnectedError("sign in to moomoo again")
+        if not response.is_success:
+            raise AccountDataError(f"moomoo answered HTTP {response.status_code}")
+        return read_answer(response, shape)
+
+    def _send(
+        self, path: str, params: Mapping[str, str] | None, token: SecretStr
+    ) -> httpx.Response:
+        headers = {"Authorization": f"Bearer {token.get_secret_value()}"}
+        self._limiter.wait()
+        try:
+            return self._http.get(f"{HOST}{path}", params=params, headers=headers)
+        except httpx.TransportError as error:
+            raise AccountDataError(f"moomoo did not answer: {type(error).__name__}") from None
+
+
+def read_answer[Result](response: httpx.Response, shape: type[Result]) -> Result:
+    """moomoo reports most failures inside a successful response."""
+    try:
+        body: dict[str, Any] = TypeAdapter(dict[str, Any]).validate_json(response.content)
+        if _TOO_MANY_REQUESTS in (body.get("ret_code"), body.get("code")):
+            raise AccountDataError("moomoo is busy, so try again in a minute")
+        if body.get("s") != "ok":
+            raise AccountDataError(f"moomoo refused: {redact(body.get('errmsg'))}")
+        return TypeAdapter(shape).validate_python(body.get("d"))
+    except ValidationError:
+        # The original message would repeat balances, so it is not chained.
+        raise AccountDataError("moomoo sent an answer in an unknown form") from None
+
+
+def redact(message: object) -> str:
+    return _LONG_NUMBER.sub("[number]", str(message or "no reason given"))[:200]
+
+
+class MoomooReader:
+    def __init__(
+        self, transport: MoomooTransport, directory: SecurityDirectory, clock: Clock
+    ) -> None:
+        self._transport = transport
+        self._directory = directory
+        self._clock = clock
+
+    def accounts(self) -> tuple[BrokerAccount, ...]:
+        """The owner's Canadian accounts that can hold US stocks."""
+        found = self._transport.get("/api/v1.0/accounts/authorized_trd_accs", _Accounts)
+        return tuple(
+            BrokerAccount(
+                id=row.account_id_str,
+                name=row.display_name or "moomoo account",
+                is_cash=row.acc_type == "cash",
+            )
+            for row in found.accounts
+            if row.security_firm == CANADA and US_MARKET in (row.enable_market or ())
+        )
+
+    def snapshot(self, account_id: str) -> PortfolioSnapshot:
+        """Cash and holdings in US dollars, and everything else listed apart.
+
+        The rules use only the US dollar part. That understates the account, which can
+        only make an order smaller. Nothing is converted or left out without a word.
+        """
+        as_of = self._clock.now()
+        path = f"/api/v1.0/accounts/{account_id}"
+        funds = self._transport.get(f"{path}/funds", _Funds, {"currency": "USD"})
+        if funds.currency != "USD":
+            raise AccountDataError("moomoo did not answer in US dollars")
+        rows = [
+            row
+            for row in self._transport.get(f"{path}/positions", list[_PositionRow])
+            if row.qty != 0
+        ]
+        sorted_out = [(_plain_symbol(row), row) for row in rows]
+        plain = {symbol: row for symbol, row in sorted_out if symbol is not None}
+        others = [row for symbol, row in sorted_out if symbol is None]
+        if len(plain) + len(others) != len(rows):
+            raise AccountDataError("moomoo sent the same holding twice")
+        profiles = self._directory.profiles(plain.keys()) if plain else {}
+        try:
+            return PortfolioSnapshot(
+                as_of=as_of,
+                cash=funds.us_cash,
+                holdings=tuple(
+                    Holding(
+                        symbol=symbol,
+                        # The stricter type: only a confirmed ETF can count as the core.
+                        kind=_kind(profiles.get(symbol)),
+                        quantity=row.qty,
+                        average_cost=_known(row.cost_price),
+                        market_price=_known(row.nominal_price),
+                        sector=_sector(profiles.get(symbol)),
+                        opened_at=_opened(row),
+                    )
+                    for symbol, row in sorted(plain.items())
+                ),
+                other_holdings=tuple(
+                    OtherHolding(
+                        name=row.stock_name or row.code,
+                        code=row.code,
+                        quantity=row.qty,
+                        currency=row.currency,
+                        market_value=row.market_val,
+                    )
+                    for row in others
+                ),
+                reported_total=funds.total_assets,
+            )
+        except ValidationError:
+            raise AccountDataError("moomoo sent an invalid balance or position") from None
+
+
+def _plain_symbol(row: _PositionRow) -> str | None:
+    """The symbol of a long US stock or ETF with a price and a cost. None for the rest."""
+    is_plain = (
+        row.position_side == "LONG"
+        and row.currency == "USD"
+        and row.security_type == "STOCK"
+        and row.code.startswith(_US_PREFIX)
+        and row.qty > 0
+        and row.nominal_price is not None
+        and row.cost_price is not None
+        and row.cost_price_valid
+        and row.cost_price > 0
+    )
+    if not is_plain:
+        return None
+    try:
+        return _SYMBOL.validate_python(row.code.removeprefix(_US_PREFIX))
+    except ValidationError:
+        return None
+
+
+def _kind(profile: SecurityProfile | None) -> AssetKind:
+    """A stock unless it is a known fund, because stocks have the stricter rules."""
+    return AssetKind.STOCK if profile is None or profile.kind is None else profile.kind
+
+
+def _sector(profile: SecurityProfile | None) -> str | None:
+    return None if profile is None else profile.sector
+
+
+def _known(amount: Decimal | None) -> Decimal:
+    if amount is None:  # pragma: no cover - `_plain_symbol` has checked it
+        raise AccountDataError("moomoo left out a price")
+    return amount
+
+
+def _opened(row: _PositionRow) -> datetime | None:
+    return None if not row.open_time else datetime.fromtimestamp(row.open_time, UTC)

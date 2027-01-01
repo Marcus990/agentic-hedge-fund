@@ -39,12 +39,26 @@ class Holding(DomainModel):
         return self.quantity * self.market_price
 
 
+class OtherHolding(DomainModel):
+    """Something in a real account that the rules cannot judge, such as a Canadian stock."""
+
+    name: NonEmptyStr
+    code: NonEmptyStr
+    quantity: Annotated[Decimal, Field(allow_inf_nan=False)]
+    currency: NonEmptyStr
+    market_value: Annotated[Decimal, Field(allow_inf_nan=False)] | None = None
+    """In `currency`. It is never converted here."""
+
+
 class PortfolioSnapshot(DomainModel):
     """Account state at one moment, in US dollars."""
 
     as_of: UtcDatetime
     cash: Money
     holdings: tuple[Holding, ...] = ()
+    other_holdings: tuple[OtherHolding, ...] = ()
+    reported_total: Annotated[Decimal, Field(allow_inf_nan=False)] | None = None
+    """The broker's own total in US dollars, which also counts the other holdings."""
 
     @model_validator(mode="after")
     def _symbols_are_unique(self) -> Self:
@@ -55,6 +69,7 @@ class PortfolioSnapshot(DomainModel):
 
     @property
     def total_value(self) -> Decimal:
+        """Only what the rules can judge, which is never more than the whole account."""
         return self.cash + sum((h.market_value for h in self.holdings), Decimal(0))
 
 
