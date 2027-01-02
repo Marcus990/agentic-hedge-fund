@@ -12,6 +12,7 @@ import httpx
 
 from agent_desk import FixedClock
 from hedgefund.agents.fake import FakeLanguageModel, RecordedRequest, Reply
+from hedgefund.agents.selection import DECIDERS, ROLES
 from hedgefund.collectors.economy import EconomySource
 from hedgefund.collectors.finra import FinraShortInterest
 from hedgefund.collectors.house import HouseReports
@@ -246,7 +247,9 @@ class DailyHarness:
                 clock,
                 desks=self.desks_at(after),
                 sources=sources,
-                team=Team(self.analysts, self.deciders),
+                team=Team(
+                    {role: self.deciders if role in DECIDERS else self.analysts for role in ROLES}
+                ),
                 plan=self.plan,
             ).run()
 

@@ -14,6 +14,7 @@ from cryptography.hazmat.primitives.asymmetric.utils import decode_dss_signature
 from cryptography.hazmat.primitives.hashes import SHA256
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 
+from hedgefund.agents.selection import ModelDefaults
 from hedgefund.api.dependencies import AccountDesk, Dependencies
 from hedgefund.api.readers import AgentRecord, Results, TrackRecord
 from hedgefund.approvals.closing import SilentPosition
@@ -311,6 +312,7 @@ class Backend:
     def __call__(self) -> Iterator[Dependencies]:
         with closing(connect(self.path)) as connection:
             yield Dependencies(
+                model_defaults=ModelDefaults("research", "decision"),
                 connection=connection,
                 clock=self.clock,
                 tickets=self.tickets,

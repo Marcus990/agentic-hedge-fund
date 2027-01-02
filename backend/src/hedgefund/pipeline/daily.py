@@ -16,6 +16,7 @@ from hedgefund.agents.manager import Candidate, Decision, run_manager
 from hedgefund.agents.model import LanguageModel
 from hedgefund.agents.monitor import run_monitor
 from hedgefund.agents.roles import ANALYSTS, MONITOR
+from hedgefund.agents.selection import ROLES, ModelDefaults
 from hedgefund.agents.session import Accepted, AgentSession, Outcome, Rejected
 from hedgefund.agents.skeptic import run_skeptic
 from hedgefund.broker.base import AccountDataError
@@ -23,6 +24,7 @@ from hedgefund.broker.moomoo_session import NotConnectedError
 from hedgefund.clock import Clock
 from hedgefund.collectors.sec.companies import Company, CompanyDirectory
 from hedgefund.config import Settings
+from hedgefund.db.agent_models import AgentModels
 from hedgefund.db.daily_runs import DailyRun, DailyRunRepository
 from hedgefund.db.prices import PriceSummary
 from hedgefund.domain.accounts import AccountMode
@@ -30,7 +32,7 @@ from hedgefund.domain.checkups import Subject
 from hedgefund.domain.influence import Influence, Level
 from hedgefund.domain.portfolio import PortfolioSnapshot
 from hedgefund.domain.records import RejectionReason, ResearchRun, RunPurpose
-from hedgefund.domain.research import Fact, Pitch
+from hedgefund.domain.research import AgentRole, Fact, Pitch
 from hedgefund.pipeline.collection import CollectionPlan, Collector, Trends
 from hedgefund.pipeline.desks import Desks
 from hedgefund.pipeline.models import ModelShelf
@@ -64,14 +66,16 @@ class EmptyAccountError(RuntimeError):
 class Team:
     """The models behind the agents."""
 
-    analysts: LanguageModel
-    deciders: LanguageModel
-    """For the skeptic and the portfolio manager."""
+    models: Mapping[AgentRole, LanguageModel]
 
 
 def open_team(connection: sqlite3.Connection, settings: Settings, clock: Clock) -> Team:
     shelf = ModelShelf(connection, settings, clock)
-    return Team(shelf.open(settings.research_model), shelf.open(settings.decision_model))
+    defaults = ModelDefaults(settings.research_model, settings.decision_model)
+    choices = AgentModels(connection).current()
+    names = {role: defaults.resolve(choices, role) for role in ROLES}
+    opened = {name: shelf.open(name) for name in set(names.values())}
+    return Team({role: opened[name] for role, name in names.items()})
 
 
 class DailyWork:
@@ -206,7 +210,7 @@ class DailyWork:
         now = self._clock.now()
         run = ResearchRun(started_at=now, cutoff=now, purpose=RunPurpose.CHECKUP)
         self._desks.research.add_run(run)
-        session = self._session(self._team.analysts)
+        session = self._session(self._team.models[AgentRole.POSITION_MONITOR])
         due = [item for item in held if self._is_due(item.symbol, facts[item.symbol], now)]
         outcomes = [run_monitor(session, run, item, facts[item.symbol]) for item in due]
         quiet = len(held) - len(due)
@@ -277,9 +281,14 @@ class DailyWork:
         facts: Mapping[str, tuple[Fact, ...]],
         influence: Influence,
     ) -> Finished[None]:
-        session = self._session(self._team.analysts)
         outcomes = [
-            run_analyst(session, role, run, company.symbol, influence.usable(facts[company.symbol]))
+            run_analyst(
+                self._session(self._team.models[role.agent]),
+                role,
+                run,
+                company.symbol,
+                influence.usable(facts[company.symbol]),
+            )
             for company in chosen
             for role in ANALYSTS
             if influence.of_agent(role.agent) is not Level.OFF
@@ -289,7 +298,7 @@ class DailyWork:
     def _challenge(
         self, run: ResearchRun, chosen: Sequence[Company], facts: Mapping[str, tuple[Fact, ...]]
     ) -> Finished[None]:
-        session = self._session(self._team.deciders)
+        session = self._session(self._team.models[AgentRole.SKEPTIC])
         outcomes = [
             run_skeptic(session, run, company.symbol, facts[company.symbol]) for company in chosen
         ]
@@ -310,7 +319,7 @@ class DailyWork:
         """
         desk, portfolio = next(item for item in accounts.items() if _is_practice(item[0]))
         decision = run_manager(
-            self._session(self._team.deciders),
+            self._session(self._team.models[AgentRole.PORTFOLIO_MANAGER]),
             run,
             [Candidate(company.symbol, company.name) for company in chosen],
             [fact for found in facts.values() for fact in found],

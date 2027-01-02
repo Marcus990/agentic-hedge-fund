@@ -100,6 +100,13 @@ export const AgentActivity = z.object({
 });
 export type AgentActivity = z.infer<typeof AgentActivity>;
 
+export const AgentModelView = z.object({
+  agent: AgentRole,
+  model: z.string(),
+  custom: z.boolean(),
+});
+export type AgentModelView = z.infer<typeof AgentModelView>;
+
 export const Results = z.object({
   finished_ideas: z.int(),
   unscored_ideas: z.int(),
@@ -429,6 +436,19 @@ export const LiveTradingView = z.object({
   allowed_by_broker: z.boolean(),
 });
 export type LiveTradingView = z.infer<typeof LiveTradingView>;
+
+export const ModelChoice = z.object({
+  agent: z.union([AgentRole, z.null()]),
+  model: z.union([z.string(), z.null()]),
+});
+export type ModelChoice = z.infer<typeof ModelChoice>;
+
+export const ModelsView = z.object({
+  options: z.array(z.string()),
+  default: z.union([z.string(), z.null()]),
+  agents: z.array(AgentModelView),
+});
+export type ModelsView = z.infer<typeof ModelsView>;
 
 export const OrderChallengeView = z.object({
   purpose: z.string(),
