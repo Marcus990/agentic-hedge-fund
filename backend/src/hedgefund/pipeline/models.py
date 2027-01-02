@@ -1,4 +1,4 @@
-"""Opens any model by name: Claude, or one that the owner added to the model file.
+"""Opens any model by name: Claude, Codex or a model from the owner's catalog.
 
 A Claude name uses an API key. With `plan:` before it, the owner's Claude plan is used.
 """
@@ -13,6 +13,8 @@ import httpx
 from hedgefund.agents.anthropic_model import AnthropicModel, ModelProfile, create_client
 from hedgefund.agents.catalog import load_catalog
 from hedgefund.agents.chat_model import ChatModel
+from hedgefund.agents.codex_model import NAME as CODEX_NAME
+from hedgefund.agents.codex_model import CodexModel
 from hedgefund.agents.model import LanguageModel, ModelSetupError
 from hedgefund.agents.patience import PatientModel
 from hedgefund.agents.plan_model import PREFIX, PlanModel
@@ -29,9 +31,12 @@ class ModelShelf:
         self._settings = settings
         self._others = load_catalog(settings.models_file)
         self._plan = {f"{PREFIX}{name}": NO_CHARGE for name in ANTHROPIC_PRICES.prices}
+        self._plan[CODEX_NAME] = NO_CHARGE
         clashes = sorted(self._others.keys() & (ANTHROPIC_PRICES.prices.keys() | self._plan.keys()))
         if clashes:
-            raise ModelSetupError(f"the model file reuses a Claude name: {', '.join(clashes)}")
+            raise ModelSetupError(
+                f"the model file reuses a built-in model name: {', '.join(clashes)}"
+            )
         prices = {
             **ANTHROPIC_PRICES.prices,
             **self._plan,
@@ -50,6 +55,14 @@ class ModelShelf:
     def open(self, name: str) -> LanguageModel:
         if name in ANTHROPIC_PRICES.prices:
             return PatientModel(AnthropicModel(self._claude, self._guard, ModelProfile(name)))
+        if name == CODEX_NAME:
+            return PatientModel(
+                CodexModel(
+                    self._guard,
+                    command=self._settings.codex_command,
+                    timeout=self._settings.model_timeout_seconds,
+                )
+            )
         if name in self._plan:
             command, timeout = self._settings.claude_command, self._settings.model_timeout_seconds
             return PatientModel(PlanModel(self._guard, name=name, command=command, timeout=timeout))

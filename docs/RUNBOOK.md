@@ -171,6 +171,17 @@ has no more to give. The budget counts them as free. This is only for your own u
 people ever use the app, [Anthropic's terms](https://code.claude.com/docs/en/legal-and-compliance)
 ask for an API key.
 
+### Test with Codex on this Mac
+
+Check that `codex login status` reports a ChatGPT sign-in. Set both
+`HEDGEFUND_RESEARCH_MODEL` and `HEDGEFUND_DECISION_MODEL` to `codex:gpt-6.3-astra`
+in the private backend environment file. For scheduled runs set `HEDGEFUND_CODEX_COMMAND`
+to the full path from `which codex`. Check that path again after moving the app.
+
+Research shares your Codex allowance. The fund tracks tokens and records zero API
+cost for this mode. A failed sign-in or exhausted plan stops the run. There is no
+fallback to another provider. Restore the two previous model names to switch back.
+
 ### Compare models
 
 ```bash
