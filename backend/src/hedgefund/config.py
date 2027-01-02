@@ -44,6 +44,7 @@ class Settings(BaseSettings):
 
     research_model: str = "claude-sonnet-5-6"
     decision_model: str = "claude-opus-5-6"
+    codex_command: str = "codex"
     claude_command: str = "claude"
     """Runs models on the owner's Claude plan, whose names begin with `plan:`."""
     model_timeout_seconds: float = Field(default=300, gt=0)

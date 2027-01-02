@@ -273,7 +273,7 @@ def test_a_team_can_run_without_claude(
     [
         ("mine", "HEDGEFUND_MODEL_API_KEYS has no key named 'vendor'"),
         ("other", "unknown model 'other'"),
-        ("claude-opus-5-6", "reuses a Claude name"),
+        ("claude-opus-5-6", "reuses a built-in model name"),
     ],
 )
 def test_setup_problems_are_named(
