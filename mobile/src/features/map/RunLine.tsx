@@ -21,9 +21,16 @@ export function RunLine({ team }: { team: TeamActivity }) {
 
 function words({ outcome, started_at: startedAt, current_step: step }: TeamActivity): string {
   if (outcome === null || startedAt === null) return 'The team has not run yet';
-  if (outcome === 'running') return step === null ? 'Live' : `Live · ${step}`;
+  if (outcome === 'running') return step === null ? 'Live' : `Live · ${STEPS[step] ?? step}`;
   return `Last run · ${dateTime(startedAt)}`;
 }
+
+/** Steps that the Mac names after an agent, in the words of the map. */
+const STEPS: Record<string, string> = {
+  analysts: 'research desks',
+  skeptic: 'short desk',
+  'check-ups': 'monitoring',
+};
 
 const styles = StyleSheet.create({
   line: { flexDirection: 'row', alignItems: 'center', gap: space.sm },

@@ -1,4 +1,4 @@
-import type { TeamActivity } from '@/api';
+import type { AgentRole, TeamActivity } from '@/api';
 import { team } from '@/testing/fixtures';
 
 import { layOut } from '../layout';
@@ -39,45 +39,31 @@ test('lines run from the edge of one box to the edge of the next', () => {
 });
 
 test('no line runs behind a box that it does not belong to', () => {
-  const everyone = [
-    'filings',
-    'catalyst',
-    'regulatory',
-    'trend_scout',
-    'creator_crowd',
-    'position_monitor',
-  ] as const;
-  const names = [
-    'massive',
-    'economy',
-    'jobs',
-    'valuation',
-    'news',
-    'alpha_vantage',
-    'planned_sales',
-    'congress',
-    'big_funds',
-    'contracts',
-    'trials',
-    'recalls',
-    'apple_charts',
-    'steam',
-  ];
+  const reads: Partial<Record<AgentRole, readonly string[]>> = {
+    fundamentals: ['massive', 'economy', 'jobs', 'valuation', 'sec'],
+    filings: ['sec', 'planned_sales', 'congress', 'big_funds'],
+    catalyst: ['sec', 'news', 'alpha_vantage'],
+    regulatory: ['contracts', 'trials', 'recalls', 'sec'],
+    trend_scout: ['apple_charts', 'steam', 'wikipedia'],
+    creator_crowd: ['creator'],
+    position_monitor: ['sec', 'news', 'massive', 'recalls'],
+  };
+  const names = [...new Set(Object.values(reads).flat()), 'finra', 'moomoo'];
+  const desks = Object.entries(reads).map(([agent, sources]) => ({
+    ...team.agents[0]!,
+    agent: agent as AgentRole,
+    reads: sources.map((source) => ({ source, facts: 1 })),
+  }));
   const { nodes, edges, box } = layOut(
     {
       ...team,
-      sources: [
-        ...team.sources,
-        ...[...names, 'wikipedia', 'creator'].map((source) => ({
-          source,
-          state: 'done' as const,
-          steps: [],
-        })),
-      ],
-      agents: [...team.agents, ...everyone.map((agent) => ({ ...team.agents[0]!, agent }))],
+      sources: names.map((source) => ({ source, state: 'done' as const, steps: [] })),
+      agents: [...desks, ...team.agents.slice(1)],
     },
     WIDTH,
   );
+  expect(edges.map(({ id }) => id)).toContain('source:recalls>agent:regulatory');
+  expect(edges.map(({ id }) => id)).not.toContain('source:recalls>agent:position_monitor');
   for (const { id, points } of edges.filter((edge) => edge.id.startsWith('source:'))) {
     for (const node of nodes.filter((item) => !id.split('>').includes(item.id))) {
       const isHit = points.some(
