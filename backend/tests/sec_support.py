@@ -64,3 +64,20 @@ def accession(number: int) -> str:
 def listing_page(*names: str) -> dict[str, object]:
     items = [{"name": name, "type": "file", "size": "1 KB"} for name in names]
     return {"directory": {"item": items, "name": "daily-index/2026/QTR1/", "parent-dir": "../"}}
+
+
+def submission_url(number: int) -> str:
+    return f"https://www.sec.gov/Archives/edgar/data/{ACME.cik}/{accession(number)}.txt"
+
+
+def submission(*documents: str) -> str:
+    """The full text file of one filing."""
+    header = "<SEC-DOCUMENT>sample.txt : 20260105\n<SEC-HEADER>sample\n</SEC-HEADER>\n"
+    return header + "\n".join(documents) + "\n</SEC-DOCUMENT>\n"
+
+
+def document(kind: str, body: str, *, name: str = "sample.htm") -> str:
+    return (
+        f"<DOCUMENT>\n<TYPE>{kind}\n<SEQUENCE>1\n<FILENAME>{name}\n<DESCRIPTION>Sample\n"
+        f"<TEXT>\n{body}\n</TEXT>\n</DOCUMENT>"
+    )

@@ -35,10 +35,13 @@ from sec_support import (
     ACME,
     FakeEdgar,
     accession,
+    document,
     edgar_client,
     index_page,
     index_row,
     listing_page,
+    submission,
+    submission_url,
 )
 
 FRIDAY = date(2026, 1, 2)
@@ -123,6 +126,9 @@ def edgar_pages() -> dict[str, object]:
         company_facts_url(ACME): {"cik": ACME.cik, "facts": {"us-gaap": figures}},
         submissions_url(ACME.cik): company,
         LISTING_URL: listing_page(f"master.{FRIDAY:%Y%m%d}.idx"),
+        submission_url(1): submission(
+            document("8-K", "<p>Item 1.01 Agreement</p><p>Acme signed a supply deal.</p>")
+        ),
         index_url(FRIDAY): index_page(index_row("8-K", 1, filed="20260102")),
     }
 

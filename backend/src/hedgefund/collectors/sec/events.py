@@ -8,6 +8,7 @@ from typing import Protocol
 
 from pydantic import BaseModel
 
+from hedgefund.collectors.sec.announcements import read_announcement
 from hedgefund.collectors.sec.client import (
     DATA,
     SOURCE,
@@ -83,7 +84,7 @@ def submissions_url(cik: int) -> str:
 
 
 def read_event(client: SecClient, filing: Filing, retrieved_at: datetime) -> tuple[Fact, ...]:
-    """One fact per 8-K item code.
+    """One fact per 8-K item code, and one per passage of the announcement.
 
     The codes come from the submissions file, because the filing itself gives only titles.
     """
@@ -98,14 +99,18 @@ def read_event(client: SecClient, filing: Filing, retrieved_at: datetime) -> tup
     codes = [code.strip() for code in items[filing.accession_number].split(",")]
     if not all(_ITEM_CODE.fullmatch(code) for code in codes):
         raise SecFormatError(f"{filing.accession_number} has missing or malformed item codes")
+    items_reported = {
+        f"sec.8k.item_{code}": f"{filing.form} item {code}: "
+        f"{ITEM_TITLES.get(code, 'title not known')}"
+        for code in codes
+    }
+    passages = {
+        f"sec.8k.text.{passage.section}.{passage.number}": passage.text
+        for passage in read_announcement(client.get_text(document_url(filing)))
+    }
     return tuple(
-        _fact(
-            filing,
-            retrieved_at,
-            metric=f"sec.8k.item_{code}",
-            text=f"{filing.form} item {code}: {ITEM_TITLES.get(code, 'title not known')}",
-        )
-        for code in dict.fromkeys(codes)
+        _fact(filing, retrieved_at, metric=metric, text=text)
+        for metric, text in (items_reported | passages).items()
     )
 
 

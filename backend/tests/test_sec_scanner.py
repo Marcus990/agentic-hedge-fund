@@ -17,10 +17,13 @@ from sec_support import (
     ACME,
     FakeEdgar,
     accession,
+    document,
     edgar_client,
     index_page,
     index_row,
     listing_page,
+    submission,
+    submission_url,
 )
 
 FRIDAY, MONDAY, TUESDAY = date(2026, 1, 2), date(2026, 1, 5), date(2026, 1, 6)
@@ -35,10 +38,15 @@ class FixedClock:
 
 
 class Harness:
-    """A scanner over a fake EDGAR that lists Monday's index only, unless changed."""
+    """A scanner over a fake EDGAR, unless changed.
+
+    It lists Monday's index only, and its announcements say nothing beyond their items.
+    """
 
     def __init__(self, database: sqlite3.Connection, pages: Mapping[str, object]) -> None:
-        self.edgar = FakeEdgar({LISTING_URL: listing_page("master.20260105.idx"), **pages})
+        silent = {submission_url(number): submission(document("8-K", "")) for number in (1, 2, 3)}
+        listing = {LISTING_URL: listing_page("master.20260105.idx")}
+        self.edgar = FakeEdgar({**listing, **silent, **pages})
         self.filings = FilingRepository(database)
         self.facts = FactRepository(database)
 
@@ -154,6 +162,44 @@ def test_unknown_item_code_is_kept(database: sqlite3.Connection) -> None:
     harness.discover()
     harness.process()
     assert harness.texts() == {"8-K/A item 1.99: title not known"}
+
+
+def test_the_words_of_an_announcement_become_facts(database: sqlite3.Connection) -> None:
+    form = document("8-K", "<p>Item 1.01 A Material Agreement</p><p>Acme sold its mill.</p>")
+    release = document("EX-99.1", "<p>Acme sells its mill for $5 million</p>")
+    harness = Harness(
+        database,
+        {
+            index_url(MONDAY): index_page(index_row("8-K", 1)),
+            submissions_url(ACME.cik): submissions({1: "1.01"}),
+            submission_url(1): submission(form, release),
+        },
+    )
+    harness.discover()
+    assert harness.process() == Processing(1, ())
+    found = harness.facts.for_symbol("ACME", known_by=NOW)
+    assert {fact.metric: fact.text for fact in found} == {
+        "sec.8k.item_1.01": "8-K item 1.01: Entry into a Material Definitive Agreement",
+        "sec.8k.text.item_1.01.1": "A Material Agreement\nAcme sold its mill.",
+        "sec.8k.text.ex-99.1.1": "Acme sells its mill for $5 million",
+    }
+    assert {fact.source_url for fact in found} == {submission_url(1)}
+
+
+def test_an_announcement_without_documents_is_tried_again(database: sqlite3.Connection) -> None:
+    harness = Harness(
+        database,
+        {
+            index_url(MONDAY): index_page(index_row("8-K", 1)),
+            submissions_url(ACME.cik): submissions({1: "8.01"}),
+            submission_url(1): "Service temporarily unavailable",
+        },
+    )
+    harness.discover()
+    assert len(harness.process().failed) == 1
+    assert harness.texts() == set()
+    harness.edgar.pages[submission_url(1)] = submission(document("8-K", ""))
+    assert harness.process() == Processing(1, ())
 
 
 @pytest.mark.parametrize(
