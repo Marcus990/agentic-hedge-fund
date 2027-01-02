@@ -1,12 +1,11 @@
 import type { ActivityState, TeamActivity } from '@/api';
 
+import { BROKER, linksOf, MONITOR, statesOf, type Link, type NodeId } from './graph';
+
 export interface Point {
   x: number;
   y: number;
 }
-
-/** What a box on the map stands for. */
-export type NodeId = `source:${string}` | `agent:${string}` | 'rules' | 'you';
 
 export interface MapNode {
   id: NodeId;
@@ -15,12 +14,8 @@ export interface MapNode {
   center: Point;
 }
 
-export interface MapEdge {
+export interface MapEdge extends Pick<Link, 'kind' | 'flow'> {
   id: string;
-  /** Data comes from a source. A view is what one agent tells another. */
-  kind: 'data' | 'view';
-  /** `live` moves now, `carried` did in this run, and `quiet` carried nothing. */
-  flow: 'live' | 'carried' | 'quiet';
   points: readonly Point[];
 }
 
@@ -39,12 +34,10 @@ const COLUMNS = 3;
 /** Enough for a curve to look smooth at this size. */
 const STEPS = 16;
 
-const MONITOR = 'position_monitor';
-const BROKER = 'moomoo';
-
 /** Rows from the top, chosen so that few lines cross and none runs behind a box. */
-const SOURCE_ORDER = [
+export const SOURCE_ORDER = [
   'finra',
+  'flows',
   'signals',
   'massive',
   'analysts',
@@ -90,67 +83,38 @@ export function layOut(team: TeamActivity, width: number): TeamMap {
     const place = places.agents.get(agent.agent);
     return place === undefined ? [] : [{ ...agent, center: at(place.column, place.row) }];
   });
-  const manager = agents.find(({ agent }) => agent === 'portfolio_manager');
-  const hasIdeas = (manager?.accepted ?? 0) > 0;
-  const isSizing = team.current_step === 'tickets';
-  const outcomeOf = (isDone: boolean): ActivityState =>
-    isSizing ? 'working' : isDone ? 'done' : 'idle';
-
+  const states = statesOf(team);
+  const nodeAt = (id: NodeId, center: Point) => ({ id, state: states.get(id) ?? 'idle', center });
   const nodes: MapNode[] = [
-    ...sources.map(({ source, state }, row) => ({
-      id: `source:${source}` as const,
-      state,
-      center: at(0, source === BROKER ? places.broker : row),
-    })),
-    ...agents.map(({ agent, state, center }) => ({ id: `agent:${agent}` as const, state, center })),
-    { id: 'rules', state: outcomeOf(hasIdeas), center: at(2, places.rules) },
-    { id: 'you', state: hasIdeas && !isSizing ? 'done' : 'idle', center: at(2, places.you) },
+    ...sources.map(({ source }, row) =>
+      nodeAt(`source:${source}`, at(0, source === BROKER ? places.broker : row)),
+    ),
+    ...agents.map(({ agent, center }) => nodeAt(`agent:${agent}`, center)),
+    nodeAt('rules', at(2, places.rules)),
+    nodeAt('you', at(2, places.you)),
   ];
-  const find = (id: NodeId) => nodes.find((node) => node.id === id);
-
-  const edges: MapEdge[] = [];
-  const connect = (from: NodeId, to: NodeId, kind: MapEdge['kind'], flow: MapEdge['flow']) => {
-    const [start, end] = [find(from), find(to)];
-    if (start === undefined || end === undefined) return;
-    const points = curve(start.center, end.center, box);
-    edges.push({ id: `${from}>${to}`, kind, flow, points });
-  };
-
-  const readByAnalysts = new Set(
-    agents
-      .filter(({ agent, hears }) => agent !== MONITOR && hears.length === 0)
-      .flatMap(({ reads }) => reads.map(nameOf)),
+  const edges = draw(
+    linksOf(team).filter(({ isMinor }) => !isMinor),
+    nodes,
+    box,
   );
-  for (const { agent, state, accepted, reads, hears } of agents) {
-    const isWorking = state === 'working';
-    for (const { source, facts } of reads) {
-      // These two read everything. Only what they read alone gets a line of its own.
-      if ((hears.length > 0 || agent === MONITOR) && readByAnalysts.has(source)) continue;
-      const hasCarried = facts === null ? accepted > 0 : facts > 0;
-      const flow = !hasCarried ? 'quiet' : isWorking ? 'live' : 'carried';
-      connect(`source:${source}`, `agent:${agent}`, 'data', flow);
-    }
-    for (const name of hears) {
-      const hasSpoken = (agents.find((other) => other.agent === name)?.accepted ?? 0) > 0;
-      const hasHeard = state === 'done' || state === 'failed';
-      const flow = !hasSpoken ? 'quiet' : isWorking ? 'live' : hasHeard ? 'carried' : 'quiet';
-      connect(`agent:${name}`, `agent:${agent}`, 'view', flow);
-    }
-  }
-  // It learns from the broker what to check. That is a list of names, not facts.
-  const monitor = agents.find(({ agent }) => agent === 'position_monitor');
-  const isChecking = monitor?.state === 'working';
-  const hasChecked = (monitor?.accepted ?? 0) > 0;
-  const names = isChecking ? 'live' : hasChecked ? 'carried' : 'quiet';
-  connect('source:moomoo', 'agent:position_monitor', 'data', names);
-
-  const last = isSizing ? 'live' : hasIdeas ? 'carried' : 'quiet';
-  connect('agent:portfolio_manager', 'rules', 'view', last);
-  connect('source:moomoo', 'rules', 'data', last);
-  connect('rules', 'you', 'view', last);
 
   const rows = Math.max(sources.length, places.broker + 1, places.you + 1);
   return { height: (rows - 1) * ROW + BOX_HEIGHT, box, nodes, edges };
+}
+
+/** A line for each link between two boxes that are shown. */
+export function draw(
+  links: readonly Pick<Link, 'from' | 'to' | 'kind' | 'flow'>[],
+  nodes: readonly Pick<MapNode, 'id' | 'center'>[],
+  box: TeamMap['box'],
+): MapEdge[] {
+  const centers = new Map<string, Point>(nodes.map(({ id, center }) => [id, center]));
+  return links.flatMap(({ from, to, kind, flow }) => {
+    const [start, end] = [centers.get(from), centers.get(to)];
+    if (start === undefined || end === undefined) return [];
+    return [{ id: `${from}>${to}`, kind, flow, points: curve(start, end, box) }];
+  });
 }
 
 /** The most that one agent was given. The skeptic gets everything, so this is the whole. */

@@ -14,8 +14,8 @@ import {
   Section,
   SessionNotice,
 } from '@/components';
-import { AgentMap } from '@/features/map/AgentMap';
 import { RunLine } from '@/features/map/RunLine';
+import { TeamMap } from '@/features/map/TeamMap';
 import { useTeam } from '@/features/map/use-team';
 import { Unfinished } from '@/features/research/RunStatus';
 import { concern, scoresOf } from '@/features/research/scores';
@@ -39,7 +39,7 @@ export default function AgentsScreen() {
         {({ team, run }) => (
           <>
             <RunLine team={team} />
-            <AgentMap team={team} />
+            <TeamMap team={team} />
             {run !== null && <Report run={run} />}
           </>
         )}

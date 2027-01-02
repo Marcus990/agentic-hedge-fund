@@ -14,7 +14,8 @@ import {
 } from '@/components';
 import { AGENTS } from '@/features/labels';
 import { STATE_WORDS } from '@/features/map/MapBox';
-import { AGENT_LOOKS, sourceLook } from '@/features/map/people';
+import { agentLook, sourceLook } from '@/features/map/people';
+import { Purpose } from '@/features/map/Purpose';
 import { useTeam } from '@/features/map/use-team';
 import { concern } from '@/features/research/scores';
 import { plural } from '@/format';
@@ -25,7 +26,7 @@ export default function AgentScreen() {
   const resource = useTeam();
   return (
     <Screen title={AGENTS[role] ?? role} mode={null}>
-      <AppText tone="muted">{AGENT_LOOKS[role]?.about}</AppText>
+      <Purpose {...agentLook(role)} />
       <ResourceView resource={resource}>
         {({ team, run }) => {
           const agent = team.agents.find((item) => item.agent === role);

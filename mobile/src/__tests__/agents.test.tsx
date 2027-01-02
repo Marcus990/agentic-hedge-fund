@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, userEvent } from '@testing-library/react-native';
+import { act, fireEvent, screen, userEvent, within } from '@testing-library/react-native';
 import { renderRouter } from 'expo-router/testing-library';
 
 import type { TeamActivity } from '@/api';
@@ -38,6 +38,7 @@ test('the map leads to an agent, its data and what it found', async () => {
   await openMap();
   expect(screen.getByText(/^Last run/)).toBeOnTheScreen();
   await press('Fundamental Research, done, 1 answer');
+  await press('See its work');
   expect(await screen.findByText('35 facts')).toBeOnTheScreen();
   expect(screen.getByText('Solid accounts')).toBeOnTheScreen();
   await press(/^SEC/);
@@ -90,8 +91,41 @@ test('a source says who publishes it, what it costs and where to look', async ()
   expect(screen.getByRole('link', { name: 'Open www.sec.gov' })).toBeOnTheScreen();
 });
 
-test('a source made on the Mac has no page to open', async () => {
-  await open(team, '/source/valuation');
-  expect(await screen.findByLabelText(/^Comes from: Your Mac/)).toBeOnTheScreen();
+test('a source without a public page has no link', async () => {
+  await open(team, '/source/creator');
+  expect(await screen.findByLabelText('Comes from: You')).toBeOnTheScreen();
   expect(screen.queryByRole('link')).toBeNull();
+});
+
+test('a tap explains a box and shows its path, and a tap on the path moves on', async () => {
+  await openMap();
+  await press('Fundamental Research, done, 1 answer');
+  expect(await screen.findByText(/how good the business is/)).toBeOnTheScreen();
+  expect(
+    screen.getByText('A share is a piece of a business, so this counts the most.'),
+  ).toBeOnTheScreen();
+  expect(screen.getByRole('button', { name: 'SEC, 35 facts' })).toBeOnTheScreen();
+  expect(screen.getByRole('button', { name: 'Short Desk, 1 answer' })).toBeOnTheScreen();
+
+  const path = screen.getByTestId('path-map');
+  await fireEvent(path, 'layout', {
+    nativeEvent: { layout: { width: 360, height: 176, x: 0, y: 0 } },
+  });
+  expect(within(path).queryByRole('button', { name: /^Short sales/ })).toBeNull();
+  await userEvent.press(within(path).getByRole('button', { name: /^Filing with/ }));
+  expect(await screen.findByLabelText(/^Comes from: The SEC/)).toBeOnTheScreen();
+
+  await press('Close');
+  expect(screen.queryByText(/^Company reports/)).toBeNull();
+});
+
+test.each([
+  ['Risk Management, had nothing to do', 'See your limits'],
+  ['You, had nothing to do', 'See your ideas'],
+])('the end of the map is explained too: %s', async (name, more) => {
+  await openMap();
+  await press(name);
+  expect(await screen.findByRole('button', { name: more })).toBeOnTheScreen();
+  await fireEvent.press(screen.getByTestId('shade', { includeHiddenElements: true }));
+  expect(screen.queryByRole('button', { name: more })).toBeNull();
 });
