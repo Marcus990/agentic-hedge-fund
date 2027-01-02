@@ -27,6 +27,7 @@ from hedgefund.db.daily_runs import DailyRun, DailyRunRepository
 from hedgefund.db.prices import PriceSummary
 from hedgefund.domain.accounts import AccountMode
 from hedgefund.domain.checkups import Subject
+from hedgefund.domain.influence import Influence, Level
 from hedgefund.domain.portfolio import PortfolioSnapshot
 from hedgefund.domain.records import RejectionReason, ResearchRun, RunPurpose
 from hedgefund.domain.research import Fact, Pitch
@@ -131,13 +132,14 @@ class DailyWork:
         ]
         facts = log.require("facts", lambda: collect.file_away(symbols, todays))
 
+        influence = self._desks.influence.current()
         now = self._clock.now()
         run = ResearchRun(started_at=now, cutoff=now)
         self._desks.research.add_run(run)
-        log.require("analysts", lambda: self._study(run, chosen, facts))
+        log.require("analysts", lambda: self._study(run, chosen, facts, influence))
         log.require("skeptic", lambda: self._challenge(run, chosen, facts))
         decision = log.require(
-            "portfolio manager", lambda: self._decide(run, chosen, facts, accounts)
+            "portfolio manager", lambda: self._decide(run, chosen, facts, accounts, influence)
         )
         unsized: frozenset[str] = frozenset()
         if decision.pitches:
@@ -259,13 +261,18 @@ class DailyWork:
         return Finished(None, "; ".join(notes) or "nothing to review")
 
     def _study(
-        self, run: ResearchRun, chosen: Sequence[Company], facts: Mapping[str, tuple[Fact, ...]]
+        self,
+        run: ResearchRun,
+        chosen: Sequence[Company],
+        facts: Mapping[str, tuple[Fact, ...]],
+        influence: Influence,
     ) -> Finished[None]:
         session = self._session(self._team.analysts)
         outcomes = [
-            run_analyst(session, role, run, company.symbol, facts[company.symbol])
+            run_analyst(session, role, run, company.symbol, influence.usable(facts[company.symbol]))
             for company in chosen
             for role in ANALYSTS
+            if influence.of_agent(role.agent) is not Level.OFF
         ]
         return Finished(None, _tally(outcomes))
 
@@ -284,6 +291,7 @@ class DailyWork:
         chosen: Sequence[Company],
         facts: Mapping[str, tuple[Fact, ...]],
         accounts: Accounts,
+        influence: Influence,
     ) -> Finished[Decision]:
         """Choose once, with the first practice account in mind. The rules then judge each.
 
@@ -298,6 +306,7 @@ class DailyWork:
             [fact for found in facts.values() for fact in found],
             portfolio=portfolio,
             limits=desk.preferences.limits,
+            influence=influence,
         )
         lost = [attempt for attempt in decision.rejected if attempt.symbol is None]
         if lost:

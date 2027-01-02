@@ -176,6 +176,15 @@ export function createClient(fetch: Fetch, connection: Connection) {
         response: schema.PreferencesContentOutput,
       }),
 
+    influence: () => call({ method: 'GET', path: '/v1/influence', response: schema.InfluenceView }),
+    changeInfluence: (levels: schema.InfluenceChange) =>
+      call({
+        method: 'PUT',
+        path: '/v1/influence',
+        body: levels,
+        response: schema.InfluenceView,
+      }),
+
     today: (accountId: string) =>
       call({ method: 'GET', path: inAccount('/v1/today', accountId), response: schema.TodayView }),
     latestRun: () => call({ method: 'GET', path: '/v1/runs/latest', response: schema.RunReport }),

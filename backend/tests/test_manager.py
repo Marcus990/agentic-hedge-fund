@@ -10,9 +10,10 @@ from agent_factories import make_evidence, make_fact, make_memo, make_scorecard
 from hedgefund.agents.fake import Reply
 from hedgefund.agents.manager import Candidate, Decision, run_manager
 from hedgefund.agents.model import RefusedError
+from hedgefund.domain.influence import Influence, Level
 from hedgefund.domain.portfolio import AssetKind, Holding, PortfolioSnapshot, RiskLimits
 from hedgefund.domain.records import RejectionReason
-from hedgefund.domain.research import Direction
+from hedgefund.domain.research import AgentRole, Direction
 
 SYMBOLS = ("ACME", "BETA", "CORP", "DELTA")
 
@@ -49,6 +50,7 @@ def decide(
         "facts": [make_fact(now, id=symbol, symbol=symbol) for symbol in SYMBOLS],
         "portfolio": PortfolioSnapshot(as_of=now, cash=Decimal(123456), holdings=(holding,)),
         "limits": RiskLimits(),
+        "influence": Influence(),
     }
     return run_manager(desk.session(reply, correction or reply), desk.run, **(values | changes))
 
@@ -204,3 +206,37 @@ def test_model_failure_gives_no_pitches(desk: Desk, now: datetime) -> None:
     assert decision.pitches == ()
     assert decision.rejected[0].reason is RejectionReason.REFUSED
     assert decision.rejected[0].symbol is None
+
+
+class TestInfluence:
+    def doubt(self, desk: Desk, now: datetime, agent: AgentRole = AgentRole.CATALYST) -> None:
+        against = make_evidence(fact_ids=("ACME",), numbers=(), direction=Direction.OPPOSES)
+        card = make_scorecard(now, agent=agent, score=1, evidence=(against,))
+        desk.research.add_scorecard(desk.run.id, card)
+
+    def seen(self, desk: Desk) -> dict[str, Any]:
+        [request] = desk.model.requests
+        candidates: Any = request.data["candidates"]
+        return {item["symbol"]: item for item in candidates}
+
+    def test_the_manager_sees_how_much_each_analyst_counts(self, desk: Desk, now: datetime) -> None:
+        self.doubt(desk, now)
+        decide(
+            desk, now, {"ideas": []}, influence=Influence(agents={AgentRole.CATALYST: Level.LOW})
+        )
+        acme = self.seen(desk)["ACME"]
+        assert acme["team_score"] == Decimal("3.25")
+        shares = {card["agent"]: card["influence"] for card in acme["scorecards"]}
+        assert shares == {"fundamentals": Decimal("0.75"), "catalyst": Decimal("0.25")}
+
+    def test_a_company_the_team_leans_against_is_left_out(self, desk: Desk, now: datetime) -> None:
+        self.doubt(desk, now)
+        decision = decide(desk, now, {"ideas": [idea()]})
+        assert decision.pitches == ()
+        assert decision.rejected[-1].problems == ("ACME was not a candidate",)
+
+    def test_nobody_is_asked_when_no_company_is_left(self, desk: Desk, now: datetime) -> None:
+        self.doubt(desk, now)
+        only = [Candidate("ACME", "ACME Inc")]
+        assert decide(desk, now, {"ideas": []}, candidates=only) == Decision()
+        assert desk.model.requests == []

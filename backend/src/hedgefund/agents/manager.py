@@ -10,13 +10,15 @@ from hedgefund.agents.drafts import DecisionDraft, IdeaDraft
 from hedgefund.agents.prompts import Prompt
 from hedgefund.agents.session import AgentSession, Assignment, Rejected
 from hedgefund.agents.verification import verify_pitch
+from hedgefund.domain.influence import NEUTRAL_SCORE, Influence
 from hedgefund.domain.portfolio import PortfolioSnapshot, RiskLimits
 from hedgefund.domain.records import RejectedAttempt, RejectionReason, ResearchRun
 from hedgefund.domain.research import AgentRole, Evidence, Fact, Pitch, Scorecard, SkepticMemo
 
-PROMPT = Prompt(("portfolio_manager.v1", "pitch_evidence.v1"))
+PROMPT = Prompt(("portfolio_manager.v2", "pitch_evidence.v1"))
 REVIEW_AFTER = timedelta(days=90)
 _WEIGHT_PLACES = Decimal("0.0001")
+_SHARE_PLACES = Decimal("0.01")
 
 
 @dataclass(frozen=True)
@@ -40,6 +42,8 @@ class _Case:
     candidate: Candidate
     scorecards: tuple[Scorecard, ...]
     memo: SkepticMemo
+    shares: Mapping[AgentRole, Decimal]
+    team_score: Decimal
 
     @property
     def evidence(self) -> Mapping[str, Evidence]:
@@ -52,10 +56,17 @@ class _Case:
 
     def describe(self) -> dict[str, object]:
         hidden = {"id", "created_at", "symbol"}
-        views = [card.model_dump(exclude=hidden | {"evidence"}) for card in self.scorecards]
+        views = [
+            {
+                **card.model_dump(exclude=hidden | {"evidence"}),
+                "influence": self.shares[card.agent].quantize(_SHARE_PLACES),
+            }
+            for card in self.scorecards
+        ]
         return {
             "symbol": self.candidate.symbol,
             "company_name": self.candidate.company_name,
+            "team_score": self.team_score,
             "scorecards": views,
             "evidence": [
                 {"ref": ref, **item.model_dump(exclude={"fact_ids"})}
@@ -84,17 +95,21 @@ def run_manager(
     *,
     portfolio: PortfolioSnapshot,
     limits: RiskLimits,
+    influence: Influence,
 ) -> Decision:
     """Turn stored research into verified pitches.
 
     A candidate needs a scorecard and a skeptic memo, because the manager must
-    answer the skeptic. Each idea is checked alone, so one bad idea does not
+    answer the skeptic. One that the team leans against, by the owner's own weights, is
+    left out. Each idea is checked alone, so one bad idea does not
     discard the others. Only the bad ones are sent back, once, to be corrected.
     """
-    cases = {case.candidate.symbol: case for case in _cases(session, run, candidates)}
+    known = {fact.id: fact for fact in facts}
+    cases = {
+        case.candidate.symbol: case for case in _cases(session, run, candidates, known, influence)
+    }
     if not cases or portfolio.total_value <= 0:
         return Decision()
-    known = {fact.id: fact for fact in facts}
     task = Assignment(run, AgentRole.PORTFOLIO_MANAGER, PROMPT)
     data = {
         "as_of": run.cutoff,
@@ -160,13 +175,18 @@ def run_manager(
 
 
 def _cases(
-    session: AgentSession, run: ResearchRun, candidates: Iterable[Candidate]
+    session: AgentSession,
+    run: ResearchRun,
+    candidates: Iterable[Candidate],
+    facts: Mapping[str, Fact],
+    influence: Influence,
 ) -> Iterable[_Case]:
     for candidate in candidates:
         scorecards = session.research.scorecards(run.id, candidate.symbol)
         memo = session.research.memo(run.id, candidate.symbol)
-        if scorecards and memo is not None:
-            yield _Case(candidate, scorecards, memo)
+        score = influence.team_score(scorecards, facts)
+        if score is not None and score >= NEUTRAL_SCORE and memo is not None:
+            yield _Case(candidate, scorecards, memo, influence.weigh(scorecards, facts), score)
 
 
 def _describe_portfolio(portfolio: PortfolioSnapshot) -> dict[str, object]:

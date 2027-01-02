@@ -60,6 +60,9 @@ const CALLS: Record<keyof ApiClient, (client: ApiClient) => Promise<unknown>> = 
   closePosition: (c) => c.closePosition(ID, 'ACME', '0', ANSWER),
   prepareSale: (c) => c.prepareSale(ID, 'ACME', 4),
   preferences: (c) => c.preferences(),
+  influence: (c) => c.influence(),
+  changeInfluence: (c) =>
+    c.changeInfluence({ agents: [{ name: 'catalyst', level: 'low' }], sources: [] }),
   challengePreferences: (c) => c.challengePreferences(PREFERENCES),
   changePreferences: (c) => c.changePreferences(PREFERENCES, null),
   today: (c) => c.today(ID),

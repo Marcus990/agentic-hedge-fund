@@ -231,6 +231,19 @@ export const DeviceView = z.object({
 });
 export type DeviceView = z.infer<typeof DeviceView>;
 
+export const Level = z.enum(['off', 'low', 'normal', 'high']);
+export type Level = z.infer<typeof Level>;
+
+export const DialView = z.object({
+  name: z.string(),
+  level: Level,
+  default: Level,
+  why: z.string(),
+  study: z.union([z.string(), z.null()]),
+  can_turn_off: z.boolean(),
+});
+export type DialView = z.infer<typeof DialView>;
+
 export const FieldProblem = z.object({ field: z.string(), problem: z.string() });
 export type FieldProblem = z.infer<typeof FieldProblem>;
 
@@ -330,6 +343,18 @@ export const Idea = z.object({
   blocked_because: z.array(z.string()),
 });
 export type Idea = z.infer<typeof Idea>;
+
+export const LevelChoice = z.object({ name: z.string(), level: Level });
+export type LevelChoice = z.infer<typeof LevelChoice>;
+
+export const InfluenceChange = z.object({
+  agents: z.array(LevelChoice),
+  sources: z.array(LevelChoice),
+});
+export type InfluenceChange = z.infer<typeof InfluenceChange>;
+
+export const InfluenceView = z.object({ agents: z.array(DialView), sources: z.array(DialView) });
+export type InfluenceView = z.infer<typeof InfluenceView>;
 
 export const KillSwitchChange = z.object({ change_id: z.int(), is_on: z.literal(false) });
 export type KillSwitchChange = z.infer<typeof KillSwitchChange>;

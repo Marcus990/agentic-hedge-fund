@@ -723,6 +723,107 @@
         }
       }
     },
+    "/v1/influence": {
+      "get": {
+        "tags": [
+          "influence"
+        ],
+        "summary": "Get Influence",
+        "operationId": "get_influence_v1_influence_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InfluenceView"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "influence"
+        ],
+        "summary": "Change Influence",
+        "description": "Needs no signature, because no level can loosen a limit or approve an order.",
+        "operationId": "change_influence_v1_influence_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InfluenceChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InfluenceView"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/v1/kill-switch": {
       "get": {
         "tags": [
@@ -2557,6 +2658,49 @@
         ],
         "title": "DeviceView"
       },
+      "DialView": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "level": {
+            "$ref": "#/components/schemas/Level"
+          },
+          "default": {
+            "$ref": "#/components/schemas/Level"
+          },
+          "why": {
+            "type": "string",
+            "title": "Why"
+          },
+          "study": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Study"
+          },
+          "can_turn_off": {
+            "type": "boolean",
+            "title": "Can Turn Off"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "level",
+          "default",
+          "why",
+          "study",
+          "can_turn_off"
+        ],
+        "title": "DialView"
+      },
       "Direction": {
         "type": "string",
         "enum": [
@@ -2885,6 +3029,56 @@
         "title": "Inflow",
         "description": "Data that an agent reads."
       },
+      "InfluenceChange": {
+        "properties": {
+          "agents": {
+            "items": {
+              "$ref": "#/components/schemas/LevelChoice"
+            },
+            "type": "array",
+            "title": "Agents"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/LevelChoice"
+            },
+            "type": "array",
+            "title": "Sources"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "agents",
+          "sources"
+        ],
+        "title": "InfluenceChange",
+        "description": "Every level that differs from its default. Empty lists bring all defaults back."
+      },
+      "InfluenceView": {
+        "properties": {
+          "agents": {
+            "items": {
+              "$ref": "#/components/schemas/DialView"
+            },
+            "type": "array",
+            "title": "Agents"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/DialView"
+            },
+            "type": "array",
+            "title": "Sources"
+          }
+        },
+        "type": "object",
+        "required": [
+          "agents",
+          "sources"
+        ],
+        "title": "InfluenceView"
+      },
       "KillSwitchChallengeView": {
         "properties": {
           "purpose": {
@@ -2973,6 +3167,34 @@
           "changed_at"
         ],
         "title": "KillSwitchView"
+      },
+      "Level": {
+        "type": "string",
+        "enum": [
+          "off",
+          "low",
+          "normal",
+          "high"
+        ],
+        "title": "Level"
+      },
+      "LevelChoice": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "level": {
+            "$ref": "#/components/schemas/Level"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "level"
+        ],
+        "title": "LevelChoice"
       },
       "LiveAccountRequest": {
         "properties": {
