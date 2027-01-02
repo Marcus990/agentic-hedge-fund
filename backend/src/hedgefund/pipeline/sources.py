@@ -15,7 +15,7 @@ from hedgefund.collectors.congress import ChamberReports
 from hedgefund.collectors.economy import EconomySource
 from hedgefund.collectors.finra import FinraShortInterest
 from hedgefund.collectors.house import HouseReports
-from hedgefund.collectors.http import RateLimiter, SourceClient
+from hedgefund.collectors.http import RateLimiter, SourceClient, patience
 from hedgefund.collectors.massive import MarketDataSource, MassiveClient, free_plan_limiter
 from hedgefund.collectors.news import Article
 from hedgefund.collectors.records.analysts import AnalystViews
@@ -90,9 +90,11 @@ def open_sources(
         raise MissingSettingError("set HEDGEFUND_MASSIVE_API_KEY to collect prices")
     products = load_products()
     with (
-        httpx.Client(transport=transport(), timeout=_TIMEOUT_SECONDS) as public,
+        httpx.Client(transport=transport(), timeout=patience(_TIMEOUT_SECONDS)) as public,
         httpx.Client(
-            transport=transport(), timeout=_TIMEOUT_SECONDS, headers={"User-Agent": USER_AGENT}
+            transport=transport(),
+            timeout=patience(_TIMEOUT_SECONDS),
+            headers={"User-Agent": USER_AGENT},
         ) as wikimedia,
         open_sec_client(settings, transport=transport()) as sec,
         _open_calendar(settings, clock, transport()) as calendar,

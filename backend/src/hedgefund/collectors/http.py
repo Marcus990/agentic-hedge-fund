@@ -18,6 +18,17 @@ _RETRYABLE = frozenset(
 )
 
 
+_CONNECT_SECONDS = 5.0
+
+
+def patience(seconds: float) -> httpx.Timeout:
+    """How long to wait for a slow answer, while giving up quickly on a dead route.
+
+    A host can have several addresses, and each of them is tried in turn.
+    """
+    return httpx.Timeout(seconds, connect=min(seconds, _CONNECT_SECONDS))
+
+
 class SourceError(RuntimeError):
     """An outside source failed.
 

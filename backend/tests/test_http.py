@@ -3,7 +3,7 @@ from collections.abc import Callable
 import httpx
 import pytest
 
-from hedgefund.collectors.http import RateLimiter, SourceClient, SourceError
+from hedgefund.collectors.http import RateLimiter, SourceClient, SourceError, patience
 
 URL = "https://data.example.com/v1/prices"
 
@@ -100,3 +100,8 @@ def test_connection_failures_stop_after_the_last_attempt() -> None:
 def test_client_needs_at_least_one_attempt() -> None:
     with pytest.raises(ValueError, match="at least 1"):
         make_client(lambda _: httpx.Response(200), FakeTime(), max_attempts=0)
+
+
+def test_waits_for_slow_answers_but_not_for_dead_routes() -> None:
+    assert (patience(60).read, patience(60).connect) == (60, 5)
+    assert patience(2).connect == 2
