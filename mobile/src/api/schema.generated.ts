@@ -125,20 +125,11 @@ export const Catalyst = z.object({
 });
 export type Catalyst = z.infer<typeof Catalyst>;
 
+export const CheckupStatus = z.enum(['steady', 'watch', 'look']);
+export type CheckupStatus = z.infer<typeof CheckupStatus>;
+
 export const CitedNumber = z.object({ fact_id: z.string().min(1), value: z.string() });
 export type CitedNumber = z.infer<typeof CitedNumber>;
-
-export const RejectionReason = z.enum([
-  'refused',
-  'truncated',
-  'invalid_output',
-  'failed_checks',
-  'model_unavailable',
-]);
-export type RejectionReason = z.infer<typeof RejectionReason>;
-
-export const Gap = z.object({ agent: AgentRole, reason: RejectionReason });
-export type Gap = z.infer<typeof Gap>;
 
 export const Direction = z.enum(['supports', 'opposes', 'neutral']);
 export type Direction = z.infer<typeof Direction>;
@@ -160,6 +151,37 @@ export const Evidence = z.object({
   numbers: z.array(CitedNumber),
 });
 export type Evidence = z.infer<typeof Evidence>;
+
+export const SourceView = z.object({
+  fact_id: z.string(),
+  source: z.string(),
+  url: z.union([z.string(), z.null()]),
+  published_at: z.iso.datetime(),
+});
+export type SourceView = z.infer<typeof SourceView>;
+
+export const CheckupView = z.object({
+  status: CheckupStatus,
+  headline: z.string(),
+  summary: z.string(),
+  evidence: z.array(Evidence),
+  sources: z.array(SourceView),
+  watch_for: z.array(z.string()),
+  created_at: z.iso.datetime(),
+});
+export type CheckupView = z.infer<typeof CheckupView>;
+
+export const RejectionReason = z.enum([
+  'refused',
+  'truncated',
+  'invalid_output',
+  'failed_checks',
+  'model_unavailable',
+]);
+export type RejectionReason = z.infer<typeof RejectionReason>;
+
+export const Gap = z.object({ agent: AgentRole, reason: RejectionReason });
+export type Gap = z.infer<typeof Gap>;
 
 export const Scorecard = z.object({
   id: z.guid(),
@@ -240,6 +262,7 @@ export const HoldingView = z.object({
   opened_at: z.union([z.iso.datetime(), z.null()]),
   review_reasons: z.array(z.string()),
   stopped_trading: z.boolean(),
+  checkup: z.union([CheckupView, z.null()]),
 });
 export type HoldingView = z.infer<typeof HoldingView>;
 
@@ -406,6 +429,7 @@ export const OtherHoldingView = z.object({
   us_dollar_value: z.union([z.string(), z.null()]),
   weight: z.union([z.string(), z.null()]),
   tracks: z.union([z.string(), z.null()]),
+  checkup: z.union([CheckupView, z.null()]),
 });
 export type OtherHoldingView = z.infer<typeof OtherHoldingView>;
 
@@ -424,14 +448,6 @@ export const PaperAccountRequest = z.object({
   starting_cash: z.union([z.number().min(100).max(10000000), z.string()]),
 });
 export type PaperAccountRequest = z.infer<typeof PaperAccountRequest>;
-
-export const SourceView = z.object({
-  fact_id: z.string(),
-  source: z.string(),
-  url: z.union([z.string(), z.null()]),
-  published_at: z.iso.datetime(),
-});
-export type SourceView = z.infer<typeof SourceView>;
 
 export const PitchView = z.object({
   pitch: Pitch,

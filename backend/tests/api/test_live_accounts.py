@@ -95,6 +95,7 @@ def test_a_real_account_shows_what_moomoo_holds(signed_in: TestClient, moomoo: F
             "us_dollar_value": "400",
             "weight": "0.16",
             "tracks": None,
+            "checkup": None,
         }
     ]
     assert shown["can_sell"] is False

@@ -59,11 +59,12 @@ const AGENT_PLACES: Record<string, { column: number; row: number }> = {
   catalyst: { column: 1, row: 4.2 },
   trend_scout: { column: 1, row: 5.7 },
   creator_crowd: { column: 1, row: 7.1 },
+  position_monitor: { column: 1, row: 8.5 },
   skeptic: { column: 2, row: 0.6 },
   portfolio_manager: { column: 2, row: 4.2 },
 };
-const RULES = { column: 2, row: 7.7 };
-const YOU = { column: 2, row: 9 };
+const RULES = { column: 2, row: 9.1 };
+const YOU = { column: 2, row: 10.3 };
 
 /** Places the team on a screen of a given width: sources, analysts, then the decision. */
 export function layOut(team: TeamActivity, width: number): TeamMap {
@@ -125,6 +126,13 @@ export function layOut(team: TeamActivity, width: number): TeamMap {
       connect(`agent:${name}`, `agent:${agent}`, 'view', flow);
     }
   }
+  // It learns from the broker what to check. That is a list of names, not facts.
+  const monitor = agents.find(({ agent }) => agent === 'position_monitor');
+  const isChecking = monitor?.state === 'working';
+  const hasChecked = (monitor?.accepted ?? 0) > 0;
+  const names = isChecking ? 'live' : hasChecked ? 'carried' : 'quiet';
+  connect('source:moomoo', 'agent:position_monitor', 'data', names);
+
   const last = isSizing ? 'live' : hasIdeas ? 'carried' : 'quiet';
   connect('agent:portfolio_manager', 'rules', 'view', last);
   connect('source:moomoo', 'rules', 'data', last);

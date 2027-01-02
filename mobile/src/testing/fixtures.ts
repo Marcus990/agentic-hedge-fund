@@ -223,6 +223,7 @@ export const holding: HoldingView = {
   opened_at: '2026-01-02T15:00:00Z',
   review_reasons: [],
   stopped_trading: false,
+  checkup: null,
 };
 
 export const portfolio: PortfolioView = {

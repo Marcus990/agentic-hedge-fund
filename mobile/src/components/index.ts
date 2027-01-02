@@ -1,4 +1,4 @@
-export { AppText } from './AppText';
+export { AppText, type AppTextProps } from './AppText';
 export { Button } from './Button';
 export { Card } from './Card';
 export { Disclosure } from './Disclosure';

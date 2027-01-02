@@ -13,6 +13,7 @@ import {
   Screen,
   SessionNotice,
 } from '@/components';
+import { CheckupCard } from '@/features/home/CheckupCard';
 import { OtherHolding } from '@/features/home/OtherHolding';
 import { gain, money, percent, quantity, worth } from '@/format';
 import { useResource } from '@/hooks/use-resource';
@@ -72,6 +73,7 @@ function Holding({ holding, canSell }: { holding: HoldingView; canSell: boolean 
           </AppText>
         </Notice>
       )}
+      {holding.checkup !== null && <CheckupCard checkup={holding.checkup} />}
       <Card>
         <DetailRow label="Since you bought it" value={gain(holding.unrealized_gain)} />
         <DetailRow label="Part of the account" value={percent(holding.weight)} />

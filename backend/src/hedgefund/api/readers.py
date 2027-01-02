@@ -10,6 +10,7 @@ from hedgefund.broker.moomoo_cloud import BrokerAccount
 from hedgefund.broker.moomoo_orders import BrokerOrder
 from hedgefund.domain.activity import TeamActivity
 from hedgefund.domain.base import DomainModel, NonEmptyStr
+from hedgefund.domain.checkups import Checkup
 from hedgefund.domain.portfolio import OrderTicket, PortfolioSnapshot
 from hedgefund.domain.records import RunReport
 from hedgefund.domain.research import AgentRole, Pitch, Scorecard, SkepticMemo
@@ -36,6 +37,10 @@ class ResearchReader(Protocol):
 
     def block_reasons(self, account_id: UUID, pitch_id: UUID) -> Sequence[str]:
         """Why a pitch got no order in an account. Empty if it got one."""
+        ...
+
+    def latest_checkup(self, symbol: str) -> Checkup | None:
+        """What the team last said about something the owner holds."""
         ...
 
 

@@ -179,3 +179,18 @@ SKEPTIC = RoleDefinition(
     ),
 )
 """Sees everything the analysts could, plus short interest."""
+
+_ABOUT_IDEAS_ONLY = frozenset({"creator", "apple_charts", "steam", "wikipedia"})
+"""Attention and trends help to find a company, but say little about keeping one."""
+
+MONITOR = RoleDefinition(
+    AgentRole.POSITION_MONITOR,
+    Prompt(("position_monitor.v1", _ANNOUNCEMENTS, _NEWS, "evidence.v2")),
+    tuple(
+        dict.fromkeys(
+            rule for role in ANALYSTS for rule in role.rules if rule.source not in _ABOUT_IDEAS_ONLY
+        )
+    ),
+    hidden_metrics=_OPINIONS,
+)
+"""Watches what the owner already holds. It is told names, and never an amount."""

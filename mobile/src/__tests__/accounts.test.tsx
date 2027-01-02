@@ -69,6 +69,7 @@ beforeEach(async () => {
             us_dollar_value: '360',
             weight: '0.144',
             tracks: 'SHOP',
+            checkup: null,
           },
         ],
       },

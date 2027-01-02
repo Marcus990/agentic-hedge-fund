@@ -11,6 +11,7 @@ from typing import Annotated
 from pydantic import Field, WithJsonSchema
 
 from hedgefund.domain.base import DomainModel, NonEmptyStr, Symbol
+from hedgefund.domain.checkups import CheckupStatus
 from hedgefund.domain.research import Catalyst, CitedNumber, Evidence
 
 # Decimals travel as text, because JSON numbers can lose digits.
@@ -52,6 +53,14 @@ class SkepticMemoDraft(DomainModel):
     evidence: tuple[EvidenceDraft, ...]
     missing_evidence: tuple[NonEmptyStr, ...]
     kill_criteria: Annotated[tuple[NonEmptyStr, ...], Field(min_length=1)]
+
+
+class CheckupDraft(DomainModel):
+    status: CheckupStatus
+    headline: NonEmptyStr
+    summary: NonEmptyStr
+    evidence: tuple[EvidenceDraft, ...]
+    watch_for: Annotated[tuple[NonEmptyStr, ...], Field(max_length=3)]
 
 
 class CatalystDraft(DomainModel):
