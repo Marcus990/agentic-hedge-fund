@@ -1,7 +1,7 @@
-import { Linking, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import type { Evidence, SourceView } from '@/api';
-import { AppText, Disclosure } from '@/components';
+import { AppText, Disclosure, WebLink } from '@/components';
 import { sourceLabel } from '@/features/labels';
 import { date } from '@/format';
 import { space } from '@/theme';
@@ -43,22 +43,9 @@ export function EvidenceList({ title, evidence, sources }: EvidenceListProps) {
 
 function Source({ source: { source, url, published_at: publishedAt } }: { source: SourceView }) {
   const text = `Source: ${sourceLabel(source)}, ${date(publishedAt)}`;
-  // Only web pages. A link of any other kind could open another app.
-  if (url === null || !url.startsWith('https://')) {
-    return (
-      <AppText variant="small" tone="muted">
-        {text}
-      </AppText>
-    );
-  }
+  if (url !== null) return <WebLink label={text} url={url} />;
   return (
-    <AppText
-      variant="small"
-      tone="muted"
-      accessibilityRole="link"
-      style={styles.link}
-      onPress={() => void Linking.openURL(url).catch(() => undefined)}
-    >
+    <AppText variant="small" tone="muted">
       {text}
     </AppText>
   );
@@ -74,5 +61,4 @@ function distinct(sources: SourceView[]): SourceView[] {
 
 const styles = StyleSheet.create({
   item: { gap: space.xs },
-  link: { textDecorationLine: 'underline' },
 });

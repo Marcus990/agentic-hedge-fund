@@ -2,6 +2,14 @@ import type { SFSymbol } from 'expo-symbols';
 
 import type { AgentRole } from '@/api';
 
+interface Origin {
+  /** Who publishes the data. */
+  publisher: string;
+  /** Where anyone can look at it. Nothing for data that is private or made here. */
+  url: string | null;
+  cost: string;
+}
+
 interface Look {
   /** Short enough for a small box on the map. */
   short: string;
@@ -54,66 +62,113 @@ export const AGENT_LOOKS: Partial<Record<AgentRole, Look>> = {
   },
 };
 
-const SOURCE_LOOKS: Record<string, Look> = {
+interface SourceLook extends Look {
+  origin: Origin | null;
+}
+
+const SOURCE_LOOKS: Record<string, SourceLook> = {
   finra: {
     short: 'Short sales',
     symbol: 'arrow.down.right',
     about: 'FINRA: how many shares are sold by people who expect a fall.',
+    origin: {
+      publisher: 'FINRA, which oversees US brokers',
+      url: 'https://www.finra.org/finra-data/browse-catalog/equity-short-interest',
+      cost: 'Free',
+    },
   },
   massive: {
     short: 'Prices',
     symbol: 'chart.xyaxis.line',
     about: 'Massive: daily prices, volumes, splits and dividends of US stocks.',
+    origin: {
+      publisher: 'Massive, a market data company',
+      url: 'https://massive.com',
+      cost: 'Free plan, 5 requests a minute',
+    },
   },
   valuation: {
     short: 'Ratios',
     symbol: 'percent',
     about: 'Price to earnings and similar ratios, worked out on your Mac.',
+    origin: { publisher: 'Your Mac, from SEC figures and Massive prices', url: null, cost: 'Free' },
   },
   sec: {
     short: 'SEC',
     symbol: 'building.columns.fill',
     about: 'The US regulator: company reports, events and insider trades.',
+    origin: {
+      publisher: 'The SEC, which oversees US markets',
+      url: 'https://www.sec.gov/edgar/search/',
+      cost: 'Free',
+    },
   },
   alpha_vantage: {
     short: 'Earnings',
     symbol: 'calendar',
     about: 'Alpha Vantage: when companies report their results.',
+    origin: {
+      publisher: 'Alpha Vantage, a market data company',
+      url: 'https://www.alphavantage.co',
+      cost: 'Free plan',
+    },
   },
   news: {
     short: 'News',
     symbol: 'newspaper.fill',
     about: 'Massive: recent articles and press releases about each company.',
+    origin: {
+      publisher: 'News sites and press releases, through Massive',
+      url: 'https://massive.com',
+      cost: 'Free plan',
+    },
   },
   apple_charts: {
     short: 'App charts',
     symbol: 'square.stack.3d.up.fill',
     about: 'Apple: which apps are downloaded most.',
+    origin: { publisher: 'Apple', url: 'https://rss.marketingtools.apple.com', cost: 'Free' },
   },
   steam: {
     short: 'Steam',
     symbol: 'gamecontroller.fill',
     about: 'Steam: how many people play each game.',
+    origin: {
+      publisher: 'Valve, which runs Steam',
+      url: 'https://store.steampowered.com/charts/',
+      cost: 'Free',
+    },
   },
   wikipedia: {
     short: 'Wikipedia',
     symbol: 'book.fill',
     about: 'How often people look up products and companies.',
+    origin: {
+      publisher: 'The Wikimedia Foundation',
+      url: 'https://pageviews.wmcloud.org',
+      cost: 'Free',
+    },
   },
   creator: {
     short: 'Creators',
     symbol: 'play.rectangle.fill',
     about: 'Stocks that creators talked about, as you entered them.',
+    origin: { publisher: 'You', url: null, cost: 'Free' },
   },
   moomoo: {
     short: 'moomoo',
     symbol: 'briefcase.fill',
     about:
       'What your accounts hold, and live prices. Only the holdings monitor learns what you own, and never how much.',
+    origin: {
+      publisher: 'moomoo, your broker',
+      url: 'https://www.moomoo.com/ca',
+      cost: 'Free with your account',
+    },
   },
 };
 
 /** A source that the app does not know yet still gets its place, under the Mac's name. */
-export function sourceLook(name: string): Look {
-  return SOURCE_LOOKS[name] ?? { short: name, symbol: 'tray.full.fill', about: '' };
+export function sourceLook(name: string): SourceLook {
+  return SOURCE_LOOKS[name] ?? { short: name, symbol: 'tray.full.fill', about: '', origin: null };
 }
