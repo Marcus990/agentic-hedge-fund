@@ -2392,6 +2392,8 @@
           "filings",
           "catalyst",
           "regulatory",
+          "street",
+          "technical",
           "trend_scout",
           "creator_crowd",
           "skeptic",
@@ -2798,7 +2800,9 @@
           "insider_activity",
           "market_event",
           "product_demand",
-          "creator_attention"
+          "creator_attention",
+          "analyst_opinion",
+          "price_action"
         ],
         "title": "EvidenceKind",
         "description": "Independent families of evidence.\n\nMomentum, news and earnings reactions often describe one event, so they\nshare `MARKET_EVENT` and count once."

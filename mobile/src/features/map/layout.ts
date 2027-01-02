@@ -45,6 +45,7 @@ const BROKER = 'moomoo';
 /** Rows from the top, chosen so that few lines cross and none runs behind a box. */
 const SOURCE_ORDER = [
   'finra',
+  'signals',
   'massive',
   'economy',
   'jobs',
@@ -55,12 +56,14 @@ const SOURCE_ORDER = [
   'big_funds',
   'news',
   'alpha_vantage',
+  'analysts',
   'contracts',
   'trials',
   'recalls',
   'apple_charts',
   'steam',
   'wikipedia',
+  'reddit',
   'creator',
 ];
 /** Every other source-reading agent is an analyst and sits in the middle column. */

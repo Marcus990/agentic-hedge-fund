@@ -45,7 +45,9 @@ test('no line runs behind a box that it does not belong to', () => {
     catalyst: ['sec', 'news', 'alpha_vantage'],
     regulatory: ['contracts', 'trials', 'recalls', 'sec'],
     trend_scout: ['apple_charts', 'steam', 'wikipedia'],
-    creator_crowd: ['creator'],
+    street: ['analysts', 'massive'],
+    technical: ['signals', 'massive'],
+    creator_crowd: ['reddit', 'creator'],
     position_monitor: ['sec', 'news', 'massive', 'recalls'],
   };
   const names = [...new Set(Object.values(reads).flat()), 'finra', 'moomoo'];

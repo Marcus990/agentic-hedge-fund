@@ -88,7 +88,7 @@ def test_security_type(security: SecurityProfile | None, outcome: Outcome) -> No
     assert rules.security_type(make_sell(security=security)).outcome is PASS
 
 
-FUNDAMENTALS, INSIDERS, EVENT, DEMAND, CREATOR = EvidenceKind
+FUNDAMENTALS, INSIDERS, EVENT, DEMAND, CREATOR, *_ = EvidenceKind
 
 
 @pytest.mark.parametrize(

@@ -10,7 +10,8 @@ the levels into weights of 0, 1, 2 and 3.
 - **Off** means that an analyst is not asked, or that no analyst sees that source.
 
 The levels cannot loosen anything. The skeptic and the holdings monitor always see every
-source. Each idea still needs evidence from a company filing, the risk limits and the
+source. Opinions of analysts, price signals and attention online
+can move a score but never back an idea. Each idea still needs evidence from a company filing, the risk limits and the
 owner's Face ID. Company filings cannot be turned off, and either the fundamental
 or the ownership desk must stay on.
 
@@ -39,6 +40,9 @@ So the levels are coarse on purpose.
 | Job postings | Low | [Postings predicted sales growth](https://test2.ivey.uwo.ca/media/h01llll0/identifying-overvalued-stocks-with-corporate-job-postings.pdf), but most of the evidence is from working papers |
 | Rates and inflation | Low | [Most ways to predict the market from them failed](https://www.nber.org/papers/w10483), so they are context only |
 | Searches and page views | Low | [Prices rose for two weeks, then fell back](https://rady.ucsd.edu/faculty/directory/engelberg/pub/portfolios/GOOGLE.pdf), measured with Google searches |
+| Wall Street ratings | Low | [The best-rated shares did better from 1986 to 1996, but trading costs ate up the gain](https://ideas.repec.org/a/bla/jfinan/v56y2001i2p531-563.html) |
+| Technical signals | Low | [Good trading rules could not be picked beforehand, and costs ate up the gain](https://ideas.repec.org/p/chf/rpseri/rp0805.html) |
+| Reddit | Low | [Research posts predicted returns before the GameStop craze of 2021](https://ideas.repec.org/a/oup/rfinst/v37y2024i5p1409-1459..html), and we only count mentions |
 | Influencers | Low | [56% had negative skill, 28% had skill](https://ideas.repec.org/p/cpr/ceprdp/20204.html) |
 | App charts and Steam | Low | No good study found, so this is only our judgement |
 

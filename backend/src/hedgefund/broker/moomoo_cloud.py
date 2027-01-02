@@ -36,6 +36,8 @@ CANADA = "FUTUCA"
 US_MARKET = 2
 _US_PREFIX = "US."
 _TOO_MANY_REQUESTS = -11
+_NOTHING_KNOWN = frozenset({-7, -8, -10})
+"""An unknown symbol, a kind of security without this data, and no data."""
 _LONG_NUMBER = re.compile(r"\d{4,}")
 
 
@@ -140,6 +142,11 @@ class _PriceAnswer(BaseModel):
     data: _Prices | None = None
 
 
+class _ResearchAnswer(BaseModel):
+    ret_code: int
+    data: dict[str, object] | None = None
+
+
 class MoomooTransport:
     """Sends requests with a working token, and turns every failure into one error."""
 
@@ -151,16 +158,37 @@ class MoomooTransport:
     def get[Result](
         self, path: str, shape: type[Result], params: Mapping[str, str] | None = None
     ) -> Result:
-        token = self._keeper.token(Scope.ACCOUNT)
-        response = self._send(path, params, token)
-        if response.status_code == HTTPStatus.UNAUTHORIZED:
-            token = self._keeper.token(Scope.ACCOUNT, rejected=token)
-            response = self._send(path, params, token)
-        if response.status_code in {HTTPStatus.UNAUTHORIZED, HTTPStatus.FORBIDDEN}:
-            raise NotConnectedError("sign in to moomoo again")
+        response = self._get(path, params, Scope.ACCOUNT)
         if not response.is_success:
             raise AccountDataError(f"moomoo answered HTTP {response.status_code}")
         return read_answer(response, shape)
+
+    def research[Result](
+        self, path: str, shape: type[Result], params: Mapping[str, str]
+    ) -> Result | None:
+        """Public data about a share. `None` if moomoo has nothing about it."""
+        response = self._get(path, params, Scope.QUOTES)
+        try:
+            answer = _ResearchAnswer.model_validate_json(response.content)
+            if answer.ret_code == _TOO_MANY_REQUESTS:
+                raise AccountDataError("moomoo is busy, so try again in a minute")
+            if answer.ret_code in _NOTHING_KNOWN:
+                return None
+            if answer.ret_code != 0:
+                raise AccountDataError(f"moomoo refused with code {answer.ret_code}")
+            return TypeAdapter(shape).validate_python(answer.data or {})
+        except ValidationError:
+            raise AccountDataError("moomoo sent an answer in an unknown form") from None
+
+    def _get(self, path: str, params: Mapping[str, str] | None, scope: Scope) -> httpx.Response:
+        token = self._keeper.token(scope)
+        response = self._send(path, params, token)
+        if response.status_code == HTTPStatus.UNAUTHORIZED:
+            token = self._keeper.token(scope, rejected=token)
+            response = self._send(path, params, token)
+        if response.status_code in {HTTPStatus.UNAUTHORIZED, HTTPStatus.FORBIDDEN}:
+            raise NotConnectedError("sign in to moomoo again")
+        return response
 
     def prices(self, codes: Sequence[str]) -> Sequence[_PriceRow]:
         """Only reads, although moomoo takes the codes in a POST."""

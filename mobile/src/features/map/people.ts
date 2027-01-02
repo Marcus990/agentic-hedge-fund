@@ -40,6 +40,17 @@ export const AGENT_LOOKS: Partial<Record<AgentRole, Look>> = {
     symbol: 'building.columns.circle.fill',
     about: 'Reads official records: government contracts, drug trials and recalls.',
   },
+  street: {
+    short: 'Wall Street',
+    symbol: 'star.bubble.fill',
+    about:
+      'Follows real analysts: their ratings, price targets, profit forecasts and how often they were right.',
+  },
+  technical: {
+    short: 'Technicals',
+    symbol: 'waveform.path.ecg',
+    about: 'Reads price trends, chart indicators and what large orders do.',
+  },
   trend_scout: {
     short: 'Alt Data',
     symbol: 'flame.fill',
@@ -48,7 +59,7 @@ export const AGENT_LOOKS: Partial<Record<AgentRole, Look>> = {
   creator_crowd: {
     short: 'Sentiment',
     symbol: 'megaphone.fill',
-    about: 'Checks whether attention from creators online looks healthy.',
+    about: 'Watches Reddit and online creators, and warns when a stock is hyped.',
   },
   position_monitor: {
     short: 'Monitoring',
@@ -236,6 +247,38 @@ const SOURCE_LOOKS: Record<string, SourceLook> = {
     origin: {
       publisher: 'The Wikimedia Foundation',
       url: 'https://pageviews.wmcloud.org',
+      cost: 'Free',
+    },
+  },
+  analysts: {
+    short: 'Ratings',
+    symbol: 'star.fill',
+    about:
+      'Ratings, price targets and profit forecasts of Wall Street analysts, with their track records.',
+    origin: {
+      publisher: 'TipRanks and Morningstar, through moomoo',
+      url: 'https://www.moomoo.com/ca',
+      cost: 'Free with your account',
+    },
+  },
+  signals: {
+    short: 'Signals',
+    symbol: 'waveform',
+    about:
+      'Fifteen chart indicators, such as RSI, MACD and Bollinger bands, and the flow of large orders.',
+    origin: {
+      publisher: 'moomoo, your broker',
+      url: 'https://www.moomoo.com/ca',
+      cost: 'Free with your account',
+    },
+  },
+  reddit: {
+    short: 'Reddit',
+    symbol: 'bubble.left.and.bubble.right.fill',
+    about: 'How often each stock is mentioned in stock forums on Reddit. Only counts, no posts.',
+    origin: {
+      publisher: 'ApeWisdom, which counts mentions on Reddit',
+      url: 'https://apewisdom.io',
       cost: 'Free',
     },
   },

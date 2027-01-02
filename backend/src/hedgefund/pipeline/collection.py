@@ -6,6 +6,7 @@ from collections.abc import Collection, Iterable, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
+from hedgefund.agents.roles import RoleDefinition
 from hedgefund.clock import Clock, market_date
 from hedgefund.collectors.alpha_vantage import (
     collect_calendar,
@@ -19,6 +20,7 @@ from hedgefund.collectors.massive import PriceBackfill, last_final_day
 from hedgefund.collectors.news import news_facts, news_since
 from hedgefund.collectors.records.base import RecordFormatError, RecordSource, record_facts
 from hedgefund.collectors.records.names import brand
+from hedgefund.collectors.records.quotes import QuotesError
 from hedgefund.collectors.sec.big_funds import BigFunds, count_holders, newest_file
 from hedgefund.collectors.sec.client import SecFormatError
 from hedgefund.collectors.sec.companies import (
@@ -427,18 +429,28 @@ class Collector:
         self._big_funds.replace(quarter, holders)
         return Finished(None, f"{quarter.investors} investors in {len(holders)} shares")
 
-    def records(self, companies: Collection[Subject]) -> Finished[tuple[Fact, ...]]:
-        """Official public records. A source that is down does not stop the others."""
+    def records(
+        self, companies: Collection[Subject], wanted_by: RoleDefinition | None = None
+    ) -> Finished[tuple[Fact, ...]]:
+        """What is published about each company. A source that is down does not stop the others.
+
+        Sources that `wanted_by` never reads are not asked.
+        """
+        sources = [
+            source
+            for source in self._record_sources
+            if wanted_by is None or source.name in wanted_by.sources
+        ]
         wanted = [item for item in companies if not item.is_fund and brand(item.name)]
         facts: list[Fact] = []
         down: list[str] = []
-        for source in self._record_sources:
+        for source in sources:
             try:
                 facts += self._records_from(source, wanted)
-            except (RecordFormatError, SecFormatError, SourceError) as error:
+            except (QuotesError, RecordFormatError, SecFormatError, SourceError) as error:
                 _log.warning("no more %s in this run: %s", source.name, error)
                 down.append(source.name)
-        if down and len(down) == len(self._sources.records):
+        if down and len(down) == len([item for item in sources if item in self._sources.records]):
             raise NoRecordsError(f"no answer about {', '.join(down)}")
         missing = f"; no answer about {', '.join(down)}" if down else ""
         return Finished(tuple(facts), f"{len(facts)} records{missing}")

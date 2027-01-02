@@ -16,6 +16,7 @@ from hedgefund.broker.moomoo_cloud import (
     moomoo_limiter,
 )
 from hedgefund.broker.moomoo_orders import MoomooOrderBook, MoomooOrders
+from hedgefund.broker.moomoo_research import MoomooResearch
 from hedgefund.broker.moomoo_session import (
     READING,
     TRADING,
@@ -78,6 +79,9 @@ class MoomooConnection:
 
     def quotes(self) -> MoomooQuotes:
         return MoomooQuotes(self._transport, self._clock)
+
+    def research(self) -> MoomooResearch:
+        return MoomooResearch(self._transport)
 
     def order_book(self, account_id: str) -> MoomooOrderBook:
         return MoomooOrderBook(self._transport, account_id, self._clock)

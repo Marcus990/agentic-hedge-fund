@@ -114,7 +114,9 @@ def test_shows_which_source_is_being_read(harness: DailyHarness) -> None:
 
 
 def test_an_agent_without_a_usable_answer_has_failed(harness: DailyHarness) -> None:
-    harness.analysts = FakeLanguageModel((*ANALYST_REPLIES[:1], RateLimitedError(None)))
+    harness.analysts = FakeLanguageModel(
+        (ANALYST_REPLIES[0], RateLimitedError(None), ANALYST_REPLIES[2])
+    )
     harness.deciders = FakeLanguageModel((ModelTimeoutError("too long"),))
     harness.run()
     team = look(harness)

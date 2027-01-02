@@ -131,8 +131,17 @@ _ECONOMY = "economy.v1"
 _JOBS = "jobs.v1"
 """Needed by every role that reads job titles, which companies write."""
 
+_OPINION_GUIDE = "opinions.v1"
+"""Needed by every role that reads what Wall Street thinks."""
+
+_SIGNALS = "signals.v1"
+"""Needed by every role that reads technical signals."""
+
+_ATTENTION = "attention.v1"
+"""Needed by every role that reads how much a share is talked about."""
+
 _GUIDES = (_ANNOUNCEMENTS, _NEWS, _RECORDS, _OWNERSHIP, _ECONOMY, _JOBS)
-"""For the roles that read everything."""
+"""For the roles that read about the business from every source."""
 
 _OPINIONS = (
     *(f"{start}rating{end}" for start in ("", "*[._]") for end in ("", "s", "[._]*", "s[._]*")),
@@ -194,14 +203,30 @@ ANALYSTS = (
         FactRule("wikipedia", "*", EvidenceKind.PRODUCT_DEMAND),
     ),
     _analyst(
+        AgentRole.STREET,
+        FactRule("analysts", "analysts.*", EvidenceKind.ANALYST_OPINION),
+        FactRule("massive", "close"),
+        guides=(_OPINION_GUIDE,),
+    ),
+    _analyst(
+        AgentRole.TECHNICAL,
+        FactRule("signals", "signals.*", EvidenceKind.PRICE_ACTION),
+        FactRule("massive", "technicals.*", EvidenceKind.PRICE_ACTION),
+        FactRule("massive", "*"),
+        guides=(_SIGNALS,),
+    ),
+    _analyst(
         AgentRole.CREATOR_CROWD,
         FactRule("creator", "*", EvidenceKind.CREATOR_ATTENTION),
+        FactRule("reddit", "reddit.*", EvidenceKind.CREATOR_ATTENTION),
+        version=2,
+        guides=(_ATTENTION,),
     ),
 )
 
 SKEPTIC = RoleDefinition(
     AgentRole.SKEPTIC,
-    Prompt(("skeptic.v3", *_GUIDES, "evidence.v2")),
+    Prompt(("skeptic.v3", *_GUIDES, _OPINION_GUIDE, _SIGNALS, _ATTENTION, "evidence.v2")),
     (
         *(rule for role in ANALYSTS for rule in role.rules),
         FactRule("finra", "*", EvidenceKind.MARKET_EVENT),
@@ -209,8 +234,11 @@ SKEPTIC = RoleDefinition(
 )
 """Sees everything the analysts could, plus short interest."""
 
-_ABOUT_IDEAS_ONLY = frozenset({"creator", "apple_charts", "steam", "wikipedia"})
-"""Attention and trends help to find a company, but say little about keeping one."""
+_ABOUT_IDEAS_ONLY = frozenset(
+    {"creator", "apple_charts", "steam", "wikipedia", "reddit", "analysts", "signals"}
+)
+"""Attention, opinions and signals help to judge an idea, but say little about keeping a share
+for years."""
 
 MONITOR = RoleDefinition(
     AgentRole.POSITION_MONITOR,

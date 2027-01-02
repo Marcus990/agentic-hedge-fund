@@ -43,6 +43,9 @@ _NEWS = (
     "https://www.federalreserve.gov/econres/feds/"
     "news-versus-sentiment-predicting-stock-returns-from-news-stories.htm"
 )
+_REDDIT = "https://ideas.repec.org/a/oup/rfinst/v37y2024i5p1409-1459..html"
+_PROPHETS = "https://ideas.repec.org/a/bla/jfinan/v56y2001i2p531-563.html"
+_RULES = "https://ideas.repec.org/p/chf/rpseri/rp0805.html"
 
 AGENT_DIALS: Mapping[AgentRole, Dial] = MappingProxyType(
     {
@@ -65,6 +68,16 @@ AGENT_DIALS: Mapping[AgentRole, Dial] = MappingProxyType(
             Level.NORMAL,
             "Bad results of drug trials moved shares more than good ones, and for longer.",
             "https://pmc.ncbi.nlm.nih.gov/articles/PMC3737210/",
+        ),
+        AgentRole.STREET: Dial(
+            Level.LOW,
+            "Shares that analysts liked best did better, but the cost of trading ate up the gain.",
+            _PROPHETS,
+        ),
+        AgentRole.TECHNICAL: Dial(
+            Level.LOW,
+            "Nobody could tell beforehand which trading rules would work, and costs ate the gain.",
+            _RULES,
         ),
         AgentRole.TREND_SCOUT: Dial(
             Level.LOW,
@@ -157,6 +170,21 @@ SOURCE_DIALS: Mapping[str, Dial] = MappingProxyType(
             Level.LOW,
             "Sudden interest lifted prices for about two weeks, and then they fell back.",
             _ATTENTION,
+        ),
+        "analysts": Dial(
+            Level.LOW,
+            "Shares that analysts liked best did better, but the cost of trading ate up the gain.",
+            _PROPHETS,
+        ),
+        "signals": Dial(
+            Level.LOW,
+            "Nobody could tell beforehand which trading rules would work, and costs ate the gain.",
+            _RULES,
+        ),
+        "reddit": Dial(
+            Level.LOW,
+            "Research on Reddit was useful before the GameStop craze of 2021, but not after.",
+            "https://ideas.repec.org/a/oup/rfinst/v37y2024i5p1409-1459..html",
         ),
         "creator": Dial(
             Level.LOW,
