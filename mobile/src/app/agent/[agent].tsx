@@ -59,7 +59,7 @@ function Work({ agent: { state, symbol, accepted, rejected } }: { agent: AgentAc
 
 function Reads({ agent: { reads, hears } }: { agent: AgentActivity }) {
   return (
-    <Section title="What it reads">
+    <Section title="What It Reads">
       <List>
         {reads.map(({ source, facts }) => (
           <ListRow
@@ -96,7 +96,7 @@ function Findings({ role, companies }: { role: AgentRole; companies: readonly Co
   });
   if (found.length === 0) return null;
   return (
-    <Section title="What it found">
+    <Section title="What It Found">
       <List>
         {found.map(({ symbol, text, score }) => (
           <ListRow

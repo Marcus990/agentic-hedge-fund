@@ -87,7 +87,7 @@ function describe({ id }: MapNode, team: TeamActivity) {
   }
   if (id === 'you') {
     return {
-      title: 'You decide',
+      title: 'You Decide',
       name: 'You, the chief investment officer, who approve or skip each idea',
       symbol: 'faceid' as const,
       onPress: () => router.navigate('/'),

@@ -19,14 +19,14 @@ describe('Screen', () => {
 
   test('says that the practice account holds paper money', async () => {
     await show();
-    expect(await screen.findByText('Paper money')).toBeOnTheScreen();
+    expect(await screen.findByText('Paper Money')).toBeOnTheScreen();
     expect(screen.getByRole('header', { name: 'Welcome' })).toBeOnTheScreen();
   });
 
   test('follows the order and not the chosen account when it is about one order', async () => {
     await show('live');
-    expect(await screen.findByText('Real money')).toBeOnTheScreen();
-    expect(screen.queryByText('Paper money')).toBeNull();
+    expect(await screen.findByText('Real Money')).toBeOnTheScreen();
+    expect(screen.queryByText('Paper Money')).toBeNull();
   });
 });
 

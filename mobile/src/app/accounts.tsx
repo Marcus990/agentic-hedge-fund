@@ -53,7 +53,7 @@ export default function AccountsScreen() {
               {real.length > 0 && (
                 <>
                   <Total accounts={real} />
-                  <Section title="Real money">{rows(real)}</Section>
+                  <Section title="Real Money">{rows(real)}</Section>
                 </>
               )}
               <Section title="Practice">{rows(practice)}</Section>

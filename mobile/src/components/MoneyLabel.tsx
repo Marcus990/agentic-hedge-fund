@@ -16,7 +16,7 @@ export function MoneyLabel({ mode }: { mode: Account['mode'] }) {
         tone="accent"
         style={isReal && { color: colors.onDanger, fontWeight: '700' }}
       >
-        {isReal ? 'Real money' : 'Paper money'}
+        {isReal ? 'Real Money' : 'Paper Money'}
       </AppText>
     </View>
   );

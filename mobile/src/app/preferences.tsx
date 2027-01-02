@@ -9,7 +9,7 @@ export default function PreferencesScreen() {
   const { client } = usePairedSession();
   const resource = useResource(client.preferences);
   return (
-    <Screen title="Preferences and limits">
+    <Screen title="Preferences and Limits">
       <SessionNotice />
       <AppText>These rules apply to every idea. No agent can change or skip them.</AppText>
       <ResourceView resource={resource}>

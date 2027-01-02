@@ -125,7 +125,7 @@ describe('the account', () => {
   });
 });
 
-describe('Track record', () => {
+describe('Track Record', () => {
   test('does not oversell few results, and lists past ideas', async () => {
     mockServices.mac.on('GET /v1/team', {
       body: {
@@ -175,13 +175,13 @@ describe('Track record', () => {
       },
     });
     await open('/results');
-    expect(await screen.findByText('Fundamental research')).toBeOnTheScreen();
+    expect(await screen.findByText('Fundamental Research')).toBeOnTheScreen();
     expect(screen.getByText('Stocks it liked')).toBeOnTheScreen();
     expect(screen.getByLabelText('Average result: 5%')).toBeOnTheScreen();
     expect(screen.getByLabelText(/Finished without a price: 1/)).toBeOnTheScreen();
     expect(screen.getByText(/skill from luck/)).toBeOnTheScreen();
     expect(screen.queryByText('Stocks it doubted')).toBeNull();
-    expect(screen.queryByText('Ownership desk')).toBeNull();
+    expect(screen.queryByText('Ownership Desk')).toBeNull();
   });
 
   test('a new team has no results and no research', async () => {
@@ -191,7 +191,7 @@ describe('Track record', () => {
     await open('/results');
     expect(await screen.findByText(/No idea has finished yet/)).toBeOnTheScreen();
     expect(screen.getByText(/No opinion has finished yet/)).toBeOnTheScreen();
-    expect(screen.queryByText('Past ideas')).toBeNull();
+    expect(screen.queryByText('Past Ideas')).toBeNull();
   });
 });
 

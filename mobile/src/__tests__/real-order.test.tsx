@@ -70,7 +70,7 @@ const CASES: [string, Partial<TicketView>, string | RegExp, boolean][] = [
 
 test('says that real money is at stake, also when Face ID asks', async () => {
   await approve({ state: 'submitted' });
-  expect(screen.getByText('Real money')).toBeOnTheScreen();
+  expect(screen.getByText('Real Money')).toBeOnTheScreen();
   expect(screen.getByText('Your real money at moomoo')).toBeOnTheScreen();
   const [, prompt] = mockServices.vault.sign.mock.calls[0]!;
   expect(prompt).toBe('Approve buying 10 shares of ACME with REAL money');

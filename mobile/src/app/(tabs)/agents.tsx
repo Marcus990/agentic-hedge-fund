@@ -60,7 +60,7 @@ export default function AgentsScreen() {
 
 function Report({ run }: { run: RunReport }) {
   return (
-    <Section title="Companies studied">
+    <Section title="Companies Studied">
       <AppText variant="small" tone="muted">
         Research, not advice to buy
       </AppText>

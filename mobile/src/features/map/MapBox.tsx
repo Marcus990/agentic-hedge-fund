@@ -64,7 +64,8 @@ export function MapBox({ node, box, title, name, symbol, note, onPress }: MapBox
       <SymbolView name={symbol} size={15} tintColor={isQuiet ? colors.muted : colors.text} />
       <View style={styles.text}>
         <AppText
-          numberOfLines={1}
+          // A single word shrinks instead of breaking in the middle.
+          numberOfLines={title.includes(' ') ? 2 : 1}
           adjustsFontSizeToFit
           maxFontSizeMultiplier={1.15}
           tone={isQuiet ? 'muted' : 'text'}
@@ -96,7 +97,7 @@ const styles = StyleSheet.create({
   glow: { shadowOpacity: 0.7, shadowRadius: 10, shadowOffset: { width: 0, height: 0 } },
   pressed: { opacity: 0.6 },
   text: { flex: 1 },
-  title: { fontSize: 12, lineHeight: 15, fontWeight: '600' },
+  title: { fontSize: 12, lineHeight: 13, fontWeight: '600' },
   note: { fontSize: 10, lineHeight: 12, fontWeight: '500' },
   state: { position: 'absolute', top: 5, right: 5, width: 6, height: 6, borderRadius: 3 },
 });

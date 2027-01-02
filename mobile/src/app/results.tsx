@@ -14,7 +14,7 @@ export default function ResultsScreen() {
   const { account } = useAccount();
   const resource = useResource(useCallback(() => client.team(account.id), [client, account.id]));
   return (
-    <Screen title="Track record" isRefreshing={resource.isRefreshing} onRefresh={resource.refresh}>
+    <Screen title="Track Record" isRefreshing={resource.isRefreshing} onRefresh={resource.refresh}>
       <SessionNotice />
       <ResourceView resource={resource}>
         {({ track_records: records, agent_records: agents, research }) => (
@@ -33,7 +33,7 @@ export default function ResultsScreen() {
               <AgentRecords records={agents} />
             </Section>
             {research.length > 0 && (
-              <Section title="Past ideas">
+              <Section title="Past Ideas">
                 <List>
                   {research.map(({ pitch }) => (
                     <ListRow

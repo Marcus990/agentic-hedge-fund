@@ -27,9 +27,9 @@ function words({ outcome, started_at: startedAt, current_step: step }: TeamActiv
 
 /** Steps that the Mac names after an agent, in the words of the map. */
 const STEPS: Record<string, string> = {
-  analysts: 'research desks',
-  skeptic: 'short desk',
-  'check-ups': 'monitoring',
+  analysts: 'Research Desks',
+  skeptic: 'Short Desk',
+  'check-ups': 'Monitoring',
 };
 
 const styles = StyleSheet.create({

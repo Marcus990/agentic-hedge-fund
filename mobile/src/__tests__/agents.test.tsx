@@ -37,12 +37,12 @@ async function openMap(activity?: TeamActivity) {
 test('the map leads to an agent, its data and what it found', async () => {
   await openMap();
   expect(screen.getByText(/^Last run/)).toBeOnTheScreen();
-  await press('Fundamental research, done, 1 answer');
+  await press('Fundamental Research, done, 1 answer');
   expect(await screen.findByText('35 facts')).toBeOnTheScreen();
   expect(screen.getByText('Solid accounts')).toBeOnTheScreen();
   await press(/^SEC/);
   expect(await screen.findByText('12 new, 12 read, 0 unreadable')).toBeOnTheScreen();
-  expect(screen.getByText('Who reads it')).toBeOnTheScreen();
+  expect(screen.getByText('Who Reads It')).toBeOnTheScreen();
 });
 
 test('a problem with a source is said in words', async () => {
@@ -63,8 +63,8 @@ test('follows a run while it is going', async () => {
     ),
   };
   await openMap(working);
-  expect(screen.getByText('Live · short desk')).toBeOnTheScreen();
-  expect(screen.getByRole('button', { name: 'Short desk, working now, ACME' })).toBeOnTheScreen();
+  expect(screen.getByText('Live · Short Desk')).toBeOnTheScreen();
+  expect(screen.getByRole('button', { name: 'Short Desk, working now, ACME' })).toBeOnTheScreen();
   mockServices.mac.on(TEAM, { body: team });
   await act(async () => jest.advanceTimersByTime(3_200));
   expect(await screen.findByText(/^Last run/)).toBeOnTheScreen();

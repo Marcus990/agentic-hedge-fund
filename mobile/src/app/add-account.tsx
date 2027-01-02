@@ -13,12 +13,12 @@ export default function AddAccountScreen() {
     router.dismissTo('/');
   };
   return (
-    <Screen title="Add an account" mode={null}>
+    <Screen title="Add an Account" mode={null}>
       <SessionNotice />
       <Section title="From moomoo">
         <MoomooAccounts onConnected={open} />
       </Section>
-      <Section title="New practice account">
+      <Section title="New Practice Account">
         <NewPaperAccount onCreated={open} />
       </Section>
     </Screen>

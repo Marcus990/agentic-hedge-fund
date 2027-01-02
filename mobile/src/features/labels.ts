@@ -2,16 +2,16 @@ import type { AgentRole } from '@/api';
 
 /** Named after the desks of a real fund. `docs/ARCHITECTURE.md` lists what each covers. */
 export const AGENTS: Record<AgentRole, string> = {
-  fundamentals: 'Fundamental research',
-  filings: 'Ownership desk',
-  catalyst: 'Event-driven desk',
-  regulatory: 'Policy and regulatory desk',
-  trend_scout: 'Alternative data desk',
-  creator_crowd: 'Sentiment desk',
-  skeptic: 'Short desk',
-  portfolio_manager: 'Portfolio manager',
-  position_monitor: 'Portfolio monitoring',
-  performance_reviewer: 'Performance desk',
+  fundamentals: 'Fundamental Research',
+  filings: 'Ownership Desk',
+  catalyst: 'News & Events Desk',
+  regulatory: 'Policy & Regulatory Desk',
+  trend_scout: 'Alternative Data Desk',
+  creator_crowd: 'Sentiment Desk',
+  skeptic: 'Short Desk',
+  portfolio_manager: 'Portfolio Manager',
+  position_monitor: 'Portfolio Monitoring',
+  performance_reviewer: 'Performance Desk',
 };
 
 const SOURCES: Record<string, string> = {
