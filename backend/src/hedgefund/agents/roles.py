@@ -102,11 +102,19 @@ class RoleDefinition:
 
 
 def _analyst(
-    agent: AgentRole, *rules: FactRule, hidden_metrics: tuple[str, ...] = (), version: int = 1
+    agent: AgentRole,
+    *rules: FactRule,
+    hidden_metrics: tuple[str, ...] = (),
+    version: int = 1,
+    guides: tuple[str, ...] = (),
 ) -> RoleDefinition:
-    prompt = Prompt((f"{agent}.v{version}", "scorecard.v1", "evidence.v2"))
+    """`guides` are prompts that explain a kind of fact which several roles read."""
+    prompt = Prompt((f"{agent}.v{version}", "scorecard.v1", *guides, "evidence.v2"))
     return RoleDefinition(agent, prompt, rules, hidden_metrics)
 
+
+_ANNOUNCEMENTS = "announcements.v1"
+"""Every role that reads company announcements needs this, because that text is untrusted."""
 
 _OPINIONS = (
     *(f"{start}rating{end}" for start in ("", "*[._]") for end in ("", "s", "[._]*", "s[._]*")),
@@ -136,6 +144,7 @@ ANALYSTS = (
         FactRule("sec", "sec.13d", EvidenceKind.MARKET_EVENT),
         FactRule("sec", "sec.8k.*", EvidenceKind.MARKET_EVENT),
         FactRule("sec", "sec.report"),
+        guides=(_ANNOUNCEMENTS,),
     ),
     _analyst(
         AgentRole.CATALYST,
@@ -143,6 +152,7 @@ ANALYSTS = (
         FactRule("sec", "sec.report"),
         FactRule("alpha_vantage", "earnings.date_changed", EvidenceKind.MARKET_EVENT),
         FactRule("alpha_vantage", "earnings.next_date"),
+        guides=(_ANNOUNCEMENTS,),
     ),
     _analyst(
         AgentRole.TREND_SCOUT,
@@ -158,7 +168,7 @@ ANALYSTS = (
 
 SKEPTIC = RoleDefinition(
     AgentRole.SKEPTIC,
-    Prompt(("skeptic.v3", "evidence.v2")),
+    Prompt(("skeptic.v3", _ANNOUNCEMENTS, "evidence.v2")),
     (
         *(rule for role in ANALYSTS for rule in role.rules),
         FactRule("finra", "*", EvidenceKind.MARKET_EVENT),
