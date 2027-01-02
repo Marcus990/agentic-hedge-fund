@@ -19,6 +19,7 @@ from hedgefund.collectors.massive import MarketDataSource, MassiveClient, free_p
 from hedgefund.collectors.news import Article
 from hedgefund.collectors.records.base import RecordSource
 from hedgefund.collectors.records.contracts import GovernmentContracts
+from hedgefund.collectors.records.jobs import JobPostings
 from hedgefund.collectors.records.recalls import Recalls
 from hedgefund.collectors.records.trials import DrugTrials
 from hedgefund.collectors.sec.client import SecClient, open_sec_client
@@ -114,6 +115,7 @@ def open_sources(
                 DrugTrials(site),
                 Recalls(site),
                 PlannedSales(sec),
+                JobPostings(SourceClient(public, polite_limiter())),
             ),
         )
 

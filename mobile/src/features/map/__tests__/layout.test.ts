@@ -49,6 +49,7 @@ test('no line runs behind a box that it does not belong to', () => {
   const names = [
     'massive',
     'economy',
+    'jobs',
     'valuation',
     'news',
     'alpha_vantage',

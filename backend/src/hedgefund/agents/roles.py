@@ -128,7 +128,10 @@ _OWNERSHIP = "ownership.v1"
 _ECONOMY = "economy.v1"
 """Keeps every role that reads about the economy from forecasting it."""
 
-_GUIDES = (_ANNOUNCEMENTS, _NEWS, _RECORDS, _OWNERSHIP, _ECONOMY)
+_JOBS = "jobs.v1"
+"""Needed by every role that reads job titles, which companies write."""
+
+_GUIDES = (_ANNOUNCEMENTS, _NEWS, _RECORDS, _OWNERSHIP, _ECONOMY, _JOBS)
 """For the roles that read everything."""
 
 _OPINIONS = (
@@ -151,9 +154,10 @@ ANALYSTS = (
         FactRule("sec", "sec.report"),
         FactRule("massive", "*"),
         FactRule("economy", "economy.*"),
+        FactRule("jobs", "jobs.*"),
         hidden_metrics=_OPINIONS,
         version=4,
-        guides=(_ECONOMY,),
+        guides=(_ECONOMY, _JOBS),
     ),
     _analyst(
         AgentRole.FILINGS,

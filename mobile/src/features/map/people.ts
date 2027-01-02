@@ -155,6 +155,16 @@ const SOURCE_LOOKS: Record<string, SourceLook> = {
       cost: 'Free',
     },
   },
+  jobs: {
+    short: 'Jobs',
+    symbol: 'briefcase.fill',
+    about: 'How many jobs a company has open. Only some companies use a board that we can read.',
+    origin: {
+      publisher: 'The companies, on their Greenhouse and Lever job boards',
+      url: 'https://www.greenhouse.com',
+      cost: 'Free',
+    },
+  },
   economy: {
     short: 'Economy',
     symbol: 'percent',

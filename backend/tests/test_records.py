@@ -4,7 +4,7 @@ import json
 import sqlite3
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 
 import httpx
@@ -15,6 +15,7 @@ from hedgefund.agents.roles import ANALYSTS, MONITOR, SKEPTIC, RoleDefinition
 from hedgefund.collectors.http import RateLimiter, SourceClient, SourceError
 from hedgefund.collectors.records.base import Record, RecordFormatError, RecordSource, record_facts
 from hedgefund.collectors.records.contracts import GovernmentContracts
+from hedgefund.collectors.records.jobs import JobPostings
 from hedgefund.collectors.records.names import is_same_company
 from hedgefund.collectors.records.recalls import Recalls
 from hedgefund.collectors.records.trials import DrugTrials
@@ -210,6 +211,69 @@ class TestRecalls:
     def test_an_outage_is_not_the_same_as_no_recall(self, now: datetime) -> None:
         with pytest.raises(SourceError):
             Recalls(client(lambda _: httpx.Response(403))).records(ACME, now)
+
+
+def openings(*days_ago: int | None) -> list[dict[str, object]]:
+    """Jobs that were opened so long before the test's day."""
+    first = datetime(2026, 1, 2, tzinfo=UTC)
+    return [
+        {
+            "title": f"Engineer {number}",
+            "first_published": None if days is None else (first - timedelta(days=days)).isoformat(),
+        }
+        for number, days in enumerate(days_ago)
+    ]
+
+
+class TestJobs:
+    @staticmethod
+    def board(owner: str, jobs: object) -> JobPostings:
+        def answer(request: httpx.Request) -> httpx.Response:
+            pages = {"/v1/boards/acmerockets": {"name": owner}}
+            pages["/v1/boards/acmerockets/jobs"] = {"jobs": jobs}  # type: ignore[dict-item]
+            page = pages.get(request.url.path)
+            return httpx.Response(404) if page is None else httpx.Response(200, json=page)
+
+        return JobPostings(client(answer))
+
+    def test_counts_open_and_new_jobs(self, now: datetime) -> None:
+        [record] = self.board("Acme Rockets", openings(40, 9, 3, None)).records(ACME, now)
+        assert record.text == (
+            f"ACME listed 4 open jobs on {now.date()}, 2 of them opened in the last 30 days. "
+            "Newest: Engineer 2; Engineer 1"
+        )
+        [fact] = record_facts("jobs", ACME, [record], now)
+        assert (fact.metric, fact.published_at <= now) == ("jobs.open", True)
+
+    @pytest.mark.parametrize(
+        ("owner", "jobs", "name"),
+        [
+            ("Another Company", openings(1), ACME.name),
+            ("Acme Rockets", [], ACME.name),
+            ("Acme Rockets", openings(1), "Unlisted Corp"),
+        ],
+    )
+    def test_says_nothing_without_a_board_of_its_own(
+        self, owner: str, jobs: object, name: str, now: datetime
+    ) -> None:
+        company = ACME.model_copy(update={"name": name})
+        assert self.board(owner, jobs).records(company, now) == ()
+
+    def test_reads_a_checked_lever_board(self, now: datetime) -> None:
+        opened = int((now - timedelta(days=1)).timestamp() * 1000)
+        page = always([{"text": "Engineer", "createdAt": opened}])
+        company = Subject(symbol="PLTR", name="Palantir Technologies Inc.", is_fund=False)
+        [record] = JobPostings(page).records(company, now)
+        assert "PLTR listed 1 open jobs" in record.text
+        assert record.url == "https://jobs.lever.co/palantir"
+
+
+def test_jobs_are_context_only(now: datetime) -> None:
+    role = next(role for role in ANALYSTS if role.agent is AgentRole.FUNDAMENTALS)
+    visible = role.visible(record_facts("jobs", ACME, [RECORD], now), "ACME", now)
+    assert visible
+    assert not role.can_report(visible)
+    assert all("jobs.v1" in item.prompt.parts for item in (role, SKEPTIC, MONITOR))
 
 
 @pytest.mark.parametrize(

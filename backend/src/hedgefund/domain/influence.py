@@ -131,6 +131,12 @@ SOURCE_DIALS: Mapping[str, Dial] = MappingProxyType(
             "Shares fell when a recall was announced, most of all for dangerous products.",
             "https://epublications.marquette.edu/mgmt_fac/332",
         ),
+        "jobs": Dial(
+            Level.LOW,
+            "More job postings came before more sales, but most of the studies are not final.",
+            "https://test2.ivey.uwo.ca/media/h01llll0/"
+            "identifying-overvalued-stocks-with-corporate-job-postings.pdf",
+        ),
         "economy": Dial(
             Level.LOW,
             "Most attempts to predict the market from rates and inflation failed.",
