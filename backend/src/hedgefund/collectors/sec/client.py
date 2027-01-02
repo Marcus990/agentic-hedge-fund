@@ -10,7 +10,7 @@ from zoneinfo import ZoneInfo
 
 import httpx
 
-from hedgefund.collectors.http import RateLimiter, SourceClient
+from hedgefund.collectors.http import RateLimiter, SourceClient, patience
 from hedgefund.config import Settings
 
 SOURCE = "sec"
@@ -84,7 +84,7 @@ def open_sec_client(
         raise SecConfigurationError("HEDGEFUND_SEC_CONTACT_EMAIL is not an email address")
     with httpx.Client(
         headers={"User-Agent": f"hedgefund-research {email}"},
-        timeout=_TIMEOUT_SECONDS,
+        timeout=patience(_TIMEOUT_SECONDS),
         transport=transport,
     ) as client:
         yield SecClient(SourceClient(client, RateLimiter(_REQUESTS_PER_SECOND, 1)))

@@ -18,7 +18,7 @@ import httpx
 from pydantic import SecretStr, TypeAdapter, ValidationError
 
 from hedgefund.clock import Clock
-from hedgefund.collectors.http import SourceClient, SourceError
+from hedgefund.collectors.http import SourceClient, SourceError, patience
 from hedgefund.config import Settings
 from hedgefund.db.calendar import (
     CalendarSnapshot,
@@ -83,7 +83,9 @@ def open_client(settings: Settings, transport: httpx.BaseTransport | None = None
     if settings.alpha_vantage_api_key is None:
         raise MissingKeyError("set HEDGEFUND_ALPHA_VANTAGE_API_KEY to collect earnings dates")
     inner = transport or httpx.HTTPTransport()
-    return httpx.Client(transport=_KeyTransport(settings.alpha_vantage_api_key, inner), timeout=60)
+    return httpx.Client(
+        transport=_KeyTransport(settings.alpha_vantage_api_key, inner), timeout=patience(60)
+    )
 
 
 class AlphaVantageCalendar:
