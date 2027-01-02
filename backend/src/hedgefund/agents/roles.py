@@ -155,6 +155,7 @@ ANALYSTS = (
         FactRule("sec", "sec.report"),
         FactRule("planned_sales", "planned_sales.*", EvidenceKind.MARKET_EVENT),
         FactRule("congress", "congress.*", EvidenceKind.MARKET_EVENT),
+        FactRule("big_funds", "big_funds.*"),
         guides=(_ANNOUNCEMENTS, _OWNERSHIP),
     ),
     _analyst(

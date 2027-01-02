@@ -23,6 +23,7 @@ const SOURCES: Record<string, string> = {
   news: 'News article',
   planned_sales: 'Notice of a planned insider sale (SEC)',
   congress: 'Trades of US House members',
+  big_funds: 'Number of big investors (SEC)',
   contracts: 'US government contract',
   trials: 'Medical study',
   recalls: 'Product recall',

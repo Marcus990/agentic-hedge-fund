@@ -249,7 +249,7 @@ class DailyHarness:
 
     @contextmanager
     def _sources(self, clock: FixedClock) -> Iterator[Sources]:
-        """Short interest is missing on purpose, because it is optional."""
+        """Short interest and the big funds are missing on purpose, because they are optional."""
         nowhere = httpx.Client(transport=httpx.MockTransport(lambda _: httpx.Response(404)))
         limiter = RateLimiter(1, 1, monotonic=lambda: 0.0, sleep=lambda _: None)
         house = httpx.Client(transport=httpx.MockTransport(self._house_file))

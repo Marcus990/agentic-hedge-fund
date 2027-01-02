@@ -19,6 +19,7 @@ from hedgefund.collectors.massive import PriceBackfill, last_final_day
 from hedgefund.collectors.news import news_facts, news_since
 from hedgefund.collectors.records.base import RecordFormatError, RecordSource, record_facts
 from hedgefund.collectors.records.names import brand
+from hedgefund.collectors.sec.big_funds import BigFunds, count_holders, newest_file
 from hedgefund.collectors.sec.client import SecFormatError
 from hedgefund.collectors.sec.companies import (
     Company,
@@ -46,6 +47,7 @@ from hedgefund.creators.attention import (
     crowding_fact,
     crowding_warnings,
 )
+from hedgefund.db.big_funds import BigFundRepository
 from hedgefund.db.calendar import EarningsCalendarRepository
 from hedgefund.db.company_figures import CompanyFiguresRepository
 from hedgefund.db.congress import CongressRepository
@@ -134,9 +136,11 @@ class Collector:
         self._creators = CreatorCallRepository(connection)
         self._research = ResearchRepository(connection)
         self._congress = CongressRepository(connection)
+        self._big_funds = BigFundRepository(connection)
         self._record_sources: tuple[RecordSource, ...] = (
             *sources.records,
             CongressTrades(self._congress),
+            BigFunds(self._big_funds),
         )
         self._scanner = FilingScanner(
             sources.sec,
@@ -396,6 +400,15 @@ class Collector:
             self._congress.add(report, trades)
             read += 1
         return Finished(None, f"{read} of {len(new)} new reports read, {unreadable} unreadable")
+
+    def big_funds(self) -> Finished[None]:
+        """Compare the newest quarter with the one before. New files come four times a year."""
+        stored = self._big_funds.quarter()
+        if stored is not None and stored.file == newest_file(self._sources.sec):
+            return Finished(None, f"nothing newer than {stored.day}")
+        quarter, holders = count_holders(self._sources.sec)
+        self._big_funds.replace(quarter, holders)
+        return Finished(None, f"{quarter.investors} investors in {len(holders)} shares")
 
     def records(self, companies: Collection[Subject]) -> Finished[tuple[Fact, ...]]:
         """Official public records. A source that is down does not stop the others."""

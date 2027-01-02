@@ -47,6 +47,7 @@ const SOURCE_ORDER = [
   'sec',
   'planned_sales',
   'congress',
+  'big_funds',
   'news',
   'alpha_vantage',
   'contracts',

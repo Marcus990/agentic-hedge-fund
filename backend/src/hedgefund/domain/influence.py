@@ -111,6 +111,11 @@ SOURCE_DIALS: Mapping[str, Dial] = MappingProxyType(
             "On average, members of Congress did no better than the market.",
             _NBER + "w35041",
         ),
+        "big_funds": Dial(
+            Level.LOW,
+            "Shares that fewer funds held did worse in the next year, but the reports come late.",
+            _NBER + "w8151",
+        ),
         "contracts": Dial(
             Level.LOW,
             "Winners of large government contracts beat the market in one study.",
