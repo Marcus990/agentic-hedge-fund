@@ -15,6 +15,7 @@ from hedgefund.agents.fake import FakeLanguageModel, RecordedRequest, Reply
 from hedgefund.collectors.finra import FinraShortInterest
 from hedgefund.collectors.http import RateLimiter, SourceClient
 from hedgefund.collectors.news import Article
+from hedgefund.collectors.records.base import RecordSource
 from hedgefund.collectors.sec.companies import COMPANY_TICKERS_URL
 from hedgefund.collectors.sec.events import submissions_url
 from hedgefund.collectors.sec.index import index_url
@@ -211,6 +212,7 @@ class DailyHarness:
         self.database = database
         self.now = now
         self.market = FakeMarket()
+        self.records: tuple[RecordSource, ...] = ()
         self.edgar = FakeEdgar(edgar_pages())
         self.analysts = FakeLanguageModel(ANALYST_REPLIES)
         self.deciders = FakeLanguageModel((memo, decision("fundamentals-1", "filings-1")))
@@ -255,4 +257,5 @@ class DailyHarness:
                 trends=(),
                 products=ProductMap(()),
                 calendar=None,
+                records=self.records,
             )

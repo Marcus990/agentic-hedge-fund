@@ -46,7 +46,17 @@ test('no line runs behind a box that it does not belong to', () => {
     'creator_crowd',
     'position_monitor',
   ] as const;
-  const names = ['massive', 'valuation', 'news', 'alpha_vantage', 'apple_charts', 'steam'];
+  const names = [
+    'massive',
+    'valuation',
+    'news',
+    'alpha_vantage',
+    'contracts',
+    'trials',
+    'recalls',
+    'apple_charts',
+    'steam',
+  ];
   const { nodes, edges, box } = layOut(
     {
       ...team,

@@ -15,6 +15,8 @@ from hedgefund.collectors.alpha_vantage import (
 from hedgefund.collectors.http import SourceError
 from hedgefund.collectors.massive import PriceBackfill, last_final_day
 from hedgefund.collectors.news import news_facts, news_since
+from hedgefund.collectors.records.base import RecordFormatError, RecordSource, record_facts
+from hedgefund.collectors.records.names import brand
 from hedgefund.collectors.sec.client import SecFormatError
 from hedgefund.collectors.sec.companies import (
     Company,
@@ -91,6 +93,10 @@ class CollectionPlan:
     lead_places: int = 2
     """Places kept for names that trends or creators brought up."""
     study_again_after: timedelta = timedelta(days=21)
+
+
+class NoRecordsError(RuntimeError):
+    """No source of public records could be read."""
 
 
 class NothingToScreenError(RuntimeError):
@@ -359,6 +365,28 @@ class Collector:
             facts += news_facts(symbol, articles, now)
         missing = f", {unread} companies could not be read" if unread else ""
         return Finished(tuple(facts), f"{len(facts)} recent articles{missing}")
+
+    def records(self, companies: Collection[Subject]) -> Finished[tuple[Fact, ...]]:
+        """Official public records. A source that is down does not stop the others."""
+        wanted = [item for item in companies if not item.is_fund and brand(item.name)]
+        facts: list[Fact] = []
+        down: list[str] = []
+        for source in self._sources.records:
+            try:
+                facts += self._records_from(source, wanted)
+            except (RecordFormatError, SourceError) as error:
+                _log.warning("no more %s in this run: %s", source.name, error)
+                down.append(source.name)
+        if down and len(down) == len(self._sources.records):
+            raise NoRecordsError(f"no answer about {', '.join(down)}")
+        missing = f"; no answer about {', '.join(down)}" if down else ""
+        return Finished(tuple(facts), f"{len(facts)} records{missing}")
+
+    def _records_from(self, source: RecordSource, companies: Iterable[Subject]) -> Iterable[Fact]:
+        """Facts as they arrive, so that those read before a failure are kept."""
+        for company in companies:
+            now = self._clock.now()
+            yield from record_facts(source.name, company, source.records(company, now), now)
 
     def attention(
         self, chosen: Sequence[Company], stocks: Sequence[PriceSummary]

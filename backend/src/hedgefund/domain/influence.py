@@ -101,6 +101,21 @@ SOURCE_DIALS: Mapping[str, Dial] = MappingProxyType(
             "News fades within about three months, and you keep shares for years.",
             _NEWS,
         ),
+        "contracts": Dial(
+            Level.LOW,
+            "Winners of large government contracts beat the market in one study.",
+            "https://ideas.repec.org/a/eee/ecolet/v252y2025ics0165176525001727.html",
+        ),
+        "trials": Dial(
+            Level.NORMAL,
+            "Bad results moved shares more than good ones, and for longer, in one small study.",
+            "https://pmc.ncbi.nlm.nih.gov/articles/PMC3737210/",
+        ),
+        "recalls": Dial(
+            Level.LOW,
+            "Shares fell when a recall was announced, most of all for dangerous products.",
+            "https://epublications.marquette.edu/mgmt_fac/332",
+        ),
         "apple_charts": Dial(
             Level.LOW, "We found no good study about shares that are kept for years.", None
         ),

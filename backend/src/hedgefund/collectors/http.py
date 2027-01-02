@@ -58,7 +58,7 @@ class RateLimiter:
 
 
 class SourceClient:
-    """GET requests to one source, retrying only failures that may pass."""
+    """Read-only requests to one source, retrying only failures that may pass."""
 
     def __init__(
         self,
@@ -85,7 +85,13 @@ class SourceClient:
         headers: Mapping[str, str] | None = None,
     ) -> httpx.Response:
         """Return a successful response or raise `SourceError`."""
-        request = self._client.build_request("GET", url, params=params, headers=headers)
+        return self._send(self._client.build_request("GET", url, params=params, headers=headers))
+
+    def post(self, url: str, query: Mapping[str, object]) -> httpx.Response:
+        """Ask a source that takes its question as JSON. It must change nothing there."""
+        return self._send(self._client.build_request("POST", url, json=query))
+
+    def _send(self, request: httpx.Request) -> httpx.Response:
         for attempt in range(1, self._max_attempts + 1):
             self._limiter.wait()
             delay = min(2.0 ** (attempt - 1), self._max_delay)
