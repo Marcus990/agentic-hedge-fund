@@ -63,7 +63,7 @@ test('follows a run while it is going', async () => {
     ),
   };
   await openMap(working);
-  expect(screen.getByText('Live · skeptic')).toBeOnTheScreen();
+  expect(screen.getByText('Live · short desk')).toBeOnTheScreen();
   expect(screen.getByRole('button', { name: 'Short desk, working now, ACME' })).toBeOnTheScreen();
   mockServices.mac.on(TEAM, { body: team });
   await act(async () => jest.advanceTimersByTime(3_200));

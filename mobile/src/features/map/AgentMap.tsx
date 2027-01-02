@@ -26,7 +26,7 @@ const LIVE_MS = 1_800;
 const REPLAY_MS = 5_000;
 /** Spreads the dots of neighbouring lines evenly. */
 const GOLDEN = 0.618;
-const COLUMNS = ['Data', 'Agents', 'Decision'];
+const COLUMNS = ['Data', 'Desks', 'Decision'];
 
 /** The whole team on one screen: data on the left, the decision on the right. */
 export function AgentMap({ team }: { team: TeamActivity }) {
