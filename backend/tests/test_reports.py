@@ -78,7 +78,7 @@ def test_profits_that_the_team_could_not_know_are_left_out(harness: DailyHarness
 
 
 def test_a_run_is_cut_short_when_the_skeptic_gives_nothing_usable(harness: DailyHarness) -> None:
-    harness.deciders = FakeLanguageModel((memo_with_unknown_fact(),))
+    harness.deciders = FakeLanguageModel((memo_with_unknown_fact(),) * 2)
     harness.run()
     report = latest(harness)
     assert report.outcome is RunOutcome.CUT_SHORT

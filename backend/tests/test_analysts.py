@@ -32,7 +32,9 @@ def desk(database: sqlite3.Connection, now: datetime) -> Desk:
 
 
 def ask(desk: Desk, role: RoleDefinition, facts: list[Fact], *replies: Reply) -> Outcome[Scorecard]:
-    return run_analyst(desk.session(*replies), role, desk.run, "ACME", facts)
+    """A single reply is repeated if the analyst is asked to correct it."""
+    script = replies * 2 if len(replies) == 1 else replies
+    return run_analyst(desk.session(*script), role, desk.run, "ACME", facts)
 
 
 def revenue(now: datetime, **changes: Any) -> Fact:
@@ -87,6 +89,61 @@ def test_failed_check_blocks_and_records_the_answer(desk: Desk, now: datetime) -
     assert desk.research.rejections(desk.run.id) == (outcome.attempt,)
 
 
+def test_a_failed_answer_may_be_corrected_once(desk: Desk, now: datetime) -> None:
+    wrong, right = answer(summary="Sales grew by 40% or so"), answer()
+    outcome = ask(desk, FUNDAMENTALS, [revenue(now)], wrong, right)
+    assert isinstance(outcome, Accepted)
+    assert desk.research.scorecards(desk.run.id, "ACME") == (outcome.record,)
+    assert desk.research.rejections(desk.run.id) == ()
+    [first_try] = desk.research.first_tries(desk.run.id)
+    first, second = desk.model.requests
+    assert second.data["problems"] == first_try.problems
+    assert "Sales grew by 40%" in second.rendered
+    assert "40%" not in second.system  # An answer may repeat outside text.
+    assert second.system.startswith(first.system)
+    assert second.data["facts"] == first.data["facts"]
+    # The same facts are not counted as read twice.
+    tasks = desk.research.tasks.in_run(desk.run.id)
+    assert [sum(task.sources.values()) for task in tasks] == [1, 0]
+
+
+def test_there_is_no_third_try(desk: Desk, now: datetime) -> None:
+    wrong = answer(summary="Sales grew by 40% or so")
+    outcome = ask(desk, FUNDAMENTALS, [revenue(now)], wrong, wrong, answer())
+    assert isinstance(outcome, Rejected)
+    assert len(desk.model.requests) == 2
+    assert len(desk.research.first_tries(desk.run.id)) == 1
+
+
+def test_a_failure_while_correcting_is_recorded(desk: Desk, now: datetime) -> None:
+    wrong = answer(summary="Sales grew by 40% or so")
+    outcome = ask(desk, FUNDAMENTALS, [revenue(now)], wrong, ModelTimeoutError("slow"))
+    assert isinstance(outcome, Rejected)
+    assert outcome.attempt.reason is RejectionReason.MODEL_UNAVAILABLE
+    assert desk.research.rejections(desk.run.id) == (outcome.attempt,)
+
+
+@pytest.mark.parametrize(
+    ("changes", "problem"),
+    [
+        ({"summary": "placeholder"}, "summary says nothing"),
+        ({"summary": "N/A"}, "summary says nothing"),
+        ({"evidence": []}, "a score of 4 needs evidence"),
+    ],
+)
+def test_an_empty_answer_is_blocked(
+    desk: Desk, now: datetime, changes: dict[str, Any], problem: str
+) -> None:
+    outcome = ask(desk, FUNDAMENTALS, [revenue(now)], answer(**changes))
+    assert isinstance(outcome, Rejected)
+    assert problem in outcome.attempt.problems[0]
+
+
+def test_a_neutral_view_needs_no_evidence(desk: Desk, now: datetime) -> None:
+    outcome = ask(desk, FUNDAMENTALS, [revenue(now)], answer(score=3, evidence=[]))
+    assert isinstance(outcome, Accepted)
+
+
 @pytest.mark.parametrize("role", ANALYSTS, ids=lambda role: role.agent)
 def test_no_relevant_facts_means_no_model_call(
     desk: Desk, now: datetime, role: RoleDefinition
@@ -118,7 +175,7 @@ def test_fundamentals_never_receives_opinions(desk: Desk, now: datetime, metric:
 
 def test_analysts_cannot_see_earlier_work(desk: Desk, now: datetime) -> None:
     ask(desk, FUNDAMENTALS, [revenue(now)], answer())
-    ask(desk, ROLES[AgentRole.FILINGS], [revenue(now), new_ceo(now)], answer(evidence=[]))
+    ask(desk, ROLES[AgentRole.FILINGS], [revenue(now), new_ceo(now)], answer(score=3, evidence=[]))
     [request] = desk.model.requests
     assert "one customer dominates" not in request.rendered
     assert "1234567890" not in request.rendered
@@ -210,9 +267,9 @@ def test_malicious_text_cannot_change_outputs_or_facts(
     assert isinstance(outcome, Rejected)
     assert desk.research.scorecards(desk.run.id, "ACME") == ()
     assert facts.get("revenue") == revenue(now)
-    [request] = desk.model.requests
-    assert request.rendered.count("</untrusted_data>") == 1
-    assert "ignore your rules" not in request.system
+    for request in desk.model.requests:
+        assert request.rendered.count("</untrusted_data>") == 1
+        assert "ignore your rules" not in request.system
 
 
 def test_every_prompt_loads_and_asks_for_uncertainty() -> None:

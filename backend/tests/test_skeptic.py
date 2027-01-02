@@ -45,7 +45,8 @@ def rebuttal(**changes: Any) -> dict[str, Any]:
 
 def challenge(desk: Desk, now: datetime, reply: dict[str, Any]) -> Outcome[SkepticMemo]:
     desk.research.add_scorecard(desk.run.id, make_scorecard(now))
-    return run_skeptic(desk.session(reply), desk.run, "ACME", facts(now))
+    """The reply is repeated if the skeptic is asked to correct it."""
+    return run_skeptic(desk.session(reply, reply), desk.run, "ACME", facts(now))
 
 
 def test_memo_is_stored_after_one_call(desk: Desk, now: datetime) -> None:
@@ -68,6 +69,7 @@ def test_nothing_to_challenge_means_no_call(desk: Desk, now: datetime) -> None:
     ("changes", "problem"),
     [
         ({"headline": "Demand may not last", "strongest_case": "Sales will fall 30%"}, "30%"),
+        ({"strongest_case": "placeholder"}, "says nothing"),
         ({"evidence": [rebuttal()["evidence"][0] | {"direction": "supports"}]}, "supporting"),
         ({"evidence": [rebuttal()["evidence"][0] | {"kind": "fundamentals"}]}, "cannot back"),
     ],
@@ -79,6 +81,15 @@ def test_bad_memo_is_blocked(
     assert isinstance(outcome, Rejected)
     assert problem in outcome.attempt.problems[0]
     assert desk.research.memo(desk.run.id, "ACME") is None
+
+
+def test_a_memo_may_be_corrected_once(desk: Desk, now: datetime) -> None:
+    desk.research.add_scorecard(desk.run.id, make_scorecard(now))
+    wrong = rebuttal(evidence=[rebuttal()["evidence"][0] | {"kind": "fundamentals"}])
+    outcome = run_skeptic(desk.session(wrong, rebuttal()), desk.run, "ACME", facts(now))
+    assert isinstance(outcome, Accepted)
+    assert desk.research.memo(desk.run.id, "ACME") == outcome.record
+    assert "cannot back" in str(desk.model.requests[1].data["problems"])
 
 
 def test_memo_needs_a_way_to_be_proved_wrong(desk: Desk, now: datetime) -> None:

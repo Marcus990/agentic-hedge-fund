@@ -45,6 +45,8 @@ class RejectedAttempt(DomainModel):
     problems: Annotated[tuple[NonEmptyStr, ...], Field(min_length=1)]
     output: str | None = None
     """What the agent answered, as JSON, if it gave a readable answer."""
+    retried: bool = False
+    """The agent was asked to correct this, so its next answer counts instead."""
 
 
 class PitchResearch(DomainModel):

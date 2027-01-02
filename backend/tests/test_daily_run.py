@@ -181,7 +181,7 @@ def test_a_silent_agent_is_reported(harness: DailyHarness, silent: str) -> None:
 
 def test_an_answer_that_fails_the_checks_is_still_an_answer(harness: DailyHarness) -> None:
     unfounded = scorecard("insider_activity", "fundamentals.")
-    harness.analysts = FakeLanguageModel((unfounded, out_of_order, out_of_order))
+    harness.analysts = FakeLanguageModel((unfounded, unfounded, out_of_order, out_of_order))
     run = harness.run()
     assert "analysts" not in failures(run)
     [step] = [step for step in run.steps if step.name == "analysts"]
