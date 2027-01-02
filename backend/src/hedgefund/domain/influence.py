@@ -181,6 +181,11 @@ SOURCE_DIALS: Mapping[str, Dial] = MappingProxyType(
             "Nobody could tell beforehand which trading rules would work, and costs ate the gain.",
             _RULES,
         ),
+        "flows": Dial(
+            Level.LOW,
+            "Like other trading signals, it is too weak to beat the cost of trading on it.",
+            _RULES,
+        ),
         "reddit": Dial(
             Level.LOW,
             "Research on Reddit was useful before the GameStop craze of 2021, but not after.",

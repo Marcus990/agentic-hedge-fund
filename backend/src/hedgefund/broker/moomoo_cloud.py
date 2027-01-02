@@ -147,6 +147,10 @@ class _ResearchAnswer(BaseModel):
     data: dict[str, object] | None = None
 
 
+class BusyError(AccountDataError):
+    """The same question may work a little later."""
+
+
 class MoomooTransport:
     """Sends requests with a working token, and turns every failure into one error."""
 
@@ -168,10 +172,12 @@ class MoomooTransport:
     ) -> Result | None:
         """Public data about a share. `None` if moomoo has nothing about it."""
         response = self._get(path, params, Scope.QUOTES)
+        if response.status_code == HTTPStatus.TOO_MANY_REQUESTS or response.is_server_error:
+            raise BusyError(f"moomoo answered HTTP {response.status_code}")
         try:
             answer = _ResearchAnswer.model_validate_json(response.content)
             if answer.ret_code == _TOO_MANY_REQUESTS:
-                raise AccountDataError("moomoo is busy, so try again in a minute")
+                raise BusyError("moomoo is busy, so try again in a minute")
             if answer.ret_code in _NOTHING_KNOWN:
                 return None
             if answer.ret_code != 0:

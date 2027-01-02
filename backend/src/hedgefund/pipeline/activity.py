@@ -24,7 +24,7 @@ from hedgefund.domain.research import AgentRole
 from hedgefund.pipeline.run_log import ABANDONED_AFTER
 
 _RECORDS = ("contracts", "trials", "recalls", "planned_sales", "jobs")
-_VIEWS = ("analysts", "signals", "reddit")
+_VIEWS = ("valuation", "analysts", "signals", "flows", "reddit")
 
 STEP_SOURCES: Mapping[str, tuple[str, ...]] = MappingProxyType(
     {
@@ -51,7 +51,7 @@ STEP_SOURCES: Mapping[str, tuple[str, ...]] = MappingProxyType(
         "filings of holdings": ("sec",),
         "figures of holdings": ("sec", "valuation"),
         "news of holdings": ("news",),
-        "records of holdings": _RECORDS,
+        "records of holdings": (*_RECORDS, "valuation"),
         "earnings of holdings": ("alpha_vantage",),
     }
 )

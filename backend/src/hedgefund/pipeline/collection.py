@@ -75,9 +75,9 @@ from hedgefund.pipeline.run_log import Finished
 from hedgefund.pipeline.sources import Sources
 from hedgefund.screener.facts import measure_facts, price_facts
 from hedgefund.screener.models import Candidate, Lead, ScreenConfig
-from hedgefund.screener.screen import screen, typical_price
+from hedgefund.screener.screen import screen
 from hedgefund.screener.technicals import LOOKBACK, technicals
-from hedgefund.screener.valuation import typical_price_fact, valuation, valuation_facts
+from hedgefund.screener.valuation import valuation, valuation_facts
 
 _log = logging.getLogger(__name__)
 
@@ -305,12 +305,6 @@ class Collector:
         facts: list[Fact] = []
         failures = PageFailures()
         prices = {stock.symbol: stock for stock in stocks}
-        typical = typical_price(
-            stocks,
-            stored_fundamentals(self._figures),
-            known_by=self._clock.now(),
-            config=self._plan.screen,
-        )
         for company in chosen:
             now = self._clock.now()
             clusters = find_clusters(
@@ -335,8 +329,6 @@ class Collector:
             if self._trades_as_whole_shares(company.symbol):
                 measures = valuation(figures, years, price.close)
                 facts += valuation_facts(company, measures, price, now)
-                if typical is not None:
-                    facts.append(typical_price_fact(company.symbol, typical, price))
         return Finished(tuple(facts), f"{len(facts)} figures")
 
     def _trades_as_whole_shares(self, symbol: str) -> bool:
