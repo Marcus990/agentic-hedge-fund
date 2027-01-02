@@ -7,10 +7,12 @@ import pytest
 from api_support import API_DOCS, Backend, FakeClock, FakePitchResearch
 from fastapi.testclient import TestClient
 
+from agent_factories import make_evidence, make_fact
 from hedgefund.api.openapi import render_schema
 from hedgefund.api.readers import TrackRecord
 from hedgefund.db.listings import Listing, ListingRepository
-from hedgefund.domain.portfolio import AssetKind, Holding, PortfolioSnapshot
+from hedgefund.domain.checkups import Checkup, CheckupStatus
+from hedgefund.domain.portfolio import AssetKind, Holding, OtherHolding, PortfolioSnapshot
 from hedgefund.domain.records import (
     CompanyStudy,
     Gap,
@@ -151,6 +153,37 @@ def test_portfolio_writes_exact_decimals_and_utc_times(
     assert body["holdings"][0]["name"] == "Acme, Inc."
     assert body["holdings"][0]["weight"] == "0.333"
     assert body["holdings"][0]["market_value"] == "30"
+
+
+def test_a_holding_carries_the_latest_check_up_with_its_sources(
+    client: TestClient, backend: Backend, clock: FakeClock
+) -> None:
+    share = {"quantity": Decimal(1), "average_cost": Decimal(1), "market_price": Decimal(1)}
+    holding = Holding(symbol="ACME", kind=AssetKind.STOCK, **share)
+    cdr = OtherHolding(
+        name="Acme CDR", code="CA.ACME", quantity=Decimal(1), currency="CAD", tracks="ACME"
+    )
+    backend.orders.snapshot = PortfolioSnapshot(
+        as_of=clock.now(), cash=Decimal(0), holdings=(holding,), other_holdings=(cdr,)
+    )
+    assert client.get("/v1/portfolio").json()["holdings"][0]["checkup"] is None
+    fact = make_fact(clock.now(), id="n", source="news", source_url="https://example.com/a")
+    with backend() as needs:
+        needs.facts.add_many([fact])
+    backend.research.checkups["ACME"] = Checkup(
+        symbol="ACME",
+        created_at=clock.now(),
+        status=CheckupStatus.LOOK,
+        headline="A large customer left",
+        summary="Sales may fall",
+        evidence=(make_evidence(fact_ids=("n",), numbers=()),),
+        watch_for=("Another customer leaves",),
+    )
+    body = client.get("/v1/portfolio").json()
+    shown = body["holdings"][0]["checkup"]
+    assert (shown["status"], shown["headline"]) == ("look", "A large customer left")
+    assert shown["sources"][0]["url"] == "https://example.com/a"
+    assert body["other_holdings"][0]["checkup"] == shown
 
 
 def test_empty_and_missing_portfolios_are_different(

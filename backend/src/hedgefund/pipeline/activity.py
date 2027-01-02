@@ -6,7 +6,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from types import MappingProxyType
 
-from hedgefund.agents.roles import ANALYSTS, SKEPTIC
+from hedgefund.agents.roles import ANALYSTS, MONITOR, SKEPTIC
 from hedgefund.clock import Clock
 from hedgefund.db.daily_runs import DailyRun, DailyRunRepository, StepStatus, is_going
 from hedgefund.db.research import ResearchRepository
@@ -19,7 +19,7 @@ from hedgefund.domain.activity import (
     SourceStep,
     TeamActivity,
 )
-from hedgefund.domain.records import ResearchRun, RunReport
+from hedgefund.domain.records import ResearchRun, RunPurpose, RunReport
 from hedgefund.domain.research import AgentRole
 from hedgefund.pipeline.run_log import ABANDONED_AFTER
 
@@ -40,6 +40,11 @@ STEP_SOURCES: Mapping[str, tuple[str, ...]] = MappingProxyType(
         "short interest": ("finra",),
         "earnings dates": ("alpha_vantage",),
         "news": ("news",),
+        "your holdings": ("moomoo",),
+        "filings of holdings": ("sec",),
+        "figures of holdings": ("sec", "valuation"),
+        "news of holdings": ("news",),
+        "earnings of holdings": ("alpha_vantage",),
     }
 )
 """Where each step gets its data. A step that only works with stored data is not listed."""
@@ -59,6 +64,7 @@ class _Member:
 
 TEAM = (
     *(_Member(role.agent, "analysts", role.sources) for role in ANALYSTS),
+    _Member(MONITOR.agent, "check-ups", MONITOR.sources),
     _Member(SKEPTIC.agent, "skeptic", SKEPTIC.sources, _ANALYST_ROLES),
     _Member(
         AgentRole.PORTFOLIO_MANAGER,
@@ -92,14 +98,14 @@ class StoredActivity:
         )
 
     def _agents(self, run: DailyRun | None, *, going: bool) -> tuple[AgentActivity, ...]:
-        research = self._research_of(run)
-        tasks: tuple[AgentTask, ...] = ()
-        accepted: Mapping[AgentRole, int] = {}
-        rejected: Mapping[AgentRole, int] = {}
-        if research is not None:
-            tasks = self._research.tasks.in_run(research.id)
-            accepted = self._research.count_accepted(research.id)
-            rejected = Counter(item.agent for item in self._research.rejections(research.id))
+        tasks: list[AgentTask] = []
+        accepted: Counter[AgentRole] = Counter()
+        rejected: Counter[AgentRole] = Counter()
+        for research in self._research_of(run):
+            tasks += self._research.tasks.in_run(research.id)
+            accepted.update(self._research.count_accepted(research.id))
+            accepted[AgentRole.POSITION_MONITOR] += self._research.checkups.count(research.id)
+            rejected.update(item.agent for item in self._research.rejections(research.id))
         return tuple(
             _agent(
                 member,
@@ -112,12 +118,14 @@ class StoredActivity:
             for member in TEAM
         )
 
-    def _research_of(self, run: DailyRun | None) -> ResearchRun | None:
-        """Empty until the run begins its research."""
-        research = self._research.latest_run()
-        if run is None or research is None or research.started_at < run.started_at:
-            return None
-        return research
+    def _research_of(self, run: DailyRun | None) -> tuple[ResearchRun, ...]:
+        """Both for the holdings and for ideas. Empty until the run begins either."""
+        if run is None:
+            return ()
+        latest = (self._research.latest_run(purpose) for purpose in RunPurpose)
+        return tuple(
+            item for item in latest if item is not None and item.started_at >= run.started_at
+        )
 
 
 def _agent(

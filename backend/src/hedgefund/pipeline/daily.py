@@ -9,22 +9,26 @@ from collections import Counter
 from collections.abc import Collection, Mapping, Sequence
 from contextlib import suppress
 from dataclasses import dataclass
+from datetime import datetime, timedelta
 
 from hedgefund.agents.analyst import run_analyst
 from hedgefund.agents.manager import Candidate, Decision, run_manager
 from hedgefund.agents.model import LanguageModel
+from hedgefund.agents.monitor import run_monitor
 from hedgefund.agents.roles import ANALYSTS
 from hedgefund.agents.session import Accepted, AgentSession, Outcome, Rejected
 from hedgefund.agents.skeptic import run_skeptic
 from hedgefund.broker.base import AccountDataError
 from hedgefund.broker.moomoo_session import NotConnectedError
 from hedgefund.clock import Clock
-from hedgefund.collectors.sec.companies import Company
+from hedgefund.collectors.sec.companies import Company, CompanyDirectory
 from hedgefund.config import Settings
 from hedgefund.db.daily_runs import DailyRun, DailyRunRepository
+from hedgefund.db.prices import PriceSummary
 from hedgefund.domain.accounts import AccountMode
+from hedgefund.domain.checkups import Subject
 from hedgefund.domain.portfolio import PortfolioSnapshot
-from hedgefund.domain.records import RejectionReason, ResearchRun
+from hedgefund.domain.records import RejectionReason, ResearchRun, RunPurpose
 from hedgefund.domain.research import Fact, Pitch
 from hedgefund.pipeline.collection import CollectionPlan, Collector, Trends
 from hedgefund.pipeline.desks import Desks
@@ -34,7 +38,12 @@ from hedgefund.pipeline.run_log import Finished, RunLog, RunStoppedError
 from hedgefund.pipeline.sources import Sources
 from hedgefund.risk.results import Outcome as RiskOutcome
 
+_CHECK_AGAIN_AFTER = timedelta(days=7)
+_NEWSWORTHY = frozenset({"sec", "news"})
+"""Sources that bring events. Prices and ratios change every day, which is not news."""
+
 _NO_FACTS: tuple[Fact, ...] = ()
+_NOTHING: tuple[Subject, ...] = ()
 
 type Accounts = dict[OrderDesk, PortfolioSnapshot]
 """The accounts that have money in them, and what each held when the run began."""
@@ -103,22 +112,24 @@ class DailyWork:
         log.attempt("company figures", lambda: collect.figures(stocks, companies), None)
         trends = log.attempt("trends", collect.trends, Trends())
         log.attempt("earnings calendar", collect.calendar, None)
+        self._check_holdings(log, accounts, stocks, companies)
 
         chosen = log.require(
             "shortlist", lambda: collect.shortlist(stocks, companies, trends.leads, held)
         )
         if not chosen:
             return
+        symbols = [company.symbol for company in chosen]
         log.require("filings", lambda: collect.filings(chosen))
         todays = [
             *log.require("fundamentals", lambda: collect.fundamentals(chosen, stocks)),
             *log.require("context", lambda: collect.attention(chosen, stocks)),
             *log.attempt("short interest", lambda: collect.short_interest(chosen), _NO_FACTS),
-            *log.attempt("earnings dates", lambda: collect.earnings_dates(chosen), _NO_FACTS),
-            *log.attempt("news", lambda: collect.news([c.symbol for c in chosen]), _NO_FACTS),
+            *log.attempt("earnings dates", lambda: collect.earnings_dates(symbols), _NO_FACTS),
+            *log.attempt("news", lambda: collect.news(symbols), _NO_FACTS),
             *trends.facts,
         ]
-        facts = log.require("facts", lambda: collect.file_away(chosen, todays))
+        facts = log.require("facts", lambda: collect.file_away(symbols, todays))
 
         now = self._clock.now()
         run = ResearchRun(started_at=now, cutoff=now)
@@ -132,6 +143,70 @@ class DailyWork:
         if decision.pitches:
             unsized = log.require("tickets", lambda: self._propose(decision.pitches, accounts))
         self._finish_studies(run, {company.symbol for company in chosen} - unsized)
+
+    def _check_holdings(
+        self,
+        log: RunLog,
+        accounts: Accounts,
+        stocks: Sequence[PriceSummary],
+        companies: CompanyDirectory,
+    ) -> None:
+        """Look for news about what is already held. The search for ideas never waits on it."""
+        collect = self._collector
+        held = log.attempt("your holdings", lambda: self._held(accounts), _NOTHING)
+        if not held:
+            return
+        symbols = [subject.symbol for subject in held]
+        priced = {stock.symbol for stock in stocks}
+        found = (companies.find(symbol) for symbol in symbols if symbol in priced)
+        owned = [company for company in found if company is not None]
+        if owned:
+            log.attempt("filings of holdings", lambda: collect.filings(owned), None)
+        todays = [
+            *log.attempt(
+                "figures of holdings", lambda: collect.fundamentals(owned, stocks), _NO_FACTS
+            ),
+            *log.attempt("news of holdings", lambda: collect.news(symbols), _NO_FACTS),
+            *log.attempt(
+                "earnings of holdings", lambda: collect.earnings_dates(symbols), _NO_FACTS
+            ),
+            *log.attempt("prices of holdings", lambda: collect.movements(symbols), _NO_FACTS),
+        ]
+        log.attempt("check-ups", lambda: self._check_up(held, todays), None)
+
+    def _held(self, accounts: Accounts) -> Finished[tuple[Subject, ...]]:
+        """What any account holds, real ones included, without saying how much or where."""
+        symbols = {symbol for account in accounts.values() for symbol in account.symbols}
+        known = {desk.account.id for desk in accounts}
+        problems = []
+        for account in self._desks.real_accounts():
+            if account.id in known:
+                continue
+            try:
+                symbols |= self._desks.live(account).snapshot().symbols
+            except (AccountDataError, NotConnectedError) as error:
+                problems.append(f"{account.name}: {error}")
+        held = self._collector.subjects(symbols)
+        return Finished(held, "; ".join([f"{len(held)} companies and funds", *problems]))
+
+    def _check_up(self, held: Sequence[Subject], todays: Sequence[Fact]) -> Finished[None]:
+        facts = self._collector.file_away([item.symbol for item in held], todays).value
+        now = self._clock.now()
+        run = ResearchRun(started_at=now, cutoff=now, purpose=RunPurpose.CHECKUP)
+        self._desks.research.add_run(run)
+        session = self._session(self._team.analysts)
+        due = [item for item in held if self._is_due(item.symbol, facts[item.symbol], now)]
+        outcomes = [run_monitor(session, run, item, facts[item.symbol]) for item in due]
+        quiet = len(held) - len(due)
+        return Finished(None, f"{_tally(outcomes)}; {quiet} without anything new")
+
+    def _is_due(self, symbol: str, facts: Sequence[Fact], now: datetime) -> bool:
+        """Whether there is news since the last check-up, or that was long ago."""
+        last = self._desks.research.checkups.latest(symbol)
+        if last is None or now - last.created_at >= _CHECK_AGAIN_AFTER:
+            return True
+        known = self._collector.known_before(symbol, last.created_at)
+        return any(fact.source in _NEWSWORTHY and fact.id not in known for fact in facts)
 
     def _finish_studies(self, run: ResearchRun, symbols: Collection[str]) -> None:
         """Remember what need not be studied again soon. Unanswered questions still do."""
@@ -212,7 +287,8 @@ class DailyWork:
     ) -> Finished[Decision]:
         """Choose once, with the first practice account in mind. The rules then judge each.
 
-        What a real account holds is never shown to a model.
+        What a real account holds is never shown to the manager. Only the monitor learns
+        the names, as ADR 0005 explains.
         """
         desk, portfolio = next(item for item in accounts.items() if _is_practice(item[0]))
         decision = run_manager(

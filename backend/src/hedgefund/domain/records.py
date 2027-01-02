@@ -11,12 +11,19 @@ from hedgefund.domain.base import DomainModel, NonEmptyStr, Symbol, UtcDatetime
 from hedgefund.domain.research import AgentRole, Pitch, Scorecard, SkepticMemo
 
 
+class RunPurpose(StrEnum):
+    IDEAS = "ideas"
+    CHECKUP = "checkup"
+    """Looks only at what the owner already holds."""
+
+
 class ResearchRun(DomainModel):
     """One pass of the research team. Agents may only use facts known by `cutoff`."""
 
     id: UUID = Field(default_factory=uuid4)
     started_at: UtcDatetime
     cutoff: UtcDatetime
+    purpose: RunPurpose = RunPurpose.IDEAS
 
     @model_validator(mode="after")
     def _cutoff_is_not_in_the_future(self) -> Self:

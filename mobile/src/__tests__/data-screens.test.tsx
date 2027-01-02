@@ -64,6 +64,42 @@ describe('the account', () => {
     expect(screen.queryByRole('button', { name: missing })).toBeNull();
   });
 
+  test('news about a holding is on Home, and its sources are one tap away', async () => {
+    const checkup = {
+      status: 'watch',
+      headline: 'A large customer may leave',
+      summary: 'Its contract ends soon.',
+      evidence: [
+        {
+          kind: 'market_event',
+          direction: 'opposes',
+          statement: 'The customer talks to a rival',
+          fact_ids: ['n'],
+          numbers: [],
+        },
+      ],
+      sources: [
+        {
+          fact_id: 'n',
+          source: 'news',
+          url: 'https://example.com/a',
+          published_at: '2026-01-04T12:00:00Z',
+        },
+      ],
+      watch_for: ['The contract is not renewed'],
+      created_at: '2026-01-05T12:00:00Z',
+    };
+    const holdings = [{ ...losing, review_reasons: [], checkup }];
+    mockServices.mac.on('GET /v1/portfolio', { body: { ...account, holdings } });
+    await open('/');
+    await userEvent.press(
+      await screen.findByRole('button', { name: /Acme Tools.*A large customer may leave/ }),
+    );
+    expect(await screen.findByText('Something to watch')).toBeOnTheScreen();
+    await userEvent.press(screen.getByRole('button', { name: /What this is based on/ }));
+    expect(screen.getByRole('link', { name: /News article/ })).toBeOnTheScreen();
+  });
+
   test('a stock that is no longer held says so', async () => {
     mockServices.mac.on('GET /v1/portfolio', { body: account });
     await open('/holding/GONE');

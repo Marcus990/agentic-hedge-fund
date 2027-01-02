@@ -18,9 +18,10 @@ from hedgefund.db.approvals import ActivityKind
 from hedgefund.db.facts import FactRepository
 from hedgefund.domain.activity import TeamActivity
 from hedgefund.domain.base import UtcDatetime
+from hedgefund.domain.checkups import CheckupStatus
 from hedgefund.domain.portfolio import AssetKind, Holding, OtherHolding, OtherKind
 from hedgefund.domain.records import RunOutcome, RunReport
-from hedgefund.domain.research import Pitch, Scorecard, SkepticMemo
+from hedgefund.domain.research import Evidence, Pitch, Scorecard, SkepticMemo
 from hedgefund.market_days import LONGEST_OPEN
 
 router = APIRouter()
@@ -69,6 +70,27 @@ class TodayView(ResponseBody):
     """Empty until the first run."""
 
 
+class SourceView(ResponseBody):
+    """Where a cited fact came from."""
+
+    fact_id: str
+    source: str
+    url: str | None
+    published_at: UtcDatetime
+
+
+class CheckupView(ResponseBody):
+    """What the team last said about a company or fund that is held."""
+
+    status: CheckupStatus
+    headline: str
+    summary: str
+    evidence: tuple[Evidence, ...]
+    sources: tuple[SourceView, ...]
+    watch_for: tuple[str, ...]
+    created_at: UtcDatetime
+
+
 class HoldingView(ResponseBody):
     symbol: str
     name: str | None
@@ -88,6 +110,8 @@ class HoldingView(ResponseBody):
     """Why to look at this holding again. Usually empty, and never an instruction to sell."""
     stopped_trading: bool
     """No order can sell it, but the owner can close it at what the company paid."""
+    checkup: CheckupView | None
+    """Empty until the team has found something to read about it."""
 
 
 class OtherHoldingView(ResponseBody):
@@ -108,6 +132,8 @@ class OtherHoldingView(ResponseBody):
     weight: PlainDecimal | None
     tracks: str | None
     """The US stock behind a CDR. The CDR counts toward the limits for that company."""
+    checkup: CheckupView | None
+    """Of the company behind a CDR. The team has no data on other Canadian holdings."""
 
 
 class PortfolioView(ResponseBody):
@@ -119,15 +145,6 @@ class PortfolioView(ResponseBody):
     other_holdings: tuple[OtherHoldingView, ...]
     can_sell: bool
     """Whether an order to sell can be prepared here."""
-
-
-class SourceView(ResponseBody):
-    """Where a cited fact came from."""
-
-    fact_id: str
-    source: str
-    url: str | None
-    published_at: UtcDatetime
 
 
 class PitchView(ResponseBody):
@@ -247,11 +264,17 @@ def portfolio(needs: Needs, desk: ChosenDesk) -> PortfolioView:
                 name=needs.listings.company_name(holding.symbol),
                 stopped_trading=desk.positions is not None
                 and desk.positions.silent_position(holding.symbol) is not None,
+                checkup=_checkup_view(needs, holding.symbol),
             )
             for holding in snapshot.holdings
         ),
         other_holdings=tuple(
-            _other_holding_view(other, total) for other in snapshot.other_holdings
+            _other_holding_view(
+                other,
+                total,
+                None if other.tracks is None else _checkup_view(needs, other.tracks),
+            )
+            for other in snapshot.other_holdings
         ),
         can_sell=desk.sales is not None,
     )
@@ -261,7 +284,21 @@ def _gain(holding: Holding) -> Decimal:
     return holding.quantity * (holding.market_price - holding.average_cost)
 
 
-def _other_holding_view(other: OtherHolding, total: Decimal) -> OtherHoldingView:
+def _checkup_view(needs: Dependencies, symbol: str) -> CheckupView | None:
+    checkup = needs.research.latest_checkup(symbol)
+    if checkup is None:
+        return None
+    cited = (fact_id for item in checkup.evidence for fact_id in item.fact_ids)
+    return CheckupView(
+        **checkup.model_dump(exclude={"id", "symbol", "evidence"}),
+        evidence=checkup.evidence,
+        sources=_sources(needs.facts, cited),
+    )
+
+
+def _other_holding_view(
+    other: OtherHolding, total: Decimal, checkup: CheckupView | None
+) -> OtherHoldingView:
     value = other.in_us_dollars(other.market_value)
     return OtherHoldingView(
         **other.model_dump(exclude={"us_dollars_per_unit", "sector"}),
@@ -269,6 +306,7 @@ def _other_holding_view(other: OtherHolding, total: Decimal) -> OtherHoldingView
         unrealized_gain=other.unrealized_gain,
         us_dollar_value=None if value is None else value.quantize(Decimal("0.01")),
         weight=None if value is None else _weight(value, total),
+        checkup=checkup,
     )
 
 
@@ -283,6 +321,7 @@ def _holding_view(
     *,
     name: str | None,
     stopped_trading: bool,
+    checkup: CheckupView | None,
 ) -> HoldingView:
     return HoldingView(
         **holding.model_dump(exclude={"free_quantity"}),
@@ -293,6 +332,7 @@ def _holding_view(
         weight=_weight(holding.market_value, total),
         review_reasons=tuple(reasons),
         stopped_trading=stopped_trading,
+        checkup=checkup,
     )
 
 

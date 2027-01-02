@@ -53,6 +53,7 @@ from hedgefund.db.prices import PriceRepository, PriceSummary
 from hedgefund.db.research import ResearchRepository
 from hedgefund.db.securities import SecurityRepository
 from hedgefund.db.trends import TrendRepository
+from hedgefund.domain.checkups import Subject
 from hedgefund.domain.portfolio import AssetKind
 from hedgefund.domain.research import Fact
 from hedgefund.pipeline.company_figures import (
@@ -327,10 +328,10 @@ class Collector:
         report = self._sources.short_interest.collect_latest([item.symbol for item in chosen])
         return Finished(report.facts, f"settled {report.settlement}")
 
-    def earnings_dates(self, chosen: Sequence[Company]) -> Finished[tuple[Fact, ...]]:
+    def earnings_dates(self, wanted: Collection[str]) -> Finished[tuple[Fact, ...]]:
         if self._sources.calendar is None:
             return Finished((), "skipped, because no key is set")
-        now, symbols = self._clock.now(), {item.symbol for item in chosen}
+        now, symbols = self._clock.now(), set(wanted)
         reports = [self._calendar.next_report(symbol, now) for symbol in sorted(symbols)]
         facts = [next_report_fact(report) for report in reports if report is not None]
         facts += [
@@ -378,6 +379,30 @@ class Collector:
         ]
         return Finished(tuple(facts), f"{len(facts)} facts")
 
+    def movements(self, symbols: Collection[str]) -> Finished[tuple[Fact, ...]]:
+        """Prices of anything traded in the US, funds included."""
+        now, day = self._clock.now(), self._prices.latest_open_day()
+        summaries = () if day is None else self._prices.summarize(day)
+        found = [summary for summary in summaries if summary.symbol in symbols]
+        facts = [
+            *price_facts(found, retrieved_at=now),
+            *(fact for summary in found for fact in self._technicals(summary, now)),
+        ]
+        return Finished(tuple(facts), f"{len(found)} of {len(symbols)} have a price")
+
+    def subjects(self, symbols: Collection[str]) -> tuple[Subject, ...]:
+        """What an agent may know about each holding: what it is, and nothing else."""
+        listings = [self._listings.get(symbol) for symbol in sorted(symbols)]
+        return tuple(
+            Subject(symbol=item.symbol, name=item.company_name, is_fund=item.type_code == "ETF")
+            for item in listings
+            if item is not None
+        )
+
+    def known_before(self, symbol: str, moment: datetime) -> frozenset[str]:
+        """The ids of every fact that was already stored at that moment."""
+        return frozenset(fact.id for fact in self._facts.for_symbol(symbol, known_by=moment))
+
     def _technicals(self, stock: PriceSummary, now: datetime) -> tuple[Fact, ...]:
         start, end = stock.as_of - LOOKBACK, stock.as_of
         measures = technicals(
@@ -388,14 +413,14 @@ class Collector:
         return measure_facts(stock.symbol, end, measures, retrieved_at=now)
 
     def file_away(
-        self, chosen: Sequence[Company], todays: Iterable[Fact]
+        self, wanted: Collection[str], todays: Iterable[Fact]
     ) -> Finished[dict[str, tuple[Fact, ...]]]:
         """Store today's facts and return what is known about each company.
 
         Only filed events are taken from earlier runs. An old price or player count
         beside today's would only confuse the agents.
         """
-        symbols = {company.symbol for company in chosen}
+        symbols = set(wanted)
         current = [fact for fact in todays if fact.symbol in symbols]
         self._facts.add_many(current)
         now = self._clock.now()

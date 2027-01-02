@@ -1,5 +1,6 @@
 import type { OtherHoldingView } from '@/api';
 import { AppText, Card, DetailRow } from '@/components';
+import { CheckupCard } from '@/features/home/CheckupCard';
 import { gain, money, percent, quantity, worth } from '@/format';
 
 const KINDS: Record<OtherHoldingView['kind'], string> = {
@@ -28,6 +29,7 @@ export function OtherHolding({ holding }: { holding: OtherHoldingView }) {
           About {worth(inUsDollars)}
         </AppText>
       )}
+      {holding.checkup !== null && <CheckupCard checkup={holding.checkup} />}
       <Card>
         {holding.unrealized_gain !== null && (
           <DetailRow label="Since you bought it" value={gain(holding.unrealized_gain, currency)} />
@@ -51,6 +53,7 @@ export function OtherHolding({ holding }: { holding: OtherHoldingView }) {
       )}
       <AppText variant="small" tone="muted">
         To buy or sell it, use the moomoo app.
+        {tracks === null && ' The team has no news source for it yet.'}
       </AppText>
     </>
   );

@@ -2370,6 +2370,68 @@
         ],
         "title": "Catalyst"
       },
+      "CheckupStatus": {
+        "type": "string",
+        "enum": [
+          "steady",
+          "watch",
+          "look"
+        ],
+        "title": "CheckupStatus"
+      },
+      "CheckupView": {
+        "properties": {
+          "status": {
+            "$ref": "#/components/schemas/CheckupStatus"
+          },
+          "headline": {
+            "type": "string",
+            "title": "Headline"
+          },
+          "summary": {
+            "type": "string",
+            "title": "Summary"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/Evidence"
+            },
+            "type": "array",
+            "title": "Evidence"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/SourceView"
+            },
+            "type": "array",
+            "title": "Sources"
+          },
+          "watch_for": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Watch For"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "headline",
+          "summary",
+          "evidence",
+          "sources",
+          "watch_for",
+          "created_at"
+        ],
+        "title": "CheckupView",
+        "description": "What the team last said about a company or fund that is held."
+      },
       "CitedNumber": {
         "properties": {
           "fact_id": {
@@ -2724,6 +2786,16 @@
           "stopped_trading": {
             "type": "boolean",
             "title": "Stopped Trading"
+          },
+          "checkup": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CheckupView"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -2741,7 +2813,8 @@
           "weight",
           "opened_at",
           "review_reasons",
-          "stopped_trading"
+          "stopped_trading",
+          "checkup"
         ],
         "title": "HoldingView"
       },
@@ -3382,6 +3455,16 @@
               }
             ],
             "title": "Tracks"
+          },
+          "checkup": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CheckupView"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -3398,7 +3481,8 @@
           "unrealized_gain",
           "us_dollar_value",
           "weight",
-          "tracks"
+          "tracks",
+          "checkup"
         ],
         "title": "OtherHoldingView",
         "description": "Cannot be traded here. Amounts are in `currency`, unless the name says otherwise."

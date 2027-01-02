@@ -39,7 +39,13 @@ test('lines run from the edge of one box to the edge of the next', () => {
 });
 
 test('no line runs behind a box that it does not belong to', () => {
-  const everyone = ['filings', 'catalyst', 'trend_scout', 'creator_crowd'] as const;
+  const everyone = [
+    'filings',
+    'catalyst',
+    'trend_scout',
+    'creator_crowd',
+    'position_monitor',
+  ] as const;
   const names = ['massive', 'valuation', 'news', 'alpha_vantage', 'apple_charts', 'steam'];
   const { nodes, edges, box } = layOut(
     {
@@ -91,6 +97,17 @@ test('an idea goes on to the rules and to you', () => {
   const now = withAgent('portfolio_manager', { accepted: 1 });
   expect(flows(now)['rules>you']).toBe('carried');
   expect(flows({ ...now, current_step: 'tickets' })['rules>you']).toBe('live');
+});
+
+test('the holdings monitor learns from the broker what to check', () => {
+  const monitor = { ...team.agents[0]!, agent: 'position_monitor' as const, hears: [] };
+  const flowWhen = (change: Partial<typeof monitor>) =>
+    flows({ ...team, agents: [...team.agents, { ...monitor, ...change }] })[
+      'source:moomoo>agent:position_monitor'
+    ];
+  expect(flowWhen({ state: 'working' })).toBe('live');
+  expect(flowWhen({ state: 'done', accepted: 2 })).toBe('carried');
+  expect(flowWhen({ state: 'idle', accepted: 0 })).toBe('quiet');
 });
 
 test('a run from before facts were counted goes by its answers', () => {

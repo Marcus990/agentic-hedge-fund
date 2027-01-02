@@ -7,7 +7,9 @@ from datetime import datetime
 from uuid import UUID
 
 from hedgefund.db.agent_tasks import AgentTaskRepository
-from hedgefund.domain.records import PitchResearch, RejectedAttempt, ResearchRun
+from hedgefund.db.checkups import CheckupRepository
+from hedgefund.domain.checkups import Checkup
+from hedgefund.domain.records import PitchResearch, RejectedAttempt, ResearchRun, RunPurpose
 from hedgefund.domain.research import AgentRole, Pitch, Scorecard, SkepticMemo
 
 
@@ -20,23 +22,25 @@ class ResearchRepository:
     def __init__(self, connection: sqlite3.Connection) -> None:
         self._connection = connection
         self.tasks = AgentTaskRepository(connection)
+        self.checkups = CheckupRepository(connection)
 
     def add_run(self, run: ResearchRun) -> None:
         self._connection.execute(
-            "INSERT INTO research_runs (id, started_at, cutoff) VALUES (?, ?, ?)",
-            (str(run.id), run.started_at.isoformat(), run.cutoff.isoformat()),
+            "INSERT INTO research_runs (id, started_at, cutoff, purpose) VALUES (?, ?, ?, ?)",
+            (str(run.id), run.started_at.isoformat(), run.cutoff.isoformat(), run.purpose.value),
         )
 
     def get_run(self, run_id: UUID) -> ResearchRun | None:
         row = self._connection.execute(
-            "SELECT id, started_at, cutoff FROM research_runs WHERE id = ?", (str(run_id),)
+            "SELECT id, started_at, cutoff, purpose FROM research_runs WHERE id = ?", (str(run_id),)
         ).fetchone()
         return None if row is None else ResearchRun.model_validate(dict(row))
 
-    def latest_run(self) -> ResearchRun | None:
+    def latest_run(self, purpose: RunPurpose = RunPurpose.IDEAS) -> ResearchRun | None:
         row = self._connection.execute(
-            "SELECT id, started_at, cutoff FROM research_runs "
-            "ORDER BY started_at DESC, rowid DESC LIMIT 1"
+            "SELECT id, started_at, cutoff, purpose FROM research_runs WHERE purpose = ? "
+            "ORDER BY started_at DESC, rowid DESC LIMIT 1",
+            (purpose.value,),
         ).fetchone()
         return None if row is None else ResearchRun.model_validate(dict(row))
 
@@ -48,6 +52,9 @@ class ResearchRepository:
         answered = {row["symbol"] for row in rows}
         blocked = {attempt.symbol for attempt in self.rejections(run_id)}
         return tuple(sorted(answered | {symbol for symbol in blocked if symbol is not None}))
+
+    def latest_checkup(self, symbol: str) -> Checkup | None:
+        return self.checkups.latest(symbol)
 
     def add_scorecard(self, run_id: UUID, scorecard: Scorecard) -> None:
         self._add(run_id, "scorecard", scorecard.agent, scorecard)

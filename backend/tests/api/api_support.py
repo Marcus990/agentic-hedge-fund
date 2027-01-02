@@ -26,6 +26,7 @@ from hedgefund.db.connection import connect
 from hedgefund.db.orders import PositionClosure
 from hedgefund.domain.accounts import PRACTICE_ACCOUNT_ID, Account
 from hedgefund.domain.activity import TeamActivity
+from hedgefund.domain.checkups import Checkup
 from hedgefund.domain.portfolio import OrderSide, OrderTicket, PortfolioSnapshot
 from hedgefund.domain.records import RunReport
 from hedgefund.domain.research import AgentRole, Pitch, Scorecard, SkepticMemo
@@ -146,6 +147,7 @@ class FakeResearch:
     pitches: list[Pitch] = field(default_factory=list)
     findings: dict[UUID, FakePitchResearch] = field(default_factory=dict)
     blocks: dict[UUID, tuple[str, ...]] = field(default_factory=dict)
+    checkups: dict[str, Checkup] = field(default_factory=dict)
 
     def get_pitch(self, pitch_id: UUID) -> Pitch | None:
         return next((pitch for pitch in self.pitches if pitch.id == pitch_id), None)
@@ -155,6 +157,9 @@ class FakeResearch:
 
     def research_for_pitch(self, pitch_id: UUID) -> FakePitchResearch | None:
         return self.findings.get(pitch_id)
+
+    def latest_checkup(self, symbol: str) -> Checkup | None:
+        return self.checkups.get(symbol)
 
     def block_reasons(self, account_id: UUID, pitch_id: UUID) -> tuple[str, ...]:  # noqa: ARG002
         return self.blocks.get(pitch_id, ())

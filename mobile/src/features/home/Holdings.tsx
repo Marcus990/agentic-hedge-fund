@@ -46,7 +46,7 @@ function OtherRow({ other }: { other: OtherHoldingView }) {
     <ListRow
       badge={other.symbol}
       title={other.name}
-      detail={shares(other.quantity)}
+      detail={newsAbout(other) ?? shares(other.quantity)}
       {...(value !== null && { value: worth(value, currency) })}
       {...(change !== null && { valueDetail: gain(change, currency), valueTone: tone(change) })}
       // The code names the market, because other companies may have the same symbol in the US.
@@ -63,9 +63,14 @@ function isCanadian({ currency }: OtherHoldingView) {
   return currency === 'CAD';
 }
 
-function needsAttention({ stopped_trading: hasStopped, review_reasons: reasons }: HoldingView) {
-  if (hasStopped) return 'Stopped trading';
-  return reasons.length > 0 ? 'Worth another look' : null;
+function needsAttention(holding: HoldingView) {
+  if (holding.stopped_trading) return 'Stopped trading';
+  return holding.review_reasons.length > 0 ? 'Worth another look' : newsAbout(holding);
+}
+
+/** Only news that matters. A steady holding needs no words. */
+function newsAbout({ checkup }: HoldingView | OtherHoldingView) {
+  return checkup === null || checkup.status === 'steady' ? null : checkup.headline;
 }
 
 function tone(change: string) {

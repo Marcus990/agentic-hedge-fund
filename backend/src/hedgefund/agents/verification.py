@@ -8,6 +8,7 @@ from collections.abc import Iterable, Mapping
 from datetime import datetime
 
 from hedgefund.agents.numbers import is_exact, known_fact_dates, unsupported
+from hedgefund.domain.checkups import Checkup
 from hedgefund.domain.research import Evidence, Fact, Pitch, Scorecard, SkepticMemo
 
 Facts = Mapping[str, Fact]
@@ -30,6 +31,14 @@ def verify_memo(memo: SkepticMemo, facts: Facts, cutoff: datetime) -> tuple[str,
     return (
         *_check_substance("strongest_case", memo.strongest_case),
         *_verify(memo.symbol, memo.evidence, prose, facts, cutoff),
+    )
+
+
+def verify_checkup(checkup: Checkup, facts: Facts, cutoff: datetime) -> tuple[str, ...]:
+    prose = (checkup.headline, checkup.summary, *checkup.watch_for)
+    return (
+        *_check_substance("summary", checkup.summary),
+        *_verify(checkup.symbol, checkup.evidence, prose, facts, cutoff),
     )
 
 

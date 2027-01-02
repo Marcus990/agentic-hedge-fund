@@ -367,12 +367,14 @@ class TestRealAccount:
         assert "TFSA" not in run.steps[-1].detail
         assert len(harness.desk.tickets_since(harness.now)) == 1
 
-    def test_is_left_alone_while_real_orders_are_off(
+    def test_is_only_read_while_real_orders_are_off(
         self, harness: DailyHarness, moomoo: FakeMoomoo
     ) -> None:
         account = real_account(harness.database, harness.now)
         harness.run()
-        assert moomoo.requests == []
+        paths = {request.url.path.rsplit("/", 1)[-1] for request in moomoo.requests}
+        assert paths == {"funds", "positions"}
+        assert self.book.sent == []
         (ticket,) = harness.desk.tickets_since(harness.now)
         assert ticket.pitch_id is not None
         reasons = harness.desk.research.block_reasons(account.id, ticket.pitch_id)

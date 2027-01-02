@@ -36,6 +36,12 @@ export const AGENT_LOOKS: Partial<Record<AgentRole, Look>> = {
     symbol: 'megaphone.fill',
     about: 'Checks whether attention from creators online looks healthy.',
   },
+  position_monitor: {
+    short: 'Holdings',
+    symbol: 'eye.fill',
+    about:
+      'Checks the news about everything you own. It knows the names, but never how much you have.',
+  },
   skeptic: {
     short: 'Skeptic',
     symbol: 'exclamationmark.shield.fill',
@@ -102,7 +108,8 @@ const SOURCE_LOOKS: Record<string, Look> = {
   moomoo: {
     short: 'moomoo',
     symbol: 'briefcase.fill',
-    about: 'What your accounts hold, and live prices. The agents never see your real holdings.',
+    about:
+      'What your accounts hold, and live prices. Only the holdings monitor learns what you own, and never how much.',
   },
 };
 
