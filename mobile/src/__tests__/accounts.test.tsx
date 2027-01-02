@@ -140,8 +140,8 @@ test('a real account is marked as real money and cannot be traded', async () => 
   await press('Show this account');
   expect(await screen.findByText('US$2,500.25')).toBeOnTheScreen();
   expect(sent).toEqual({ name: 'My account', ending: '6543' });
-  expect(screen.getAllByText('Real money')).not.toHaveLength(0);
-  expect(screen.queryByText('Paper money')).toBeNull();
+  expect(screen.getAllByText('Real Money')).not.toHaveLength(0);
+  expect(screen.queryByText('Paper Money')).toBeNull();
   expect(screen.getByText('CA$450.00')).toBeOnTheScreen();
   expect(screen.getByText('No order in this account')).toBeOnTheScreen();
   await press(/^Acme Tools/);

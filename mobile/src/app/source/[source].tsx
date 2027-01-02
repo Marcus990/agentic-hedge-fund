@@ -42,7 +42,7 @@ export default function SourceScreen() {
           });
           return (
             <>
-              <Section title="In the latest run">
+              <Section title="In the Latest Run">
                 {steps.length === 0 && <AppText tone="muted">It was not used yet.</AppText>}
                 <List>
                   {steps.map((step) => (
@@ -56,7 +56,7 @@ export default function SourceScreen() {
                 </List>
               </Section>
               {readers.length > 0 && (
-                <Section title="Who reads it">
+                <Section title="Who Reads It">
                   <List>
                     {readers.map(({ agent, facts }) => (
                       <ListRow

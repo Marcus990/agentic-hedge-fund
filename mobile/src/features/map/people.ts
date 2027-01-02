@@ -30,9 +30,10 @@ export const AGENT_LOOKS: Partial<Record<AgentRole, Look>> = {
     about: 'Follows the money of insiders, activists, big funds and members of Congress.',
   },
   catalyst: {
-    short: 'Event-driven',
+    short: 'News & Events',
     symbol: 'bolt.fill',
-    about: 'Looks for announcements, news and dates that could move the share price.',
+    about:
+      'Reads the news, company announcements and results dates that could move the share price.',
   },
   regulatory: {
     short: 'Regulatory',
@@ -40,7 +41,7 @@ export const AGENT_LOOKS: Partial<Record<AgentRole, Look>> = {
     about: 'Reads official records: government contracts, drug trials and recalls.',
   },
   trend_scout: {
-    short: 'Alt data',
+    short: 'Alt Data',
     symbol: 'flame.fill',
     about: 'Alternative data: looks for products that people suddenly use more.',
   },
@@ -56,13 +57,13 @@ export const AGENT_LOOKS: Partial<Record<AgentRole, Look>> = {
       'Checks the news about everything you own. It knows the names, but never how much you have.',
   },
   skeptic: {
-    short: 'Short desk',
+    short: 'Short Desk',
     symbol: 'exclamationmark.shield.fill',
     about:
       'Argues against every company, as a short seller would. It only argues, and never bets against a share.',
   },
   portfolio_manager: {
-    short: 'Manager',
+    short: 'Portfolio Manager',
     symbol: 'crown.fill',
     about: 'Weighs the report of every desk and decides which ideas reach you, if any.',
   },
@@ -74,7 +75,7 @@ interface SourceLook extends Look {
 
 const SOURCE_LOOKS: Record<string, SourceLook> = {
   finra: {
-    short: 'Short sales',
+    short: 'Short Sales',
     symbol: 'arrow.down.right',
     about: 'FINRA: how many shares are sold by people who expect a fall.',
     origin: {
@@ -130,7 +131,7 @@ const SOURCE_LOOKS: Record<string, SourceLook> = {
     },
   },
   planned_sales: {
-    short: 'Planned sales',
+    short: 'Planned Sales',
     symbol: 'calendar.badge.minus',
     about: 'Notices from managers and large owners who are about to sell their shares.',
     origin: {
@@ -151,7 +152,7 @@ const SOURCE_LOOKS: Record<string, SourceLook> = {
     },
   },
   big_funds: {
-    short: 'Big funds',
+    short: 'Big Funds',
     symbol: 'building.2.fill',
     about:
       'How many of more than 8,000 large investors hold a share, compared with three months earlier. They report only four times a year.',
@@ -192,7 +193,7 @@ const SOURCE_LOOKS: Record<string, SourceLook> = {
     },
   },
   trials: {
-    short: 'Drug trials',
+    short: 'Drug Trials',
     symbol: 'cross.case.fill',
     about: 'Medical studies that the company runs, and whether one was stopped.',
     origin: {
@@ -212,7 +213,7 @@ const SOURCE_LOOKS: Record<string, SourceLook> = {
     },
   },
   apple_charts: {
-    short: 'App charts',
+    short: 'App Charts',
     symbol: 'square.stack.3d.up.fill',
     about: 'Apple: which apps are downloaded most.',
     origin: { publisher: 'Apple', url: 'https://rss.marketingtools.apple.com', cost: 'Free' },

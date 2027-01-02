@@ -39,7 +39,7 @@ function Study({ company }: { company: CompanyStudy }) {
         {symbol} · Research, not advice to buy
       </AppText>
       {profits.length > 0 && (
-        <Section title="Profit by year">
+        <Section title="Profit by Year">
           <ProfitChart years={profits} />
         </Section>
       )}

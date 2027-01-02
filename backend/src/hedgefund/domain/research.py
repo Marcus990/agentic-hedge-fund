@@ -19,7 +19,7 @@ class AgentRole(StrEnum):
     FILINGS = "filings"
     """The ownership desk."""
     CATALYST = "catalyst"
-    """The event-driven desk."""
+    """The news and events desk."""
     REGULATORY = "regulatory"
     TREND_SCOUT = "trend_scout"
     """The alternative data desk."""

@@ -40,7 +40,7 @@ function PairForm({ scanned }: { scanned: Details }) {
   const earlierMessage = state.status === 'unpaired' ? state.message : null;
 
   return (
-    <Screen title="Connect to your Mac">
+    <Screen title="Connect to Your Mac">
       <AppText>
         AI agents on your Mac study stocks. You decide what happens, with practice money.
       </AppText>

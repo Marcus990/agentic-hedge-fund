@@ -24,7 +24,7 @@ test('pairs, and then shows Home', async () => {
   mac
     .on('GET /v1/health', { body: { status: 'ok' } })
     .on('POST /v1/pairing', { status: 201, body: { device_id: DEVICE, token: 't' } });
-  expect(await screen.findByText('Paper money')).toBeOnTheScreen();
+  expect(await screen.findByText('Paper Money')).toBeOnTheScreen();
   await userEvent.type(screen.getByLabelText('Address of your Mac'), 'mac.example.ts.net');
   await userEvent.type(screen.getByLabelText('Pairing code'), 'ABCDE-FGHJK');
   await userEvent.press(screen.getByRole('button', { name: 'Pair this phone' }));
@@ -62,7 +62,7 @@ test('a link does nothing on a phone that is already paired', async () => {
     initialUrl: '/pair?address=https%3A%2F%2Fevil.example&code=X',
   });
   expect(await screen.findByRole('button', { name: 'Settings' })).toBeOnTheScreen();
-  expect(screen.queryByText('Connect to your Mac')).toBeNull();
+  expect(screen.queryByText('Connect to Your Mac')).toBeNull();
 });
 
 test('explains a failure and stays on the pairing screen', async () => {
@@ -85,7 +85,7 @@ test('unpairing tells the Mac and removes the key and the token', async () => {
   const { mac, vault, connections } = await openApp();
   mac.on('DELETE /v1/devices/11111111-1111-4111-8111-111111111111', { status: 204 });
   await userEvent.press(await screen.findByRole('button', { name: 'Unpair this phone' }));
-  expect(await screen.findByText('Connect to your Mac')).toBeOnTheScreen();
+  expect(await screen.findByText('Connect to Your Mac')).toBeOnTheScreen();
   expect(vault.remove).toHaveBeenCalled();
   expect(connections.clear).toHaveBeenCalled();
   expect(screen.queryByText('Please note')).toBeNull();
