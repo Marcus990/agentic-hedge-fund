@@ -199,7 +199,9 @@ def _fact(
     retrieved_at: datetime,
     source_url: str | None = None,
 ) -> Fact:
-    digest = hashlib.sha256(f"{value}|{text}".encode()).hexdigest()[:16]
+    # A yardstick worked out again later is a new fact, even if its value is the same.
+    content = f"{value}|{text}|{published_at.isoformat()}"
+    digest = hashlib.sha256(content.encode()).hexdigest()[:16]
     return Fact(
         id=f"{SOURCE}:{symbol}:{metric}:{day}:{digest}",
         symbol=symbol,
