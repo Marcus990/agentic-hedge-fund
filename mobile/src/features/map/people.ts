@@ -74,6 +74,11 @@ const SOURCE_LOOKS: Record<string, Look> = {
     symbol: 'calendar',
     about: 'Alpha Vantage: when companies report their results.',
   },
+  news: {
+    short: 'News',
+    symbol: 'newspaper.fill',
+    about: 'Massive: recent articles and press releases about each company.',
+  },
   apple_charts: {
     short: 'App charts',
     symbol: 'square.stack.3d.up.fill',

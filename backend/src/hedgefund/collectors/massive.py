@@ -1,4 +1,4 @@
-"""Whole-market daily prices and splits from Massive (formerly Polygon).
+"""Whole-market daily prices, splits and company news from Massive (formerly Polygon).
 
 Bars are requested with `adjusted=false`; `hedgefund.db.prices` explains why.
 The key travels in a header, never in a URL.
@@ -14,10 +14,11 @@ from itertools import batched
 from typing import Protocol, TypeGuard
 
 import httpx
-from pydantic import BaseModel, Field, SecretStr, TypeAdapter, ValidationError
+from pydantic import AwareDatetime, BaseModel, Field, SecretStr, TypeAdapter, ValidationError
 
 from hedgefund.clock import MARKET_TIME, Clock
 from hedgefund.collectors.http import RateLimiter, SourceClient, SourceError
+from hedgefund.collectors.news import Article
 from hedgefund.db.dividends import Dividend
 from hedgefund.db.listings import Listing
 from hedgefund.db.prices import PriceBar, PriceRepository, Split, weekdays
@@ -119,6 +120,25 @@ class _TickerPage(BaseModel):
     status: str
     results: list[_TickerRow]
     next_url: str | None = None
+
+
+class _Publisher(BaseModel):
+    name: str = Field(min_length=1)
+
+
+class _NewsRow(BaseModel):
+    id: str = Field(min_length=1)
+    publisher: _Publisher
+    title: str = Field(min_length=1)
+    description: str | None = None
+    article_url: str | None = None
+    published_utc: AwareDatetime
+    tickers: list[str]
+
+
+class _NewsPage(BaseModel):
+    status: str
+    results: list[_NewsRow] = []
 
 
 class MassiveClient:
@@ -229,6 +249,32 @@ class MassiveClient:
                     exchange=row.primary_exchange or None,
                 )
         return tuple(listings.values())
+
+    def fetch_news(self, symbol: str, since: date) -> tuple[Article, ...]:
+        """Return the newest articles that name this symbol. One page is plenty."""
+        params: dict[str, str | int] = {
+            "ticker": symbol,
+            "published_utc.gte": since.isoformat(),
+            "limit": 50,
+            "order": "desc",
+            "sort": "published_utc",
+        }
+        response = self._get(f"{BASE_URL}/v2/reference/news", params)
+        page = _parse(response, _NewsPage)
+        if page.status != "OK":
+            raise SourceError(response.url, f"status is {page.status!r}")
+        return tuple(
+            Article(
+                id=row.id,
+                publisher=row.publisher.name,
+                title=row.title,
+                summary=row.description or "",
+                url=_web_address(row.article_url),
+                symbols=frozenset(row.tickers),
+                published_at=row.published_utc.astimezone(UTC),
+            )
+            for row in page.results
+        )
 
     def _pages[T: _SplitPage | _DividendPage | _TickerPage](
         self, url: str, params: Mapping[str, str | int], model: type[T]
@@ -349,6 +395,11 @@ class PriceBackfill:
     def _traded_after(self, day: date) -> bool:
         latest = self._prices.latest_open_day()
         return latest is not None and latest > day
+
+
+def _web_address(url: str | None) -> str | None:
+    """The app opens this, so nothing but a normal web page is allowed."""
+    return url if url is not None and url.startswith("https://") else None
 
 
 def _to_dividend(row: _DividendRow) -> Dividend:

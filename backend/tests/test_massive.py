@@ -374,3 +374,42 @@ def test_dividends_are_asked_for_by_symbol_and_only_in_dollars() -> None:
     assert requests[0].url.params["ex_dividend_date.gte"] == "2025-06-02"
     client.fetch_dividends([f"A{chr(65 + n // 26)}{chr(65 + n % 26)}" for n in range(101)], MONDAY)
     assert len(requests) == 3
+
+
+def news_row(**changes: object) -> dict[str, object]:
+    values = {"id": "n1", "publisher": {"name": "Paper"}, "title": "Acme wins a deal"}
+    values |= {"article_url": "https://example.com/a", "published_utc": "2025-06-02T12:00:00Z"}
+    return values | {"tickers": ["ACME"], "insights": [{"sentiment": "positive"}]} | changes
+
+
+def test_news_is_asked_for_by_symbol_and_links_only_to_web_pages() -> None:
+    requests: list[httpx.Request] = []
+    rows = [news_row(description="A big one"), news_row(article_url="javascript:alert(1)")]
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        return httpx.Response(200, json={"status": "OK", "results": rows})
+
+    first, second = make_client(handler).fetch_news("ACME", MONDAY)
+    assert (first.publisher, first.title, first.summary) == (
+        "Paper",
+        "Acme wins a deal",
+        "A big one",
+    )
+    assert first.published_at == datetime(2025, 6, 2, 12, tzinfo=UTC)
+    assert (first.url, second.url, second.summary) == ("https://example.com/a", None, "")
+    assert requests[0].url.params["ticker"] == "ACME"
+    assert requests[0].url.params["published_utc.gte"] == "2025-06-02"
+    assert KEY not in str(requests[0].url)
+
+
+@pytest.mark.parametrize(
+    "page",
+    [
+        {"status": "ERROR"},
+        {"status": "OK", "results": [news_row(published_utc="2025-06-02T12:00")]},
+    ],
+)
+def test_news_in_an_unknown_form_is_refused(page: object) -> None:
+    with pytest.raises(SourceError):
+        make_client(lambda _: httpx.Response(200, json=page)).fetch_news("ACME", MONDAY)

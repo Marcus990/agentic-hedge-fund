@@ -14,6 +14,7 @@ from hedgefund.collectors.alpha_vantage import (
 )
 from hedgefund.collectors.http import SourceError
 from hedgefund.collectors.massive import PriceBackfill, last_final_day
+from hedgefund.collectors.news import news_facts, news_since
 from hedgefund.collectors.sec.client import SecFormatError
 from hedgefund.collectors.sec.companies import (
     Company,
@@ -338,6 +339,25 @@ class Collector:
             if change.symbol in symbols
         ]
         return Finished(tuple(facts), f"{len(facts)} dates")
+
+    def news(self, symbols: Collection[str]) -> Finished[tuple[Fact, ...]]:
+        """Recent articles. A failure for one company does not stop the others."""
+        now = self._clock.now()
+        facts: list[Fact] = []
+        failures = PageFailures()
+        unread = 0
+        for symbol in symbols:
+            try:
+                articles = self._sources.market.fetch_news(symbol, news_since(now))
+            except SourceError as error:
+                failures.skip_or_raise(error)
+                _log.warning("no news for %s: %s", symbol, error)
+                unread += 1
+                continue
+            failures.page_was_read()
+            facts += news_facts(symbol, articles, now)
+        missing = f", {unread} companies could not be read" if unread else ""
+        return Finished(tuple(facts), f"{len(facts)} recent articles{missing}")
 
     def attention(
         self, chosen: Sequence[Company], stocks: Sequence[PriceSummary]

@@ -45,6 +45,7 @@ const SOURCE_ORDER = [
   'massive',
   'valuation',
   'sec',
+  'news',
   'alpha_vantage',
   'apple_charts',
   'steam',

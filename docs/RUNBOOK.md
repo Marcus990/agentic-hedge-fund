@@ -11,7 +11,7 @@ Run every command in `backend/`.
    | Setting | Needed | Where it comes from |
    |---|---|---|
    | `HEDGEFUND_ANTHROPIC_API_KEY` | Unless you [use other models](#use-other-models) | Claude Console, with prepaid credit |
-   | `HEDGEFUND_MASSIVE_API_KEY` | Yes | massive.com, free plan |
+   | `HEDGEFUND_MASSIVE_API_KEY` | Yes, for prices and news | massive.com, free plan |
    | `HEDGEFUND_SEC_CONTACT_EMAIL` | Yes | Any address you read. It is sent to the SEC with every request |
    | `HEDGEFUND_ALPHA_VANTAGE_API_KEY` | No | alphavantage.co, free plan. Adds earnings dates |
 

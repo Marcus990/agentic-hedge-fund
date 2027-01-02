@@ -14,6 +14,7 @@ from agent_desk import FixedClock
 from hedgefund.agents.fake import FakeLanguageModel, RecordedRequest, Reply
 from hedgefund.collectors.finra import FinraShortInterest
 from hedgefund.collectors.http import RateLimiter, SourceClient
+from hedgefund.collectors.news import Article
 from hedgefund.collectors.sec.companies import COMPANY_TICKERS_URL
 from hedgefund.collectors.sec.events import submissions_url
 from hedgefund.collectors.sec.index import index_url
@@ -62,6 +63,7 @@ class FakeMarket:
     days_fetched: list[date] = field(default_factory=list)
     splits_since: list[date] = field(default_factory=list)
     dividends: tuple[Dividend, ...] = ()
+    news: dict[str, tuple[Article, ...] | Exception] = field(default_factory=dict)
     dividends_wanted: list[frozenset[str]] = field(default_factory=list)
 
     def fetch_day(self, day: date) -> tuple[PriceBar, ...]:
@@ -79,6 +81,12 @@ class FakeMarket:
     def fetch_dividends(self, symbols: Collection[str], since: date) -> tuple[Dividend, ...]:
         self.dividends_wanted.append(frozenset(symbols))
         return tuple(item for item in self.dividends if item.ex_date >= since)
+
+    def fetch_news(self, symbol: str, since: date) -> tuple[Article, ...]:
+        found = self.news.get(symbol, ())
+        if isinstance(found, Exception):
+            raise found
+        return tuple(item for item in found if item.published_at.date() >= since)
 
     def fetch_listings(self) -> tuple[Listing, ...]:
         return self.listings

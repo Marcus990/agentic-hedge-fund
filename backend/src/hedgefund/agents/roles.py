@@ -116,6 +116,9 @@ def _analyst(
 _ANNOUNCEMENTS = "announcements.v1"
 """Every role that reads company announcements needs this, because that text is untrusted."""
 
+_NEWS = "news.v1"
+"""Needed by every role that reads news, for the same reason."""
+
 _OPINIONS = (
     *(f"{start}rating{end}" for start in ("", "*[._]") for end in ("", "s", "[._]*", "s[._]*")),
     "*price_target*",
@@ -152,7 +155,8 @@ ANALYSTS = (
         FactRule("sec", "sec.report"),
         FactRule("alpha_vantage", "earnings.date_changed", EvidenceKind.MARKET_EVENT),
         FactRule("alpha_vantage", "earnings.next_date"),
-        guides=(_ANNOUNCEMENTS,),
+        FactRule("news", "news.*", EvidenceKind.MARKET_EVENT),
+        guides=(_ANNOUNCEMENTS, _NEWS),
     ),
     _analyst(
         AgentRole.TREND_SCOUT,
@@ -168,7 +172,7 @@ ANALYSTS = (
 
 SKEPTIC = RoleDefinition(
     AgentRole.SKEPTIC,
-    Prompt(("skeptic.v3", _ANNOUNCEMENTS, "evidence.v2")),
+    Prompt(("skeptic.v3", _ANNOUNCEMENTS, _NEWS, "evidence.v2")),
     (
         *(rule for role in ANALYSTS for rule in role.rules),
         FactRule("finra", "*", EvidenceKind.MARKET_EVENT),

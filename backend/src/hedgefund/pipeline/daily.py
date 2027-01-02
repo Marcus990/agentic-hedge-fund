@@ -115,6 +115,7 @@ class DailyWork:
             *log.require("context", lambda: collect.attention(chosen, stocks)),
             *log.attempt("short interest", lambda: collect.short_interest(chosen), _NO_FACTS),
             *log.attempt("earnings dates", lambda: collect.earnings_dates(chosen), _NO_FACTS),
+            *log.attempt("news", lambda: collect.news([c.symbol for c in chosen]), _NO_FACTS),
             *trends.facts,
         ]
         facts = log.require("facts", lambda: collect.file_away(chosen, todays))

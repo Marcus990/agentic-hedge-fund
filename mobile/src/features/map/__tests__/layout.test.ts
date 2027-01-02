@@ -40,7 +40,7 @@ test('lines run from the edge of one box to the edge of the next', () => {
 
 test('no line runs behind a box that it does not belong to', () => {
   const everyone = ['filings', 'catalyst', 'trend_scout', 'creator_crowd'] as const;
-  const names = ['massive', 'valuation', 'alpha_vantage', 'apple_charts', 'steam'];
+  const names = ['massive', 'valuation', 'news', 'alpha_vantage', 'apple_charts', 'steam'];
   const { nodes, edges, box } = layOut(
     {
       ...team,
