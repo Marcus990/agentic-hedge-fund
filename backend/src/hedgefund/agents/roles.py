@@ -122,7 +122,7 @@ _NEWS = "news.v1"
 _RECORDS = "public_records.v1"
 """Needed by every role that reads public records, for the same reason."""
 
-_OWNERSHIP = "ownership.v1"
+_OWNERSHIP = "ownership.v2"
 """Needed by every role that reads who buys and sells the shares."""
 
 _ECONOMY = "economy.v1"

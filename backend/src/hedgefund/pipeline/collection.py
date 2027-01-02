@@ -12,8 +12,8 @@ from hedgefund.collectors.alpha_vantage import (
     date_change_fact,
     next_report_fact,
 )
-from hedgefund.collectors.house import LOOKBACK as CONGRESS_LOOKBACK
-from hedgefund.collectors.house import CongressTrades
+from hedgefund.collectors.congress import LOOKBACK as CONGRESS_LOOKBACK
+from hedgefund.collectors.congress import ChamberReports, CongressTrades
 from hedgefund.collectors.http import SourceError
 from hedgefund.collectors.massive import PriceBackfill, last_final_day
 from hedgefund.collectors.news import news_facts, news_since
@@ -383,18 +383,31 @@ class Collector:
         return Finished(facts, f"{len(facts)} readings")
 
     def congress(self) -> Finished[None]:
-        """Read new reports of House members. Each is read once, even if it is unreadable."""
+        """Read new reports of both chambers. One that is down does not stop the other."""
+        notes, down = [], []
+        for reports in self._sources.congress:
+            try:
+                notes.append(f"{reports.chamber}: {self._read_reports(reports)}")
+            except (RecordFormatError, SourceError) as error:
+                _log.warning("no new reports of the %s: %s", reports.chamber, error)
+                down.append(f"no answer about the {reports.chamber}")
+        if down and not notes:
+            raise NoRecordsError("; ".join(down))
+        return Finished(None, "; ".join([*notes, *down]))
+
+    def _read_reports(self, reports: ChamberReports) -> str:
+        """Each is read once, even if it is unreadable."""
         today = self._clock.now().date()
         known = self._congress.read_reports()
-        listed = self._sources.house.published(today - CONGRESS_LOOKBACK, today)
+        listed = reports.published(today - CONGRESS_LOOKBACK, today)
         new = [report for report in listed if report.id not in known]
         failures = PageFailures()
         read = unreadable = 0
         for report in new:
             try:
-                trades = self._sources.house.trades(report)
+                trades = reports.trades(report)
             except RecordFormatError as error:
-                _log.warning("cannot read House report %s: %s", report.id, error)
+                _log.warning("cannot read report %s: %s", report.id, error)
                 trades = ()
                 unreadable += 1
             except SourceError as error:
@@ -403,7 +416,7 @@ class Collector:
             failures.page_was_read()
             self._congress.add(report, trades)
             read += 1
-        return Finished(None, f"{read} of {len(new)} new reports read, {unreadable} unreadable")
+        return f"{read} of {len(new)} new reports read, {unreadable} unreadable"
 
     def big_funds(self) -> Finished[None]:
         """Compare the newest quarter with the one before. New files come four times a year."""

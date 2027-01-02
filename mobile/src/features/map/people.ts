@@ -144,9 +144,10 @@ const SOURCE_LOOKS: Record<string, SourceLook> = {
     short: 'Congress',
     symbol: 'person.3.fill',
     about:
-      'Shares that members of the US House and their families bought or sold. They may report up to 45 days late. The Senate is missing, because its site does not admit apps like this one.',
+      'Shares that members of the US House and Senate and their families bought or sold. They may report up to 45 days late.',
     origin: {
-      publisher: 'The Clerk of the US House',
+      publisher:
+        'The House from its Clerk. The Senate from a public copy of its records, because its own site does not admit apps',
       url: 'https://disclosures-clerk.house.gov/FinancialDisclosure',
       cost: 'Free',
     },

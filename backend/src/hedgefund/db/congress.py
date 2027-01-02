@@ -1,18 +1,25 @@
-"""Storage for the trades that members of the US House report."""
+"""Storage for the trades that members of the US Congress report."""
 
 import sqlite3
 from collections.abc import Iterable, Mapping
 from datetime import date
+from enum import StrEnum
 from typing import Literal
 
 from hedgefund.db.connection import transaction
 from hedgefund.domain.base import DomainModel, NonEmptyStr, Symbol
 
 
+class Chamber(StrEnum):
+    HOUSE = "house"
+    SENATE = "senate"
+
+
 class CongressReport(DomainModel):
     id: NonEmptyStr
     member: NonEmptyStr
     published_on: date
+    chamber: Chamber = Chamber.HOUSE
 
 
 class CongressTrade(DomainModel):
@@ -38,8 +45,8 @@ class CongressRepository:
     def add(self, report: CongressReport, trades: Iterable[CongressTrade]) -> None:
         with transaction(self._connection):
             self._connection.execute(
-                "INSERT INTO congress_reports (id, member, published_on) "
-                "VALUES (:id, :member, :published_on)",
+                "INSERT INTO congress_reports (id, member, published_on, chamber) "
+                "VALUES (:id, :member, :published_on, :chamber)",
                 report.model_dump(mode="json"),
             )
             self._connection.executemany(
@@ -54,7 +61,8 @@ class CongressRepository:
     def for_symbol(self, symbol: str, traded_since: date) -> tuple[Reported, ...]:
         """The newest report first."""
         rows = self._connection.execute(
-            "SELECT r.id, r.member, r.published_on, t.symbol, t.side, t.traded_on, t.amount "
+            "SELECT r.id, r.member, r.published_on, r.chamber, "
+            "t.symbol, t.side, t.traded_on, t.amount "
             "FROM congress_trades t JOIN congress_reports r ON r.id = t.report_id "
             "WHERE t.symbol = ? AND t.traded_on >= ? "
             "ORDER BY r.published_on DESC, t.traded_on DESC, r.id, t.side, t.amount",

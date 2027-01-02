@@ -24,7 +24,7 @@ const SOURCES: Record<string, string> = {
   apple_charts: 'Apple charts',
   news: 'News article',
   planned_sales: 'Notice of a planned insider sale (SEC)',
-  congress: 'Trades of US House members',
+  congress: 'Trades of members of Congress',
   big_funds: 'Number of big investors (SEC)',
   contracts: 'US government contract',
   trials: 'Medical study',
