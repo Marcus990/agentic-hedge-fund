@@ -1,8 +1,8 @@
 """Compares finished research and proposes at most a few pitches."""
 
 from collections import Counter
-from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass, field, replace
 from datetime import timedelta
 from decimal import Decimal
 
@@ -65,6 +65,17 @@ class _Case:
         }
 
 
+type _Failure = tuple[IdeaDraft, tuple[str, ...]]
+
+
+@dataclass(frozen=True)
+class _Review:
+    """Ideas sorted by whether they passed every check."""
+
+    pitches: list[Pitch] = field(default_factory=list)
+    failed: list[_Failure] = field(default_factory=list)
+
+
 def run_manager(
     session: AgentSession,
     run: ResearchRun,
@@ -78,45 +89,74 @@ def run_manager(
 
     A candidate needs a scorecard and a skeptic memo, because the manager must
     answer the skeptic. Each idea is checked alone, so one bad idea does not
-    discard the others.
+    discard the others. Only the bad ones are sent back, once, to be corrected.
     """
     cases = {case.candidate.symbol: case for case in _cases(session, run, candidates)}
     if not cases or portfolio.total_value <= 0:
         return Decision()
-    draft = session.ask(
-        Assignment(run, AgentRole.PORTFOLIO_MANAGER, PROMPT),
-        {
-            "as_of": run.cutoff,
-            "candidates": [case.describe() for case in cases.values()],
-            "portfolio": _describe_portfolio(portfolio),
-            "limits": limits.model_dump(),
-        },
-        DecisionDraft,
-    )
+    known = {fact.id: fact for fact in facts}
+    task = Assignment(run, AgentRole.PORTFOLIO_MANAGER, PROMPT)
+    data = {
+        "as_of": run.cutoff,
+        "candidates": [case.describe() for case in cases.values()],
+        "portfolio": _describe_portfolio(portfolio),
+        "limits": limits.model_dump(),
+    }
+
+    def review(ideas: Sequence[IdeaDraft]) -> _Review:
+        """Keep the sound ideas, and say what is wrong with the others."""
+        mentions = Counter(idea.symbol for idea in ideas)
+        result = _Review()
+        for idea in ideas:
+            case = cases.get(idea.symbol)
+            problems = _check_idea(idea, case, limits)
+            if mentions[idea.symbol] > 1:
+                problems.append(f"{idea.symbol} was proposed more than once")
+            pitch = None
+            if case is not None and not problems:
+                pitch = _to_pitch(session, idea, case)
+                problems += verify_pitch(pitch, known, run.cutoff)
+            if pitch is None or problems:
+                result.failed.append((idea, tuple(problems)))
+            else:
+                session.research.add_pitch(run.id, pitch)
+                result.pitches.append(pitch)
+        return result
+
+    def reject(failed: Iterable[_Failure], *, retried: bool) -> tuple[RejectedAttempt, ...]:
+        return tuple(
+            session.reject(
+                replace(task, symbol=idea.symbol),
+                RejectionReason.FAILED_CHECKS,
+                problems,
+                idea,
+                retried=retried,
+            ).attempt
+            for idea, problems in failed
+        )
+
+    draft = session.ask(task, data, DecisionDraft)
     if isinstance(draft, Rejected):
         return Decision(rejected=(draft.attempt,))
+    first = review(draft.ideas)
+    if not first.failed:
+        return Decision(tuple(first.pitches))
 
-    known = {fact.id: fact for fact in facts}
-    mentions = Counter(idea.symbol for idea in draft.ideas)
-    pitches: list[Pitch] = []
-    rejected: list[RejectedAttempt] = []
-    for idea in draft.ideas:
-        case = cases.get(idea.symbol)
-        problems = _check_idea(idea, case, limits)
-        if mentions[idea.symbol] > 1:
-            problems.append(f"{idea.symbol} was proposed more than once")
-        pitch = None
-        if case is not None and not problems:
-            pitch = _to_pitch(session, idea, case)
-            problems += verify_pitch(pitch, known, run.cutoff)
-        if pitch is None or problems:
-            task = Assignment(run, AgentRole.PORTFOLIO_MANAGER, PROMPT, idea.symbol)
-            blocked = session.reject(task, RejectionReason.FAILED_CHECKS, tuple(problems), idea)
-            rejected.append(blocked.attempt)
-        else:
-            session.research.add_pitch(run.id, pitch)
-            pitches.append(pitch)
-    return Decision(tuple(pitches), tuple(rejected))
+    reject(first.failed, retried=True)
+    wrong = DecisionDraft(ideas=tuple(idea for idea, _ in first.failed))
+    problems = tuple(
+        f"{idea.symbol}: {problem}" for idea, found in first.failed for problem in found
+    )
+    corrected = session.correct(task, data, wrong, problems)
+    if isinstance(corrected, Rejected):
+        return Decision(tuple(first.pitches), (corrected.attempt,))
+    # Only a rejected idea may come back. Repeated good ideas and new ones are ignored.
+    open_symbols = {idea.symbol for idea in wrong.ideas}
+    second = review([idea for idea in corrected.ideas if idea.symbol in open_symbols])
+    return Decision(
+        (*first.pitches, *second.pitches),
+        reject(second.failed, retried=False),
+    )
 
 
 def _cases(

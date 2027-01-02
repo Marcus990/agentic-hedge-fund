@@ -71,7 +71,7 @@ def test_each_kind_of_failure_is_counted(studied: DailyHarness, cases: tuple[Cas
         "warnings": [],
         "unknowns": [],
     }
-    score = compare(studied, cases, invented, {"score": 9}, RefusedError(None))
+    score = compare(studied, cases, invented, invented, {"score": 9}, RefusedError(None))
     assert score.accepted == 0
     assert score.rejected == {
         RejectionReason.FAILED_CHECKS: 1,

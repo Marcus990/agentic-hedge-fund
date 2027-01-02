@@ -12,15 +12,25 @@ from hedgefund.domain.research import Evidence, Fact, Pitch, Scorecard, SkepticM
 
 Facts = Mapping[str, Fact]
 
+NEUTRAL_SCORE = 3
+_FEWEST_WORDS = 3
+"""A main text shorter than this is filler, such as "placeholder" or "N/A"."""
+
 
 def verify_scorecard(scorecard: Scorecard, facts: Facts, cutoff: datetime) -> tuple[str, ...]:
     prose = (scorecard.summary, *scorecard.warnings, *scorecard.unknowns)
-    return _verify(scorecard.symbol, scorecard.evidence, prose, facts, cutoff)
+    problems = list(_check_substance("summary", scorecard.summary))
+    if scorecard.score != NEUTRAL_SCORE and not scorecard.evidence:
+        problems.append(f"a score of {scorecard.score} needs evidence")
+    return (*problems, *_verify(scorecard.symbol, scorecard.evidence, prose, facts, cutoff))
 
 
 def verify_memo(memo: SkepticMemo, facts: Facts, cutoff: datetime) -> tuple[str, ...]:
     prose = (memo.headline or "", memo.strongest_case, *memo.missing_evidence, *memo.kill_criteria)
-    return _verify(memo.symbol, memo.evidence, prose, facts, cutoff)
+    return (
+        *_check_substance("strongest_case", memo.strongest_case),
+        *_verify(memo.symbol, memo.evidence, prose, facts, cutoff),
+    )
 
 
 def verify_pitch(pitch: Pitch, facts: Facts, cutoff: datetime) -> tuple[str, ...]:
@@ -33,7 +43,11 @@ def verify_pitch(pitch: Pitch, facts: Facts, cutoff: datetime) -> tuple[str, ...
         *pitch.unknowns,
         *(catalyst.description for catalyst in pitch.catalysts),
     )
-    problems = list(_verify(pitch.symbol, pitch.evidence, prose, facts, cutoff))
+    problems = [
+        *_check_substance("variant_view", pitch.variant_view),
+        *_check_substance("response_to_skeptic", pitch.response_to_skeptic),
+        *_verify(pitch.symbol, pitch.evidence, prose, facts, cutoff),
+    ]
     cited = _cited(pitch.evidence, facts)
     known_dates = known_fact_dates(cited)
     problems += [
@@ -72,6 +86,12 @@ def _verify(
         problems += _check_prose((item.statement,), _cited((item,), facts))
     problems += _check_prose(prose, _cited(evidence, facts))
     return tuple(problems)
+
+
+def _check_substance(field: str, text: str) -> tuple[str, ...]:
+    if len(text.split()) >= _FEWEST_WORDS:
+        return ()
+    return (f"{field} says nothing: {text!r}",)
 
 
 def _check_fact(fact_id: str, fact: Fact | None, symbol: str, cutoff: datetime) -> list[str]:

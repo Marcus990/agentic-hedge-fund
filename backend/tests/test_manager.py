@@ -33,7 +33,10 @@ def desk(database: sqlite3.Connection, now: datetime) -> Desk:
     return desk
 
 
-def decide(desk: Desk, now: datetime, reply: Reply, **changes: Any) -> Decision:
+def decide(
+    desk: Desk, now: datetime, reply: Reply, correction: Reply | None = None, **changes: Any
+) -> Decision:
+    """Without a `correction`, the manager repeats itself when asked for one."""
     holding = Holding(
         symbol="INDEX",
         kind=AssetKind.ETF,
@@ -47,7 +50,7 @@ def decide(desk: Desk, now: datetime, reply: Reply, **changes: Any) -> Decision:
         "portfolio": PortfolioSnapshot(as_of=now, cash=Decimal(123456), holdings=(holding,)),
         "limits": RiskLimits(),
     }
-    return run_manager(desk.session(reply), desk.run, **(values | changes))
+    return run_manager(desk.session(reply, correction or reply), desk.run, **(values | changes))
 
 
 def idea(symbol: str = "ACME", **changes: Any) -> dict[str, Any]:
@@ -120,6 +123,8 @@ def test_output_type_blocks_missing_answers_and_extra_powers(
         ({"suggested_weight": "0.0501"}, "weight"),
         ({"suggested_weight": "0"}, "weight"),
         ({"variant_view": "Sales will grow 40%"}, "40%"),
+        ({"variant_view": "placeholder"}, "says nothing"),
+        ({"response_to_skeptic": "TBD"}, "says nothing"),
         (
             {"catalysts": [{"description": "Results", "expected_on": "2026-02-03"}]},
             "catalyst date",
@@ -134,6 +139,32 @@ def test_bad_idea_is_blocked_without_discarding_good_ones(
     [attempt] = decision.rejected
     assert problem in attempt.problems[0]
     assert desk.research.rejections(desk.run.id) == (attempt,)
+
+
+def test_only_rejected_ideas_are_sent_back(desk: Desk, now: datetime) -> None:
+    wrong = idea(variant_view="Sales will grow 40%")
+    first = {"ideas": [wrong, idea("BETA")]}
+    # It also repeats a finished idea and slips in a new one.
+    second = {"ideas": [idea(), idea("BETA"), idea("CORP")]}
+    decision = decide(desk, now, first, second)
+    assert [pitch.symbol for pitch in decision.pitches] == ["BETA", "ACME"]
+    assert decision.rejected == desk.research.rejections(desk.run.id) == ()
+    assert [item.symbol for item in desk.research.first_tries(desk.run.id)] == ["ACME"]
+    request = desk.model.requests[1]
+    assert "40%" in str(request.data["problems"])
+    assert "BETA" not in str(request.data["rejected_answer"])
+
+
+def test_an_idea_may_be_withdrawn(desk: Desk, now: datetime) -> None:
+    decision = decide(desk, now, {"ideas": [idea(suggested_weight="0")]}, {"ideas": []})
+    assert decision == Decision()
+
+
+def test_good_ideas_survive_a_failed_correction(desk: Desk, now: datetime) -> None:
+    first = {"ideas": [idea(suggested_weight="0"), idea("BETA")]}
+    decision = decide(desk, now, first, RefusedError(None))
+    assert [pitch.symbol for pitch in decision.pitches] == ["BETA"]
+    assert [item.reason for item in decision.rejected] == [RejectionReason.REFUSED]
 
 
 def test_repeated_symbol_is_ambiguous_so_both_are_blocked(desk: Desk, now: datetime) -> None:

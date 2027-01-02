@@ -1,8 +1,8 @@
 """Asks an agent one question and keeps a record of anything that fails."""
 
 from collections import Counter
-from collections.abc import Collection, Mapping
-from dataclasses import dataclass
+from collections.abc import Callable, Collection, Mapping
+from dataclasses import dataclass, replace
 
 from pydantic import BaseModel
 
@@ -19,6 +19,8 @@ from hedgefund.db.research import ResearchRepository
 from hedgefund.domain.activity import AgentTask
 from hedgefund.domain.records import RejectedAttempt, RejectionReason, ResearchRun
 from hedgefund.domain.research import AgentRole, Fact
+
+_CORRECTION = "correction.v1"
 
 
 @dataclass(frozen=True)
@@ -57,6 +59,14 @@ class Rejected:
 type Outcome[Record] = Accepted[Record] | Skipped | Rejected
 
 
+@dataclass(frozen=True)
+class Checked[Record]:
+    """A record made from an answer, with everything the checks found wrong with it."""
+
+    record: Record
+    problems: tuple[str, ...]
+
+
 class AgentSession:
     """`RunBlockedError` passes through, because later calls would fail too."""
 
@@ -91,12 +101,56 @@ class AgentSession:
         finally:
             self.research.tasks.finish(question.id, self.clock.now())
 
+    def correct[Output: BaseModel](
+        self,
+        task: Assignment,
+        data: Mapping[str, object],
+        rejected: Output,
+        problems: tuple[str, ...],
+    ) -> Output | Rejected:
+        """Ask once more, with the rejected answer and the reasons.
+
+        Both travel as untrusted data, because an answer may repeat text from outside.
+        """
+        # The facts are the same ones, so they are not counted as read again.
+        again = replace(task, prompt=Prompt((*task.prompt.parts, _CORRECTION)), facts=())
+        return self.ask(
+            again, {**data, "rejected_answer": rejected, "problems": problems}, type(rejected)
+        )
+
+    def ask_until_sound[Output: BaseModel, Record](
+        self,
+        task: Assignment,
+        data: Mapping[str, object],
+        output_type: type[Output],
+        check: Callable[[Output], Checked[Record]],
+    ) -> Accepted[Record] | Rejected:
+        """Accept an answer that passes `check`, after at most one correction.
+
+        The caller stores the record.
+        """
+        draft = self.ask(task, data, output_type)
+        if isinstance(draft, Rejected):
+            return draft
+        checked = check(draft)
+        if checked.problems:
+            self.reject(task, RejectionReason.FAILED_CHECKS, checked.problems, draft, retried=True)
+            draft = self.correct(task, data, draft, checked.problems)
+            if isinstance(draft, Rejected):
+                return draft
+            checked = check(draft)
+        if checked.problems:
+            return self.reject(task, RejectionReason.FAILED_CHECKS, checked.problems, draft)
+        return Accepted(checked.record)
+
     def reject(
         self,
         task: Assignment,
         reason: RejectionReason,
         problems: tuple[str, ...],
         output: BaseModel | None = None,
+        *,
+        retried: bool = False,
     ) -> Rejected:
         attempt = RejectedAttempt(
             run_id=task.run.id,
@@ -106,6 +160,7 @@ class AgentSession:
             reason=reason,
             problems=problems,
             output=None if output is None else output.model_dump_json(),
+            retried=retried,
         )
         self.research.add_rejection(attempt)
         return Rejected(attempt)

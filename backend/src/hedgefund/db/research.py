@@ -137,6 +137,14 @@ class ResearchRepository:
         return () if row is None else tuple(json.loads(row["reasons"]))
 
     def rejections(self, run_id: UUID) -> tuple[RejectedAttempt, ...]:
+        """Work that stayed blocked, without first tries that the agent was asked to correct."""
+        return tuple(item for item in self._attempts(run_id) if not item.retried)
+
+    def first_tries(self, run_id: UUID) -> tuple[RejectedAttempt, ...]:
+        """Blocked answers that the agent was then asked to correct."""
+        return tuple(item for item in self._attempts(run_id) if item.retried)
+
+    def _attempts(self, run_id: UUID) -> tuple[RejectedAttempt, ...]:
         rows = self._connection.execute(
             "SELECT body FROM rejected_attempts WHERE run_id = ? ORDER BY created_at, rowid",
             (str(run_id),),
