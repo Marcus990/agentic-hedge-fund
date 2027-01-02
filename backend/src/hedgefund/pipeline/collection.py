@@ -378,6 +378,10 @@ class Collector:
         missing = f", {unread} companies could not be read" if unread else ""
         return Finished(tuple(facts), f"{len(facts)} recent articles{missing}")
 
+    def economy(self) -> Finished[tuple[Fact, ...]]:
+        facts = self._sources.economy.facts(self._clock.now())
+        return Finished(facts, f"{len(facts)} readings")
+
     def congress(self) -> Finished[None]:
         """Read new reports of House members. Each is read once, even if it is unreadable."""
         today = self._clock.now().date()
@@ -490,10 +494,11 @@ class Collector:
         """Store today's facts and return what is known about each company.
 
         Only filed events are taken from earlier runs. An old price or player count
-        beside today's would only confuse the agents.
+        beside today's would only confuse the agents. A fact without a symbol, such as
+        an interest rate, belongs to every company.
         """
         symbols = set(wanted)
-        current = [fact for fact in todays if fact.symbol in symbols]
+        current = [fact for fact in todays if fact.symbol is None or fact.symbol in symbols]
         self._facts.add_many(current)
         now = self._clock.now()
         found: dict[str, tuple[Fact, ...]] = {}
@@ -504,7 +509,7 @@ class Collector:
                 if fact.metric.startswith("sec.")
                 and now - fact.published_at <= self._plan.filing_lookback
             ]
-            found[symbol] = (*events, *(fact for fact in current if fact.symbol == symbol))
+            found[symbol] = (*events, *(fact for fact in current if fact.symbol in {None, symbol}))
         return Finished(found, f"{sum(map(len, found.values()))} facts")
 
     def _creator_calls(self) -> tuple[CreatorCall, ...]:

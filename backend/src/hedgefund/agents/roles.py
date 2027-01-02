@@ -125,6 +125,12 @@ _RECORDS = "public_records.v1"
 _OWNERSHIP = "ownership.v1"
 """Needed by every role that reads who buys and sells the shares."""
 
+_ECONOMY = "economy.v1"
+"""Keeps every role that reads about the economy from forecasting it."""
+
+_GUIDES = (_ANNOUNCEMENTS, _NEWS, _RECORDS, _OWNERSHIP, _ECONOMY)
+"""For the roles that read everything."""
+
 _OPINIONS = (
     *(f"{start}rating{end}" for start in ("", "*[._]") for end in ("", "s", "[._]*", "s[._]*")),
     "*price_target*",
@@ -144,8 +150,10 @@ ANALYSTS = (
         FactRule("valuation", "market.*"),
         FactRule("sec", "sec.report"),
         FactRule("massive", "*"),
+        FactRule("economy", "economy.*"),
         hidden_metrics=_OPINIONS,
         version=4,
+        guides=(_ECONOMY,),
     ),
     _analyst(
         AgentRole.FILINGS,
@@ -184,7 +192,7 @@ ANALYSTS = (
 
 SKEPTIC = RoleDefinition(
     AgentRole.SKEPTIC,
-    Prompt(("skeptic.v3", _ANNOUNCEMENTS, _NEWS, _RECORDS, _OWNERSHIP, "evidence.v2")),
+    Prompt(("skeptic.v3", *_GUIDES, "evidence.v2")),
     (
         *(rule for role in ANALYSTS for rule in role.rules),
         FactRule("finra", "*", EvidenceKind.MARKET_EVENT),
@@ -197,7 +205,7 @@ _ABOUT_IDEAS_ONLY = frozenset({"creator", "apple_charts", "steam", "wikipedia"})
 
 MONITOR = RoleDefinition(
     AgentRole.POSITION_MONITOR,
-    Prompt(("position_monitor.v1", _ANNOUNCEMENTS, _NEWS, _RECORDS, _OWNERSHIP, "evidence.v2")),
+    Prompt(("position_monitor.v1", *_GUIDES, "evidence.v2")),
     tuple(
         dict.fromkeys(
             rule for role in ANALYSTS for rule in role.rules if rule.source not in _ABOUT_IDEAS_ONLY

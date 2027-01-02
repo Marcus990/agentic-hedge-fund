@@ -115,7 +115,8 @@ class DailyWork:
         log.attempt("earnings calendar", collect.calendar, None)
         log.attempt("congress trades", collect.congress, None)
         log.attempt("big funds", collect.big_funds, None)
-        self._check_holdings(log, accounts, stocks, companies)
+        economy = log.attempt("economy", collect.economy, _NO_FACTS)
+        self._check_holdings(log, accounts, stocks, companies, economy)
 
         chosen = log.require(
             "shortlist", lambda: collect.shortlist(stocks, companies, trends.leads, held)
@@ -134,6 +135,7 @@ class DailyWork:
                 "public records", lambda: collect.records(list(map(_subject, chosen))), _NO_FACTS
             ),
             *trends.facts,
+            *economy,
         ]
         facts = log.require("facts", lambda: collect.file_away(symbols, todays))
 
@@ -157,6 +159,7 @@ class DailyWork:
         accounts: Accounts,
         stocks: Sequence[PriceSummary],
         companies: CompanyDirectory,
+        economy: Sequence[Fact],
     ) -> None:
         """Look for news about what is already held. The search for ideas never waits on it."""
         collect = self._collector
@@ -179,6 +182,7 @@ class DailyWork:
                 "earnings of holdings", lambda: collect.earnings_dates(symbols), _NO_FACTS
             ),
             *log.attempt("prices of holdings", lambda: collect.movements(symbols), _NO_FACTS),
+            *economy,
         ]
         log.attempt("check-ups", lambda: self._check_up(held, todays), None)
 

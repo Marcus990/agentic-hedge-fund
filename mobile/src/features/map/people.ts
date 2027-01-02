@@ -155,6 +155,16 @@ const SOURCE_LOOKS: Record<string, SourceLook> = {
       cost: 'Free',
     },
   },
+  economy: {
+    short: 'Economy',
+    symbol: 'percent',
+    about: 'Interest rates and inflation in the US and Canada, and US unemployment.',
+    origin: {
+      publisher: 'The US Treasury, the US Bureau of Labor Statistics and the Bank of Canada',
+      url: 'https://www.bankofcanada.ca/rates/',
+      cost: 'Free',
+    },
+  },
   contracts: {
     short: 'Contracts',
     symbol: 'building.columns.fill',

@@ -27,6 +27,7 @@ const SOURCES: Record<string, string> = {
   contracts: 'US government contract',
   trials: 'Medical study',
   recalls: 'Product recall',
+  economy: 'Interest rates, inflation and jobs',
   creator: 'Post by a creator',
   valuation: 'Ratios, worked out on your Mac',
   moomoo: 'Your accounts (moomoo)',

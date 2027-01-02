@@ -11,6 +11,7 @@ import httpx
 from hedgefund.clock import Clock
 from hedgefund.collectors import alpha_vantage
 from hedgefund.collectors.alpha_vantage import AlphaVantageCalendar
+from hedgefund.collectors.economy import EconomySource
 from hedgefund.collectors.finra import FinraShortInterest
 from hedgefund.collectors.house import HouseReports
 from hedgefund.collectors.http import RateLimiter, SourceClient
@@ -60,6 +61,7 @@ class Sources:
     calendar: AlphaVantageCalendar | None
     """None without a key. Earnings dates are then unknown."""
     house: HouseReports
+    economy: EconomySource
     records: tuple[RecordSource, ...] = ()
     """Official public records about one company."""
 
@@ -105,6 +107,7 @@ def open_sources(
             ),
             products=products,
             calendar=calendar,
+            economy=EconomySource(site),
             house=HouseReports(SourceClient(public, polite_limiter())),
             records=(
                 GovernmentContracts(site),
