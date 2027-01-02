@@ -14,6 +14,7 @@ from hedgefund.collectors.alpha_vantage import AlphaVantageCalendar
 from hedgefund.collectors.finra import FinraShortInterest
 from hedgefund.collectors.http import RateLimiter, SourceClient
 from hedgefund.collectors.massive import MarketDataSource, MassiveClient, free_plan_limiter
+from hedgefund.collectors.news import Article
 from hedgefund.collectors.sec.client import SecClient, open_sec_client
 from hedgefund.collectors.trends.apple import AppleChartSource
 from hedgefund.collectors.trends.products import ProductMap, load_products
@@ -39,6 +40,8 @@ class MarketSource(MarketDataSource, Protocol):
     def fetch_listings(self) -> tuple[Listing, ...]: ...
 
     def fetch_dividends(self, symbols: Collection[str], since: date) -> tuple[Dividend, ...]: ...
+
+    def fetch_news(self, symbol: str, since: date) -> tuple[Article, ...]: ...
 
 
 @dataclass(frozen=True)

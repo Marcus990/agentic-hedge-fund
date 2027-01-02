@@ -39,6 +39,7 @@ STEP_SOURCES: Mapping[str, tuple[str, ...]] = MappingProxyType(
         "context": ("creator",),
         "short interest": ("finra",),
         "earnings dates": ("alpha_vantage",),
+        "news": ("news",),
     }
 )
 """Where each step gets its data. A step that only works with stored data is not listed."""

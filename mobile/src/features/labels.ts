@@ -20,6 +20,7 @@ const SOURCES: Record<string, string> = {
   wikipedia: 'Wikipedia page views',
   steam: 'Steam',
   apple_charts: 'Apple charts',
+  news: 'News article',
   creator: 'Post by a creator',
   valuation: 'Ratios, worked out on your Mac',
   moomoo: 'Your accounts (moomoo)',

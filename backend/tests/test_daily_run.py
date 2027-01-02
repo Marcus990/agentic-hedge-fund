@@ -12,6 +12,8 @@ from agent_desk import FixedClock
 from hedgefund.agents.fake import FakeLanguageModel
 from hedgefund.agents.model import BudgetExceededError, ModelTimeoutError
 from hedgefund.approvals.accounts import AccountService
+from hedgefund.collectors.http import SourceError
+from hedgefund.collectors.news import Article
 from hedgefund.collectors.sec.xbrl import company_facts_url
 from hedgefund.config import Settings
 from hedgefund.db.daily_runs import DailyRun, RunStatus, StepStatus
@@ -283,6 +285,32 @@ def test_an_account_that_cannot_be_valued_does_not_stop_the_others(
     )
     details = {step.name: step.detail for step in harness.run().steps}
     assert details["account"] == "Other: 0 holdings; Practice: no price for GONE"
+
+
+def test_news_reaches_the_agents(harness: DailyHarness) -> None:
+    article = Article(
+        id="story",
+        publisher="Paper",
+        title="Acme wins a deal",
+        summary="",
+        url=None,
+        symbols=frozenset({"ACME"}),
+        published_at=harness.now - timedelta(days=1),
+    )
+    harness.market.news["ACME"] = (article,)
+    details = {step.name: step.detail for step in harness.run().steps}
+    assert details["news"] == "1 recent articles"
+    assert any("Acme wins a deal" in str(request) for request in harness.analysts.requests)
+
+
+@pytest.mark.parametrize(("status", "outcome"), [(404, StepStatus.DONE), (403, StepStatus.FAILED)])
+def test_missing_news_stops_nothing_else(
+    harness: DailyHarness, status: int, outcome: StepStatus
+) -> None:
+    harness.market.news["ACME"] = SourceError(httpx.URL("https://x.test"), "no", status=status)
+    run = harness.run()
+    assert next(step for step in run.steps if step.name == "news").status is outcome
+    assert run.status is not RunStatus.FAILED
 
 
 class TestRealAccount:
