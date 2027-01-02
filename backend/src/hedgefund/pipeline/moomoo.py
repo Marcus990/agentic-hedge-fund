@@ -1,6 +1,7 @@
 """Connects to the owner's moomoo accounts, from the settings."""
 
 import sqlite3
+import time
 import webbrowser
 from collections.abc import Callable, Collection
 from functools import partial
@@ -80,8 +81,8 @@ class MoomooConnection:
     def quotes(self) -> MoomooQuotes:
         return MoomooQuotes(self._transport, self._clock)
 
-    def research(self) -> MoomooResearch:
-        return MoomooResearch(self._transport)
+    def research(self, sleep: Callable[[float], None] = time.sleep) -> MoomooResearch:
+        return MoomooResearch(self._transport, sleep)
 
     def order_book(self, account_id: str) -> MoomooOrderBook:
         return MoomooOrderBook(self._transport, account_id, self._clock)

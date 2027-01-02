@@ -134,7 +134,7 @@ _JOBS = "jobs.v1"
 _OPINION_GUIDE = "opinions.v1"
 """Needed by every role that reads what Wall Street thinks."""
 
-_SIGNALS = "signals.v1"
+_SIGNALS = "signals.v2"
 """Needed by every role that reads technical signals."""
 
 _ATTENTION = "attention.v1"
@@ -159,13 +159,12 @@ ANALYSTS = (
         AgentRole.FUNDAMENTALS,
         FactRule("sec", "fundamentals.*", EvidenceKind.FUNDAMENTALS),
         FactRule("valuation", "valuation.*", EvidenceKind.FUNDAMENTALS),
-        FactRule("valuation", "market.*"),
         FactRule("sec", "sec.report"),
         FactRule("massive", "*"),
         FactRule("economy", "economy.*"),
         FactRule("jobs", "jobs.*"),
         hidden_metrics=_OPINIONS,
-        version=4,
+        version=5,
         guides=(_ECONOMY, _JOBS),
     ),
     _analyst(
@@ -211,6 +210,7 @@ ANALYSTS = (
     _analyst(
         AgentRole.TECHNICAL,
         FactRule("signals", "signals.*", EvidenceKind.PRICE_ACTION),
+        FactRule("flows", "flows.*", EvidenceKind.PRICE_ACTION),
         FactRule("massive", "technicals.*", EvidenceKind.PRICE_ACTION),
         FactRule("massive", "*"),
         guides=(_SIGNALS,),
@@ -235,7 +235,7 @@ SKEPTIC = RoleDefinition(
 """Sees everything the analysts could, plus short interest."""
 
 _ABOUT_IDEAS_ONLY = frozenset(
-    {"creator", "apple_charts", "steam", "wikipedia", "reddit", "analysts", "signals"}
+    {"creator", "apple_charts", "steam", "wikipedia", "reddit", "analysts", "signals", "flows"}
 )
 """Attention, opinions and signals help to judge an idea, but say little about keeping a share
 for years."""

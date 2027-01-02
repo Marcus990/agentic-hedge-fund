@@ -1,7 +1,6 @@
-"""What a company costs today, compared with what it earns and owns.
+"""Ratios that the broker does not publish, from filed figures and the latest close.
 
-Every ratio comes from filed figures and the latest close, so nothing depends on a
-ratio that somebody else calculated.
+The common ones come ready-made. See `collectors.records.ratios`.
 """
 
 import hashlib
@@ -27,7 +26,6 @@ from hedgefund.collectors.sec.metrics import Metric
 from hedgefund.collectors.sec.xbrl import company_facts_url
 from hedgefund.db.prices import PriceSummary
 from hedgefund.domain.research import Fact
-from hedgefund.screener.screen import TypicalPrice
 from hedgefund.screener.signals import is_plausible_value
 
 SOURCE = "valuation"
@@ -37,7 +35,6 @@ MIN_YEARS = 3
 MARKET_CAP = "market_cap"
 ENTERPRISE_VALUE = "enterprise_value"
 AVERAGE_EARNINGS = "price_to_average_earnings"
-TYPICAL_PRICE = "market.typical_price_to_earnings"
 
 
 @dataclass(frozen=True)
@@ -49,21 +46,6 @@ class _RatioRule:
 
 
 _RATIOS = (
-    _RatioRule(
-        "price_to_earnings",
-        MARKET_CAP,
-        Metric.NET_INCOME,
-        "market value divided by net income of the trailing twelve months",
-    ),
-    _RatioRule(
-        "price_to_sales",
-        MARKET_CAP,
-        Metric.REVENUE,
-        "market value divided by revenue of the trailing twelve months",
-    ),
-    _RatioRule(
-        "price_to_book", MARKET_CAP, Metric.EQUITY, "market value divided by shareholders' equity"
-    ),
     _RatioRule(
         "enterprise_value_to_operating_income",
         ENTERPRISE_VALUE,
@@ -83,7 +65,7 @@ _RATIOS = (
 def valuation(
     figures: Mapping[str, Result], years: Sequence[Mapping[str, Result]], close: Decimal
 ) -> tuple[Result, ...]:
-    """Each measure, or why it cannot be known. A loss gives no price to earnings.
+    """Each measure, or why it cannot be known.
 
     `figures` must already count shares on the same basis as `close`.
     """
@@ -169,24 +151,6 @@ def valuation_facts(
     )
 
 
-def typical_price_fact(symbol: str, typical: TypicalPrice, summary: PriceSummary) -> Fact:
-    """A yardstick, because a ratio alone does not say whether it is high."""
-    text = (
-        f"median price to earnings of {typical.companies} US-listed companies with a profit, "
-        f"at prices on {summary.as_of}"
-    )
-    return _fact(
-        symbol,
-        TYPICAL_PRICE,
-        summary.as_of,
-        value=typical.price_to_earnings.quantize(RATIO_PLACES),
-        unit="ratio",
-        text=text,
-        published_at=typical.known_by,
-        retrieved_at=typical.known_by,
-    )
-
-
 def _fact(
     symbol: str,
     metric: str,
@@ -199,7 +163,6 @@ def _fact(
     retrieved_at: datetime,
     source_url: str | None = None,
 ) -> Fact:
-    # A yardstick worked out again later is a new fact, even if its value is the same.
     content = f"{value}|{text}|{published_at.isoformat()}"
     digest = hashlib.sha256(content.encode()).hexdigest()[:16]
     return Fact(

@@ -35,8 +35,7 @@ from hedgefund.db.filings import Filing, FilingKind, InsiderOwner, InsiderPurcha
 from hedgefund.db.prices import PriceSummary, SplitHistory
 from hedgefund.domain.research import HARD_EVIDENCE, AgentRole, EvidenceKind, Fact
 from hedgefund.screener.facts import price_facts
-from hedgefund.screener.screen import TypicalPrice
-from hedgefund.screener.valuation import typical_price_fact, valuation, valuation_facts
+from hedgefund.screener.valuation import valuation, valuation_facts
 from screener_builders import make_summary
 from sec_support import FakeEdgar, document, edgar_client, submission
 
@@ -155,10 +154,8 @@ def test_what_a_company_costs_can_back_evidence(role: RoleDefinition, now: datet
     price = make_summary(as_of=DAY)
     results = valuation(fundamentals_as_of(observations, now), [], price.close)
     facts = valuation_facts(ACME, results, price, now)
-    assert len(facts) == 6
+    assert len(facts) == 3
     assert kinds(role, facts, now) == {EvidenceKind.FUNDAMENTALS}
-    typical = typical_price_fact(ACME.symbol, TypicalPrice(Decimal(20), 500, now), price)
-    assert kinds(role, [typical], now) == {None}
 
 
 def test_filings_analyst_reads_insider_clusters(now: datetime) -> None:

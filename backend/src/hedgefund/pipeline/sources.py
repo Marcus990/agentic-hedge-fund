@@ -22,8 +22,10 @@ from hedgefund.collectors.news import Article
 from hedgefund.collectors.records.analysts import AnalystViews
 from hedgefund.collectors.records.base import RecordSource
 from hedgefund.collectors.records.contracts import GovernmentContracts
+from hedgefund.collectors.records.flows import TradingFlows
 from hedgefund.collectors.records.jobs import JobPostings
 from hedgefund.collectors.records.quotes import QuoteReader
+from hedgefund.collectors.records.ratios import PublishedRatios
 from hedgefund.collectors.records.recalls import Recalls
 from hedgefund.collectors.records.reddit import RedditMentions
 from hedgefund.collectors.records.signals import PriceSignals
@@ -129,8 +131,10 @@ def open_sources(
                 PlannedSales(sec),
                 JobPostings(SourceClient(public, polite_limiter())),
                 RedditMentions(site),
+                PublishedRatios(quotes),
                 AnalystViews(quotes),
                 PriceSignals(quotes),
+                TradingFlows(quotes),
             ),
         )
 
