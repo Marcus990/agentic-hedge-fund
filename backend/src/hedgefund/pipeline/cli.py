@@ -34,6 +34,15 @@ from hedgefund.db.daily_runs import (
 from hedgefund.db.migrate import migrate
 from hedgefund.db.orders import CashMovement, CashReason, OrderRepository
 from hedgefund.domain.accounts import PRACTICE_ACCOUNT_ID
+from hedgefund.pipeline.background import (
+    DAILY_RUN,
+    SERVER,
+    START_HOURS,
+    Background,
+    BackgroundError,
+    Job,
+    run_launchctl,
+)
 from hedgefund.pipeline.benchmark import Benchmark, describe, saved_cases
 from hedgefund.pipeline.collection import CollectionPlan
 from hedgefund.pipeline.daily import DailyWork, open_team
@@ -41,7 +50,6 @@ from hedgefund.pipeline.desk import PaperDesk
 from hedgefund.pipeline.desks import Desks
 from hedgefund.pipeline.models import ModelShelf
 from hedgefund.pipeline.moomoo import Connected, MoomooConnection, sign_in
-from hedgefund.pipeline.schedule import START_HOURS, Schedule, ScheduleError, run_launchctl
 from hedgefund.pipeline.service import api_dependencies
 from hedgefund.pipeline.sources import MissingSettingError, open_sources
 
@@ -76,7 +84,7 @@ class Actions:
     run_day: Callable[[sqlite3.Connection, Settings, Clock], DailyRun] = _run_day
     find_address: FindAddress = find_private_address
     sign_in: Callable[[Settings, Clock, Collection[Scope]], Connected] = sign_in
-    schedule: Callable[[], Schedule] = lambda: Schedule(run_launchctl)
+    background: Callable[[], Background] = lambda: Background(run_launchctl)
 
 
 def main(
@@ -106,8 +114,9 @@ def main(
                 result = _benchmark(connection, settings, clock, options)
             case "run":
                 result = _start_day(connection, settings, clock, actions, again=options.again)
-            case "schedule":
-                result = _schedule(actions.schedule(), turn_off=options.off)
+            case "schedule" | "keep-serving":
+                job = DAILY_RUN if options.command == "schedule" else SERVER
+                result = _set_background(actions.background(), job, turn_off=options.off)
             case _:
                 actions.serve(server_config(create_app(api_dependencies(settings, clock))))
                 result = 0
@@ -121,6 +130,10 @@ def _parser() -> argparse.ArgumentParser:
     run.add_argument("--again", action="store_true", help="run even if today is already done")
     schedule = commands.add_parser("schedule", help="start the run every weekday morning")
     schedule.add_argument("--off", action="store_true", help="stop doing that")
+    serving = commands.add_parser(
+        "keep-serving", help="start the server at login, or restart it after an update"
+    )
+    serving.add_argument("--off", action="store_true", help="stop the server and doing that")
     benchmark = commands.add_parser(
         "benchmark", help="compare models on companies that were already studied"
     )
@@ -172,18 +185,28 @@ def _start_day(
         return 1
 
 
-def _schedule(schedule: Schedule, *, turn_off: bool) -> int:
+_ON = {
+    DAILY_RUN: f"The team runs Monday to Friday at {START_HOURS[0]}:00, on this Mac's clock.",
+    SERVER: "The server is running. It starts when you log in, and again if it stops.",
+}
+_OFF = {
+    DAILY_RUN: "The team no longer runs by itself.",
+    SERVER: "The server is off, so phones cannot connect.",
+}
+
+
+def _set_background(background: Background, job: Job, *, turn_off: bool) -> int:
     if turn_off:
-        schedule.turn_off()
-        print("The team no longer runs by itself.")
+        background.turn_off(job)
+        print(_OFF[job])
         return 0
     try:
-        schedule.turn_on()
-    except ScheduleError as error:
-        print(f"Not scheduled: {error}", file=sys.stderr)
+        background.turn_on(job)
+    except BackgroundError as error:
+        print(f"Not turned on: {error}", file=sys.stderr)
         return 1
-    print(f"The team runs Monday to Friday at {START_HOURS[0]}:00, on this Mac's clock.")
-    print(f"What it prints goes to {schedule.log}")
+    print(_ON[job])
+    print(f"What it prints goes to {background.log(job)}")
     return 0
 
 

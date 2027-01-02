@@ -79,7 +79,10 @@ Expo Go does not work, because it cannot use Face ID for the approval key.
 
 ## Connect the phone
 
-1. `uv run python -m hedgefund serve` listens on this Mac only.
+1. `uv run python -m hedgefund keep-serving` starts the server, which listens on this Mac
+   only. It starts again when you log in or if it stops. Run the command again after you
+   update the code, and `keep-serving --off` to stop it. `serve` runs it in the terminal
+   instead.
 2. Put it behind private HTTPS with [Tailscale Serve](https://tailscale.com/kb/1312/serve):
    `tailscale serve 8787`. Never use Tailscale Funnel or a router port, which are public.
 3. Install Tailscale on the iPhone too, with the same Tailscale account.
@@ -135,7 +138,8 @@ again at 8:00 and 9:00. `schedule --off` stops it.
 
 - The Mac has to be on, and you have to be logged in. A Mac that was asleep runs the team
   when it wakes, and stays awake until the run is done unless you close the lid.
-- The phone sees the results only while `serve` is running.
+- The phone sees the results only while the server is running. See
+  [Connect the phone](#connect-the-phone).
 - What the run prints goes to `~/Library/Logs/hedgefund.log`.
 - Run `schedule` again if you move this folder.
 
