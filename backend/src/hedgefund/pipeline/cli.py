@@ -41,6 +41,7 @@ from hedgefund.pipeline.desk import PaperDesk
 from hedgefund.pipeline.desks import Desks
 from hedgefund.pipeline.models import ModelShelf
 from hedgefund.pipeline.moomoo import Connected, MoomooConnection, sign_in
+from hedgefund.pipeline.schedule import START_HOURS, Schedule, ScheduleError, run_launchctl
 from hedgefund.pipeline.service import api_dependencies
 from hedgefund.pipeline.sources import MissingSettingError, open_sources
 
@@ -75,6 +76,7 @@ class Actions:
     run_day: Callable[[sqlite3.Connection, Settings, Clock], DailyRun] = _run_day
     find_address: FindAddress = find_private_address
     sign_in: Callable[[Settings, Clock, Collection[Scope]], Connected] = sign_in
+    schedule: Callable[[], Schedule] = lambda: Schedule(run_launchctl)
 
 
 def main(
@@ -104,6 +106,8 @@ def main(
                 result = _benchmark(connection, settings, clock, options)
             case "run":
                 result = _start_day(connection, settings, clock, actions, again=options.again)
+            case "schedule":
+                result = _schedule(actions.schedule(), turn_off=options.off)
             case _:
                 actions.serve(server_config(create_app(api_dependencies(settings, clock))))
                 result = 0
@@ -115,6 +119,8 @@ def _parser() -> argparse.ArgumentParser:
     commands = parser.add_subparsers(dest="command", required=True)
     run = commands.add_parser("run", help="collect data and research today's ideas")
     run.add_argument("--again", action="store_true", help="run even if today is already done")
+    schedule = commands.add_parser("schedule", help="start the run every weekday morning")
+    schedule.add_argument("--off", action="store_true", help="stop doing that")
     benchmark = commands.add_parser(
         "benchmark", help="compare models on companies that were already studied"
     )
@@ -164,6 +170,21 @@ def _start_day(
     except _CANNOT_START as error:
         print(f"The run did not start: {error}", file=sys.stderr)
         return 1
+
+
+def _schedule(schedule: Schedule, *, turn_off: bool) -> int:
+    if turn_off:
+        schedule.turn_off()
+        print("The team no longer runs by itself.")
+        return 0
+    try:
+        schedule.turn_on()
+    except ScheduleError as error:
+        print(f"Not scheduled: {error}", file=sys.stderr)
+        return 1
+    print(f"The team runs Monday to Friday at {START_HOURS[0]}:00, on this Mac's clock.")
+    print(f"What it prints goes to {schedule.log}")
+    return 0
 
 
 def _benchmark(
