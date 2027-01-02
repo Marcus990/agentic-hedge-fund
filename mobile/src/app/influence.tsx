@@ -10,15 +10,15 @@ import {
 } from '@/components';
 import { DialRow } from '@/features/influence/DialRow';
 import { useInfluence, type Group } from '@/features/influence/use-influence';
-import { AGENT_LOOKS, sourceLook } from '@/features/map/people';
+import { agentLook, sourceLook, type Look } from '@/features/map/people';
 
-const GROUPS: readonly { group: Group; title: string; nameOf: (name: string) => string }[] = [
+const GROUPS: readonly { group: Group; title: string; lookOf: (name: string) => Look }[] = [
   {
     group: 'agents',
     title: 'Desks',
-    nameOf: (name) => AGENT_LOOKS[name as AgentRole]?.short ?? name,
+    lookOf: (name) => agentLook(name as AgentRole),
   },
-  { group: 'sources', title: 'Sources', nameOf: (name) => sourceLook(name).short },
+  { group: 'sources', title: 'Sources', lookOf: sourceLook },
 ];
 
 /** How much each agent and source counts when the team scores a company. */
@@ -39,12 +39,13 @@ export default function InfluenceScreen() {
       <ResourceView resource={resource}>
         {(view) => (
           <>
-            {GROUPS.map(({ group, title, nameOf }) => (
+            {GROUPS.map(({ group, title, lookOf }) => (
               <Section key={group} title={title}>
                 {view[group].map((dial: DialView) => (
                   <DialRow
                     key={dial.name}
-                    title={nameOf(dial.name)}
+                    title={lookOf(dial.name).short}
+                    about={lookOf(dial.name).about}
                     dial={dial}
                     isDisabled={isBusy}
                     onChoose={(level) => choose(group, dial.name, level)}

@@ -13,6 +13,7 @@ import {
 } from '@/components';
 import { AGENTS } from '@/features/labels';
 import { sourceLook } from '@/features/map/people';
+import { Purpose } from '@/features/map/Purpose';
 import { useTeam } from '@/features/map/use-team';
 import { dateTime, plural } from '@/format';
 
@@ -20,10 +21,10 @@ import { dateTime, plural } from '@/format';
 export default function SourceScreen() {
   const { source: name } = useLocalSearchParams<{ source: string }>();
   const resource = useTeam();
-  const { short, about, origin } = sourceLook(name);
+  const { short, about, why, origin } = sourceLook(name);
   return (
     <Screen title={short} mode={null}>
-      <AppText tone="muted">{about}</AppText>
+      <Purpose about={about} why={why} />
       {origin !== null && (
         <Card>
           <DetailRow label="Comes from" value={origin.publisher} />

@@ -33,10 +33,21 @@ interface MapBoxProps {
   symbol: SFSymbol;
   /** One short line, such as how many answers were given. */
   note?: string | undefined;
+  /** The box that the person is reading about. */
+  isSelected?: boolean;
   onPress: () => void;
 }
 
-export function MapBox({ node, box, title, name, symbol, note, onPress }: MapBoxProps) {
+export function MapBox({
+  node,
+  box,
+  title,
+  name,
+  symbol,
+  note,
+  isSelected = false,
+  onPress,
+}: MapBoxProps) {
   const colors = useColors();
   const { state, center } = node;
   const isWorking = state === 'working';
@@ -44,6 +55,7 @@ export function MapBox({ node, box, title, name, symbol, note, onPress }: MapBox
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityState={{ selected: isSelected }}
       accessibilityLabel={[name, STATE_WORDS[state], note].filter(Boolean).join(', ')}
       onPress={onPress}
       hitSlop={6}
@@ -57,6 +69,7 @@ export function MapBox({ node, box, title, name, symbol, note, onPress }: MapBox
           backgroundColor: colors.surface,
           borderColor: isWorking ? colors.flow : colors.border,
         },
+        isSelected && { borderColor: colors.accent, borderWidth: 2 },
         isWorking && [styles.glow, { shadowColor: colors.flow }],
         pressed && styles.pressed,
       ]}

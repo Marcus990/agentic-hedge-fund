@@ -35,9 +35,10 @@ const SOURCES: Record<string, string> = {
   economy: 'Interest rates, inflation and jobs',
   analysts: 'Wall Street ratings (TipRanks and Morningstar)',
   signals: 'Technical signals (moomoo)',
+  flows: 'Order flow (moomoo)',
   reddit: 'Mentions on Reddit (ApeWisdom)',
   creator: 'Post by a creator',
-  valuation: 'Ratios, worked out on your Mac',
+  valuation: 'Price ratios (moomoo and SEC)',
   moomoo: 'Your accounts (moomoo)',
 };
 
