@@ -51,7 +51,7 @@ export default function AgentsScreen() {
       />
       <ListRow
         title="Track record"
-        detail="How past ideas and each analyst did"
+        detail="How past ideas and each desk did"
         onPress={() => router.push('/results')}
       />
     </Screen>

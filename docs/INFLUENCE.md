@@ -11,8 +11,8 @@ the levels into weights of 0, 1, 2 and 3.
 
 The levels cannot loosen anything. The skeptic and the holdings monitor always see every
 source. Each idea still needs evidence from a company filing, the risk limits and the
-owner's Face ID. Company filings cannot be turned off, and either the financials or the
-filings analyst must stay on.
+owner's Face ID. Company filings cannot be turned off, and either the fundamental
+or the ownership desk must stay on.
 
 ## Why the defaults are what they are
 

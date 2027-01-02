@@ -278,7 +278,7 @@ def test_jobs_are_context_only(now: datetime) -> None:
 
 @pytest.mark.parametrize(
     "role",
-    [next(role for role in ANALYSTS if role.agent is AgentRole.CATALYST), SKEPTIC, MONITOR],
+    [next(role for role in ANALYSTS if role.agent is AgentRole.REGULATORY), SKEPTIC, MONITOR],
     ids=lambda role: role.agent,
 )
 @pytest.mark.parametrize("source", ["contracts", "trials", "recalls"])

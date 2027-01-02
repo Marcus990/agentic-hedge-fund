@@ -35,7 +35,7 @@ export function PitchDetails({ research }: { research: PitchView }) {
             sources={sources}
           />
           <EvidenceList title="Neutral evidence" evidence={pointing('neutral')} sources={sources} />
-          <Disclosure title="The team’s answer to the skeptic">
+          <Disclosure title="The manager’s answer to the short desk">
             <AppText>{pitch.response_to_skeptic}</AppText>
           </Disclosure>
           <Lines title="What nobody knows yet" items={unknowns} />

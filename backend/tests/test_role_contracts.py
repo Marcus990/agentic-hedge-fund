@@ -179,7 +179,7 @@ def test_prices_are_only_context(now: datetime) -> None:
     assert kinds(ROLES[AgentRole.FUNDAMENTALS], facts, now) == {None}
 
 
-@pytest.mark.parametrize("agent", [AgentRole.FUNDAMENTALS, AgentRole.FILINGS, AgentRole.CATALYST])
+@pytest.mark.parametrize("agent", [AgentRole.FUNDAMENTALS, AgentRole.CATALYST])
 def test_a_filed_report_is_context_and_never_evidence(now: datetime, agent: AgentRole) -> None:
     client: SecClient = None  # type: ignore[assignment]  # this reader makes no request
     facts = read_report(client, filing(FilingKind.ANNUAL_REPORT, "10-K"), now)
@@ -188,7 +188,7 @@ def test_a_filed_report_is_context_and_never_evidence(now: datetime, agent: Agen
 
 @pytest.mark.parametrize(
     "role",
-    [ROLES[AgentRole.FILINGS], ROLES[AgentRole.CATALYST], SKEPTIC],
+    [ROLES[AgentRole.CATALYST], SKEPTIC],
     ids=lambda role: role.agent,
 )
 def test_announcement_text_is_an_event_and_comes_with_a_warning(
@@ -292,3 +292,8 @@ def test_creator_facts_only_ever_show_attention(now: datetime) -> None:
 def test_trend_scout_reads_every_trend_source(measure: TrendMeasure) -> None:
     rules = ROLES[AgentRole.TREND_SCOUT].rules
     assert any(rule.source == measure.source for rule in rules)
+
+
+def test_no_two_desks_count_the_same_event() -> None:
+    backing = [(rule.source, rule.metric) for role in ANALYSTS for rule in role.rules if rule.kind]
+    assert len(backing) == len(set(backing))

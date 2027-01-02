@@ -2391,6 +2391,7 @@
           "fundamentals",
           "filings",
           "catalyst",
+          "regulatory",
           "trend_scout",
           "creator_crowd",
           "skeptic",
@@ -2398,7 +2399,8 @@
           "position_monitor",
           "performance_reviewer"
         ],
-        "title": "AgentRole"
+        "title": "AgentRole",
+        "description": "The desks of the fund. The names are stored, so they stay as they were first\nchosen, and the app shows the desks that `docs/ARCHITECTURE.md` lists."
       },
       "AssetKind": {
         "type": "string",

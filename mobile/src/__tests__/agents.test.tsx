@@ -37,7 +37,7 @@ async function openMap(activity?: TeamActivity) {
 test('the map leads to an agent, its data and what it found', async () => {
   await openMap();
   expect(screen.getByText(/^Last run/)).toBeOnTheScreen();
-  await press('Financials analyst, done, 1 answer');
+  await press('Fundamental research, done, 1 answer');
   expect(await screen.findByText('35 facts')).toBeOnTheScreen();
   expect(screen.getByText('Solid accounts')).toBeOnTheScreen();
   await press(/^SEC/);
@@ -64,7 +64,7 @@ test('follows a run while it is going', async () => {
   };
   await openMap(working);
   expect(screen.getByText('Live · skeptic')).toBeOnTheScreen();
-  expect(screen.getByRole('button', { name: 'Skeptic, working now, ACME' })).toBeOnTheScreen();
+  expect(screen.getByRole('button', { name: 'Short desk, working now, ACME' })).toBeOnTheScreen();
   mockServices.mac.on(TEAM, { body: team });
   await act(async () => jest.advanceTimersByTime(3_200));
   expect(await screen.findByText(/^Last run/)).toBeOnTheScreen();

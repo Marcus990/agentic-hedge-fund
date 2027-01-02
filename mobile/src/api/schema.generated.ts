@@ -71,6 +71,7 @@ export const AgentRole = z.enum([
   'fundamentals',
   'filings',
   'catalyst',
+  'regulatory',
   'trend_scout',
   'creator_crowd',
   'skeptic',

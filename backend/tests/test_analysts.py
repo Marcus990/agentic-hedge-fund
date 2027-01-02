@@ -175,7 +175,7 @@ def test_fundamentals_never_receives_opinions(desk: Desk, now: datetime, metric:
 
 def test_analysts_cannot_see_earlier_work(desk: Desk, now: datetime) -> None:
     ask(desk, FUNDAMENTALS, [revenue(now)], answer())
-    ask(desk, ROLES[AgentRole.FILINGS], [revenue(now), new_ceo(now)], answer(score=3, evidence=[]))
+    ask(desk, ROLES[AgentRole.CATALYST], [revenue(now), new_ceo(now)], answer(score=3, evidence=[]))
     [request] = desk.model.requests
     assert "one customer dominates" not in request.rendered
     assert "1234567890" not in request.rendered
@@ -194,7 +194,7 @@ def test_creator_role_can_only_report_attention(desk: Desk, now: datetime) -> No
 
 def test_other_filings_do_not_count_as_insider_buying(desk: Desk, now: datetime) -> None:
     claim = evidence(kind="insider_activity", statement="New CEO", fact_ids=["event"], numbers=[])
-    outcome = ask(desk, ROLES[AgentRole.FILINGS], [new_ceo(now)], answer(evidence=[claim]))
+    outcome = ask(desk, ROLES[AgentRole.CATALYST], [new_ceo(now)], answer(evidence=[claim]))
     assert isinstance(outcome, Rejected)
 
 
@@ -277,6 +277,7 @@ def test_every_prompt_loads_and_asks_for_uncertainty() -> None:
         AgentRole.FUNDAMENTALS,
         AgentRole.FILINGS,
         AgentRole.CATALYST,
+        AgentRole.REGULATORY,
         AgentRole.TREND_SCOUT,
         AgentRole.CREATOR_CROWD,
     }

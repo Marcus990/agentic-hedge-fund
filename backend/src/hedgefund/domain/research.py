@@ -12,12 +12,21 @@ from hedgefund.domain.base import DomainModel, Fraction, NonEmptyStr, Price, Sym
 
 
 class AgentRole(StrEnum):
+    """The desks of the fund. The names are stored, so they stay as they were first
+    chosen, and the app shows the desks that `docs/ARCHITECTURE.md` lists."""
+
     FUNDAMENTALS = "fundamentals"
     FILINGS = "filings"
+    """The ownership desk."""
     CATALYST = "catalyst"
+    """The event-driven desk."""
+    REGULATORY = "regulatory"
     TREND_SCOUT = "trend_scout"
+    """The alternative data desk."""
     CREATOR_CROWD = "creator_crowd"
+    """The sentiment desk."""
     SKEPTIC = "skeptic"
+    """The short desk."""
     PORTFOLIO_MANAGER = "portfolio_manager"
     POSITION_MONITOR = "position_monitor"
     PERFORMANCE_REVIEWER = "performance_reviewer"

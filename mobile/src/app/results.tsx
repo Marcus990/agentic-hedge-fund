@@ -29,7 +29,7 @@ export default function ResultsScreen() {
                 <TrackRecordCard key={record.name} record={record} />
               ))}
             </Section>
-            <Section title="Analysts">
+            <Section title="Desks">
               <AgentRecords records={agents} />
             </Section>
             {research.length > 0 && (

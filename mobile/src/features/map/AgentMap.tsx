@@ -79,8 +79,8 @@ function useClock(duration: number) {
 function describe({ id }: MapNode, team: TeamActivity) {
   if (id === 'rules') {
     return {
-      title: 'Safety rules',
-      name: 'Safety rules, which limit every order',
+      title: 'Risk',
+      name: 'Risk management, the rules that limit every order',
       symbol: 'checkmark.shield.fill' as const,
       onPress: () => router.push('/preferences'),
     };
@@ -88,7 +88,7 @@ function describe({ id }: MapNode, team: TeamActivity) {
   if (id === 'you') {
     return {
       title: 'You decide',
-      name: 'You, who approve or skip each idea',
+      name: 'You, the chief investment officer, who approve or skip each idea',
       symbol: 'faceid' as const,
       onPress: () => router.navigate('/'),
     };

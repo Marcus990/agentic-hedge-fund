@@ -205,7 +205,6 @@ def decision(*refs: str) -> Mapping[str, object]:
 ANALYST_REPLIES: tuple[Reply, ...] = (
     scorecard("fundamentals", "fundamentals."),
     scorecard("market_event", "sec.8k."),
-    scorecard("market_event", "sec.8k."),
 )
 
 
@@ -220,7 +219,7 @@ class DailyHarness:
         """Files of the US House, by name."""
         self.edgar = FakeEdgar(edgar_pages())
         self.analysts = FakeLanguageModel(ANALYST_REPLIES)
-        self.deciders = FakeLanguageModel((memo, decision("fundamentals-1", "filings-1")))
+        self.deciders = FakeLanguageModel((memo, decision("fundamentals-1", "catalyst-1")))
         self.plan = replace(CollectionPlan(), min_market_symbols=1)
         self.broker: RealBroker | None = None
         self.desk = self.desk_at(timedelta(0))

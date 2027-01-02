@@ -28,6 +28,26 @@ Dependencies point down this list. `domain` imports nothing else from the app.
 | `db` | Connections, migrations and repositories |
 | `domain` | Shared immutable types and vocabulary |
 
+## The desks
+
+Each agent is one desk. Stored records keep the name in the first column.
+
+| Name in code | Desk in the app | Covers |
+|---|---|---|
+| `fundamentals` | Fundamental research | Accounts, ratios, prices, interest rates, open jobs |
+| `filings` | Ownership desk | Insiders, activists, planned sales, Congress, large investors |
+| `catalyst` | Event-driven desk | Company announcements, news, earnings dates |
+| `regulatory` | Policy and regulatory desk | Government contracts, medical studies, recalls |
+| `trend_scout` | Alternative data desk | App charts, games, page views |
+| `creator_crowd` | Sentiment desk | Calls by online creators |
+| `skeptic` | Short desk | Everything. Argues against each company, and never sells short |
+| `portfolio_manager` | Portfolio manager | The desks' finished reports |
+| `position_monitor` | Portfolio monitoring | News about what the owner holds |
+
+The risk rules are code and not an agent, and the owner has the last word. Two desks never
+read the same event, so that it is not counted twice. Only the short desk and portfolio
+monitoring see everything.
+
 ## Mobile app
 
 `mobile/` is an Expo app in strict TypeScript. It shows data and collects decisions.

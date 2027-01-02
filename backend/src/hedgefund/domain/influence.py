@@ -61,6 +61,11 @@ AGENT_DIALS: Mapping[AgentRole, Dial] = MappingProxyType(
             "News mattered for up to three months, and bad news the longest.",
             _NEWS,
         ),
+        AgentRole.REGULATORY: Dial(
+            Level.NORMAL,
+            "Bad results of drug trials moved shares more than good ones, and for longer.",
+            "https://pmc.ncbi.nlm.nih.gov/articles/PMC3737210/",
+        ),
         AgentRole.TREND_SCOUT: Dial(
             Level.LOW,
             "Sudden interest lifted prices for about two weeks, and then they fell back.",
@@ -186,7 +191,7 @@ class Influence(DomainModel):
         if any(self.of_source(name) is Level.OFF for name in ESSENTIAL_SOURCES):
             raise ValueError("company filings cannot be turned off, because every idea needs them")
         if all(self.of_agent(role) is Level.OFF for role in _BACKS_IDEAS):
-            raise ValueError("either the financials or the filings analyst must stay on")
+            raise ValueError("either the fundamental or the ownership desk must stay on")
         return self
 
     def of_agent(self, role: AgentRole) -> Level:

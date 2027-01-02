@@ -47,7 +47,7 @@ def test_a_finished_run_shows_what_every_agent_said(harness: DailyHarness) -> No
     report = latest(harness)
     assert (report.outcome, report.stopped_at) == (RunOutcome.FINISHED, None)
     [company] = report.companies
-    assert (company.symbol, len(company.scorecards), company.gaps) == ("ACME", 3, ())
+    assert (company.symbol, len(company.scorecards), company.gaps) == ("ACME", 2, ())
     assert company.skeptic_memo is not None
 
 
@@ -90,7 +90,7 @@ def test_a_run_is_cut_short_when_the_skeptic_gives_nothing_usable(harness: Daily
 
 
 def test_one_silent_analyst_does_not_cut_a_run_short(harness: DailyHarness) -> None:
-    harness.analysts = FakeLanguageModel((*ANALYST_REPLIES[:2], RateLimitedError(None)))
+    harness.analysts = FakeLanguageModel((*ANALYST_REPLIES[:1], RateLimitedError(None)))
     harness.deciders = FakeLanguageModel((memo, {"ideas": []}))
     harness.run()
     report = latest(harness)

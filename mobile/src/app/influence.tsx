@@ -15,7 +15,7 @@ import { AGENT_LOOKS, sourceLook } from '@/features/map/people';
 const GROUPS: readonly { group: Group; title: string; nameOf: (name: string) => string }[] = [
   {
     group: 'agents',
-    title: 'Agents',
+    title: 'Desks',
     nameOf: (name) => AGENT_LOOKS[name as AgentRole]?.short ?? name,
   },
   { group: 'sources', title: 'Sources', nameOf: (name) => sourceLook(name).short },

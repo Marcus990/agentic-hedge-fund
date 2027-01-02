@@ -21,7 +21,7 @@ interface FindingsProps {
 /** What each analyst said, one tap away from its score. */
 export function Findings({ scorecards, gaps = [] }: FindingsProps) {
   return (
-    <Section title="Analyst scores">
+    <Section title="Desk scores">
       <List>
         {scorecards.map((card) => (
           <Disclosure
