@@ -2,7 +2,7 @@
 
 import json
 import sqlite3
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -59,6 +59,19 @@ def no_waiting() -> RateLimiter:
 
 def ok(data: object) -> Answer:
     return lambda _: httpx.Response(200, json={"s": "ok", "d": data})
+
+
+def funds_in(totals: Mapping[str, str]) -> Answer:
+    """What the account is worth in each currency. Others are refused."""
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        currency = request.url.params["currency"]
+        if currency not in totals:
+            return httpx.Response(200, json={"s": "error", "errmsg": "unknown currency"})
+        total = {"currency": currency, "total_assets": totals[currency]}
+        return ok(FUNDS | total)(request)
+
+    return answer
 
 
 @dataclass

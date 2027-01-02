@@ -58,9 +58,17 @@ beforeEach(async () => {
           {
             name: 'Shopify',
             code: 'CA.SHOP',
+            symbol: 'SHOP',
+            kind: 'cdr',
             quantity: '3',
             currency: 'CAD',
+            average_cost: '100',
+            market_price: '150',
             market_value: '450',
+            unrealized_gain: '150',
+            us_dollar_value: '360',
+            weight: '0.144',
+            tracks: 'SHOP',
           },
         ],
       },
@@ -133,7 +141,7 @@ test('a real account is marked as real money and cannot be traded', async () => 
   expect(sent).toEqual({ name: 'My account', ending: '6543' });
   expect(screen.getAllByText('Real money')).not.toHaveLength(0);
   expect(screen.queryByText('Paper money')).toBeNull();
-  expect(screen.getByText('450 CAD')).toBeOnTheScreen();
+  expect(screen.getByText('CA$450.00')).toBeOnTheScreen();
   expect(screen.getByText('No order in this account')).toBeOnTheScreen();
   await press(/^Acme Tools/);
   expect(await screen.findByText(/turn on real orders for this account/)).toBeOnTheScreen();
@@ -255,4 +263,18 @@ describe('the overview', () => {
     await press('Save name');
     expect(await screen.findByText('This name is taken.')).toBeOnTheScreen();
   });
+});
+
+test('a Canadian holding has a page of its own', async () => {
+  showReal();
+  await openHome();
+  await userEvent.press(await tab(/^TFSA/));
+  await userEvent.press(
+    await screen.findByRole('button', { name: 'Shopify, 3 shares, CA$450.00, Up CA$150.00' }),
+  );
+  expect(await screen.findByText('SHOP · CDR · CAD')).toBeOnTheScreen();
+  expect(screen.getByText('About US$360.00')).toBeOnTheScreen();
+  expect(screen.getByLabelText('Part of the account: 14.4%')).toBeOnTheScreen();
+  expect(screen.getByText('Counts toward your limit for SHOP.')).toBeOnTheScreen();
+  expect(screen.queryByRole('button', { name: /^Sell/ })).toBeNull();
 });

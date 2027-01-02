@@ -84,6 +84,7 @@ class ListedSecurities:
             if listing is not None:
                 found[symbol] = SecurityProfile(
                     symbol=symbol,
+                    name=listing.company_name,
                     kind=_kind(listing),
                     us_listed=True if listing.exchange in _LISTED_ON else None,
                 )
@@ -118,6 +119,7 @@ def _kind(listing: Listing) -> AssetKind | None:
 def _combine(profiles: list[SecurityProfile]) -> SecurityProfile:
     return SecurityProfile(
         symbol=profiles[0].symbol,
+        name=next((profile.name for profile in profiles if profile.name), None),
         kind=_agreed([profile.kind for profile in profiles]),
         us_listed=_agreed([profile.us_listed for profile in profiles]),
         sector=_agreed([profile.sector for profile in profiles]),

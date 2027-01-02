@@ -1,44 +1,66 @@
 import { router } from 'expo-router';
 
-import type { HoldingView, PortfolioView } from '@/api';
+import type { HoldingView, OtherHoldingView, PortfolioView } from '@/api';
 import { AppText, List, ListRow, Section } from '@/components';
-import { gain, money, quantity } from '@/format';
+import { gain, shares, worth } from '@/format';
 
 export function Holdings({ portfolio }: { portfolio: PortfolioView }) {
   const { holdings, other_holdings: others } = portfolio;
   return (
-    <Section title="Holdings">
-      {holdings.length + others.length === 0 && (
-        <AppText tone="muted">Nothing yet. It is all in cash.</AppText>
+    <>
+      {(holdings.length > 0 || others.length === 0) && (
+        <Section title={others.length > 0 ? 'US holdings' : 'Holdings'}>
+          {holdings.length === 0 && <AppText tone="muted">Nothing yet. It is all in cash.</AppText>}
+          <List>
+            {holdings.map((holding) => (
+              <ListRow
+                key={holding.symbol}
+                badge={holding.symbol}
+                title={holding.name ?? holding.symbol}
+                detail={needsAttention(holding) ?? shares(holding.quantity)}
+                value={worth(holding.market_value)}
+                valueDetail={gain(holding.unrealized_gain)}
+                valueTone={tone(holding.unrealized_gain)}
+                onPress={() => open(holding.symbol)}
+              />
+            ))}
+          </List>
+        </Section>
       )}
-      <List>
-        {holdings.map((holding) => (
-          <ListRow
-            key={holding.symbol}
-            badge={holding.symbol}
-            title={holding.name ?? holding.symbol}
-            detail={needsAttention(holding) ?? `${quantity(holding.quantity)} shares`}
-            value={money(holding.market_value)}
-            valueDetail={gain(holding.unrealized_gain)}
-            valueTone={tone(holding.unrealized_gain)}
-            onPress={() =>
-              router.push({ pathname: '/holding/[symbol]', params: { symbol: holding.symbol } })
-            }
-          />
-        ))}
-        {others.map((other, index) => (
-          <ListRow
-            key={`${other.code}-${index}`}
-            title={other.name}
-            detail={`${quantity(other.quantity)} · not used by the team`}
-            {...(other.market_value !== null && {
-              value: `${quantity(other.market_value)} ${other.currency}`,
-            })}
-          />
-        ))}
-      </List>
-    </Section>
+      {others.length > 0 && (
+        <Section title={others.every(isCanadian) ? 'Canadian holdings' : 'Other holdings'}>
+          <List>
+            {others.map((other, index) => (
+              <OtherRow key={`${other.code}-${index}`} other={other} />
+            ))}
+          </List>
+        </Section>
+      )}
+    </>
   );
+}
+
+function OtherRow({ other }: { other: OtherHoldingView }) {
+  const { currency, market_value: value, unrealized_gain: change } = other;
+  return (
+    <ListRow
+      badge={other.symbol}
+      title={other.name}
+      detail={shares(other.quantity)}
+      {...(value !== null && { value: worth(value, currency) })}
+      {...(change !== null && { valueDetail: gain(change, currency), valueTone: tone(change) })}
+      // The code names the market, because other companies may have the same symbol in the US.
+      onPress={() => open(other.code)}
+    />
+  );
+}
+
+function open(symbol: string) {
+  router.push({ pathname: '/holding/[symbol]', params: { symbol } });
+}
+
+function isCanadian({ currency }: OtherHoldingView) {
+  return currency === 'CAD';
 }
 
 function needsAttention({ stopped_trading: hasStopped, review_reasons: reasons }: HoldingView) {

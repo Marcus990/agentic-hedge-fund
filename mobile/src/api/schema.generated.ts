@@ -389,12 +389,23 @@ export const OrderChallengeView = z.object({
 });
 export type OrderChallengeView = z.infer<typeof OrderChallengeView>;
 
+export const OtherKind = z.enum(['cdr', 'fund', 'stock', 'other']);
+export type OtherKind = z.infer<typeof OtherKind>;
+
 export const OtherHoldingView = z.object({
   name: z.string(),
   code: z.string(),
+  symbol: z.string(),
+  kind: OtherKind,
   quantity: z.string(),
   currency: z.string(),
+  average_cost: z.union([z.string(), z.null()]),
+  market_price: z.union([z.string(), z.null()]),
   market_value: z.union([z.string(), z.null()]),
+  unrealized_gain: z.union([z.string(), z.null()]),
+  us_dollar_value: z.union([z.string(), z.null()]),
+  weight: z.union([z.string(), z.null()]),
+  tracks: z.union([z.string(), z.null()]),
 });
 export type OtherHoldingView = z.infer<typeof OtherHoldingView>;
 

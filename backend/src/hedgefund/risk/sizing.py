@@ -62,8 +62,7 @@ def size_pitch(
         security=security,
         quote=quote,
     )
-    held = sum((holding.market_value for holding in one_share.held), Decimal(0))
-    room = pitch.suggested_weight * portfolio.total_value - held
+    room = pitch.suggested_weight * portfolio.total_value - one_share.invested
     if largest_order is not None:
         room = min(room, largest_order)
     quantity = int(room // limit_price)

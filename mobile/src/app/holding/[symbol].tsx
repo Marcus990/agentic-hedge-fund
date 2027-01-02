@@ -13,7 +13,8 @@ import {
   Screen,
   SessionNotice,
 } from '@/components';
-import { gain, money, percent, quantity } from '@/format';
+import { OtherHolding } from '@/features/home/OtherHolding';
+import { gain, money, percent, quantity, worth } from '@/format';
 import { useResource } from '@/hooks/use-resource';
 import { usePairedSession } from '@/session';
 
@@ -25,19 +26,22 @@ export default function HoldingScreen() {
     useCallback(() => client.portfolio(account.id), [client, account.id]),
   );
   const holding = resource.data?.holdings.find((item) => item.symbol === symbol);
+  const other = resource.data?.other_holdings.find((item) => item.code === symbol);
   return (
     <Screen
-      title={holding?.name ?? symbol}
+      title={holding?.name ?? other?.name ?? symbol}
       isRefreshing={resource.isRefreshing}
       onRefresh={resource.refresh}
     >
       <SessionNotice />
       <ResourceView resource={resource}>
         {({ can_sell: canSell }) =>
-          holding === undefined ? (
-            <AppText tone="muted">You do not hold {symbol}.</AppText>
-          ) : (
+          holding !== undefined ? (
             <Holding holding={holding} canSell={canSell} />
+          ) : other !== undefined ? (
+            <OtherHolding holding={other} />
+          ) : (
+            <AppText tone="muted">You do not hold {symbol}.</AppText>
           )
         }
       </ResourceView>
@@ -56,7 +60,7 @@ function Holding({ holding, canSell }: { holding: HoldingView; canSell: boolean 
           .join(' · ')}
       </AppText>
       <AppText variant="display" numberOfLines={1} adjustsFontSizeToFit>
-        {money(holding.market_value)}
+        {worth(holding.market_value)}
       </AppText>
       {holding.review_reasons.length > 0 && (
         <Notice tone="info" title="Worth another look">
