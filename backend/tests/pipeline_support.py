@@ -12,6 +12,7 @@ import httpx
 
 from agent_desk import FixedClock
 from hedgefund.agents.fake import FakeLanguageModel, RecordedRequest, Reply
+from hedgefund.collectors.economy import EconomySource
 from hedgefund.collectors.finra import FinraShortInterest
 from hedgefund.collectors.house import HouseReports
 from hedgefund.collectors.http import RateLimiter, SourceClient
@@ -214,6 +215,7 @@ class DailyHarness:
         self.now = now
         self.market = FakeMarket()
         self.records: tuple[RecordSource, ...] = ()
+        self.economy = httpx.MockTransport(lambda _: httpx.Response(404))
         self.house: dict[str, bytes] = {}
         """Files of the US House, by name."""
         self.edgar = FakeEdgar(edgar_pages())
@@ -249,11 +251,15 @@ class DailyHarness:
 
     @contextmanager
     def _sources(self, clock: FixedClock) -> Iterator[Sources]:
-        """Short interest and the big funds are missing on purpose, because they are optional."""
+        """Short interest and the big funds are missing on purpose, because they are optional.
+
+        So is the economy, unless a test fills it in.
+        """
         nowhere = httpx.Client(transport=httpx.MockTransport(lambda _: httpx.Response(404)))
         limiter = RateLimiter(1, 1, monotonic=lambda: 0.0, sleep=lambda _: None)
         house = httpx.Client(transport=httpx.MockTransport(self._house_file))
-        with nowhere, house, edgar_client(self.edgar) as sec:
+        economy = httpx.Client(transport=self.economy)
+        with nowhere, house, economy, edgar_client(self.edgar) as sec:
             yield Sources(
                 market=self.market,
                 sec=sec,
@@ -262,6 +268,7 @@ class DailyHarness:
                 products=ProductMap(()),
                 calendar=None,
                 house=HouseReports(SourceClient(house, limiter)),
+                economy=EconomySource(SourceClient(economy, limiter)),
                 records=self.records,
             )
 

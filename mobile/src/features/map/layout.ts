@@ -43,6 +43,7 @@ const STEPS = 16;
 const SOURCE_ORDER = [
   'finra',
   'massive',
+  'economy',
   'valuation',
   'sec',
   'planned_sales',

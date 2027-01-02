@@ -37,6 +37,7 @@ STEP_SOURCES: Mapping[str, tuple[str, ...]] = MappingProxyType(
         "trends": ("apple_charts", "steam", "wikipedia"),
         "earnings calendar": ("alpha_vantage",),
         "congress trades": ("congress",),
+        "economy": ("economy",),
         "big funds": ("big_funds",),
         "filings": ("sec",),
         "fundamentals": ("sec", "valuation"),

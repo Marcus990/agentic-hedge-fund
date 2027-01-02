@@ -51,7 +51,7 @@ def failures(run: DailyRun) -> dict[str, str]:
 
 def test_a_day_ends_with_an_order_waiting_for_approval(harness: DailyHarness) -> None:
     run = harness.run()
-    assert set(failures(run)) == {"big funds", "short interest"}
+    assert set(failures(run)) == {"big funds", "economy", "short interest"}
     assert run.status is RunStatus.INCOMPLETE
     assert run.steps[-1].name == "tickets"
 
@@ -144,7 +144,7 @@ def test_missing_figures_leave_nothing_to_study_but_do_not_stop_the_run(
 ) -> None:
     harness.edgar.pages[company_facts_url(ACME)] = httpx.Response(403)
     run = harness.run()
-    assert set(failures(run)) == {"company figures", "big funds"}
+    assert set(failures(run)) == {"company figures", "big funds", "economy"}
     assert run.steps[-1].detail == "0 ranked, studying nothing new"
 
 
