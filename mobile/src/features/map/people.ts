@@ -144,6 +144,17 @@ const SOURCE_LOOKS: Record<string, SourceLook> = {
       cost: 'Free',
     },
   },
+  big_funds: {
+    short: 'Big funds',
+    symbol: 'building.2.fill',
+    about:
+      'How many of more than 8,000 large investors hold a share, compared with three months earlier. They report only four times a year.',
+    origin: {
+      publisher: 'The SEC, which oversees US markets (Form 13F)',
+      url: 'https://www.sec.gov/data-research/sec-markets-data/form-13f-data-sets',
+      cost: 'Free',
+    },
+  },
   contracts: {
     short: 'Contracts',
     symbol: 'building.columns.fill',

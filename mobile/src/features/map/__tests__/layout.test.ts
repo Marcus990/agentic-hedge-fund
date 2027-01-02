@@ -53,6 +53,7 @@ test('no line runs behind a box that it does not belong to', () => {
     'alpha_vantage',
     'planned_sales',
     'congress',
+    'big_funds',
     'contracts',
     'trials',
     'recalls',

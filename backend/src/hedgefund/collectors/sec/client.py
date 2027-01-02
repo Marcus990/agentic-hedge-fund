@@ -55,9 +55,12 @@ class SecClient:
             raise SecFormatError(f"{url} is not valid JSON") from error
         return parsed
 
+    def get_bytes(self, url: str) -> bytes:
+        return self._source.get(url).content
+
     def get_text(self, url: str) -> str:
         """Decode text as UTF-8, or as Latin-1, which older EDGAR files use."""
-        content = self._source.get(url).content
+        content = self.get_bytes(url)
         try:
             return content.decode("utf-8")
         except UnicodeDecodeError:
