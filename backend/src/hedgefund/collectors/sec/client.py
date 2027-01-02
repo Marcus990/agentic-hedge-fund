@@ -1,7 +1,6 @@
 """Polite access to EDGAR, plus the parsing helpers every SEC reader shares."""
 
 import json
-import re
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import UTC, date, datetime, time, timedelta
@@ -10,6 +9,7 @@ from zoneinfo import ZoneInfo
 
 import httpx
 
+from hedgefund.collectors.contact import user_agent
 from hedgefund.collectors.http import RateLimiter, SourceClient, patience
 from hedgefund.config import Settings
 
@@ -19,12 +19,7 @@ DATA = "https://data.sec.gov"
 
 _REQUESTS_PER_SECOND = 5  # The SEC allows 10. Half leaves room for other tools on this network.
 _TIMEOUT_SECONDS = 30.0
-_EMAIL = re.compile(r"[!-?A-~]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+")
 _EASTERN = ZoneInfo("America/New_York")
-
-
-class SecConfigurationError(RuntimeError):
-    """The SEC collector cannot run with the current settings."""
 
 
 class SecFormatError(ValueError):
@@ -75,15 +70,8 @@ def open_sec_client(
 
     Share one client per process, because the rate limit belongs to the client.
     """
-    email = settings.sec_contact_email
-    if email is None:
-        raise SecConfigurationError(
-            "set HEDGEFUND_SEC_CONTACT_EMAIL: the SEC requires automated clients to give a contact"
-        )
-    if not _EMAIL.fullmatch(email):
-        raise SecConfigurationError("HEDGEFUND_SEC_CONTACT_EMAIL is not an email address")
     with httpx.Client(
-        headers={"User-Agent": f"hedgefund-research {email}"},
+        headers={"User-Agent": user_agent(settings)},
         timeout=patience(_TIMEOUT_SECONDS),
         transport=transport,
     ) as client:

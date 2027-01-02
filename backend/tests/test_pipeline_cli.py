@@ -114,7 +114,7 @@ def test_status_shows_every_step(
     [
         ({}, "ANTHROPIC_API_KEY"),
         ({"anthropic_api_key": "k"}, "MASSIVE_API_KEY"),
-        ({"anthropic_api_key": "k", "massive_api_key": "k"}, "SEC_CONTACT_EMAIL"),
+        ({"anthropic_api_key": "k", "massive_api_key": "k"}, "CONTACT_EMAIL"),
     ],
 )
 def test_a_missing_setting_is_named_before_anything_is_requested(

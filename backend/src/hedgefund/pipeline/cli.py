@@ -20,7 +20,7 @@ from hedgefund.api.server import server_config
 from hedgefund.broker.base import AccountDataError
 from hedgefund.broker.moomoo_session import READING, TRADING, Scope, SignInError
 from hedgefund.clock import Clock, market_date
-from hedgefund.collectors.sec.client import SecConfigurationError
+from hedgefund.collectors.contact import ContactError
 from hedgefund.config import Settings
 from hedgefund.db.connection import connect
 from hedgefund.db.creators import CreatorCall, CreatorCallRepository, Stance
@@ -58,7 +58,7 @@ _CANNOT_START = (
     MissingSettingError,
     ModelSetupError,
     RunInProgressError,
-    SecConfigurationError,
+    ContactError,
 )
 
 

@@ -4,9 +4,9 @@ from decimal import Decimal
 import httpx
 import pytest
 
+from hedgefund.collectors.contact import ContactError
 from hedgefund.collectors.http import SourceError
 from hedgefund.collectors.sec.client import (
-    SecConfigurationError,
     SecFormatError,
     open_sec_client,
     public_at,
@@ -24,16 +24,16 @@ URL = "https://data.sec.gov/sample"
 
 def test_requests_identify_the_contact() -> None:
     edgar = FakeEdgar({URL: {"ok": True}})
-    settings = Settings(_env_file=None, sec_contact_email="ops@example.com")
+    settings = Settings(_env_file=None, contact_email="ops@example.com")
     with open_sec_client(settings, transport=httpx.MockTransport(edgar)) as client:
         client.get_json(URL)
-    assert edgar.requests[0].headers["User-Agent"] == "hedgefund-research ops@example.com"
+    assert edgar.requests[0].headers["User-Agent"] == "hedgefund-research/1.0 (ops@example.com)"
 
 
 @pytest.mark.parametrize(
     ("email", "message"),
     [
-        (None, "set HEDGEFUND_SEC_CONTACT_EMAIL"),
+        (None, "set HEDGEFUND_CONTACT_EMAIL"),
         ("ops", "not an email"),
         ("ops@example.com\r\nX-Injected: 1", "not an email"),
         ("ops@example.com ", "not an email"),
@@ -43,9 +43,9 @@ def test_missing_or_unusable_contact_stops_before_any_request(
     email: str | None, message: str
 ) -> None:
     edgar = FakeEdgar({})
-    settings = Settings(_env_file=None, sec_contact_email=email)
+    settings = Settings(_env_file=None, contact_email=email)
     with (
-        pytest.raises(SecConfigurationError, match=message),
+        pytest.raises(ContactError, match=message),
         open_sec_client(settings, transport=httpx.MockTransport(edgar)),
     ):
         pass
