@@ -138,6 +138,8 @@ class WrittenNumber:
     text: str
     value: Decimal
     """Size after applying a word such as "million". Percentages stay in percent."""
+    digits: Decimal
+    """The number alone, as in 1.5 for "$1.5 billion"."""
     step: Decimal
     """The size of one unit in the last written digit."""
     is_percent: bool
@@ -223,14 +225,20 @@ def read_prose(text: str) -> Prose:
 
 
 def is_exact(cited: Decimal, fact: Fact) -> bool:
-    """Whether a cited number is the fact's value, or appears in its text."""
+    """Whether a cited number is the fact's value, or appears in its text.
+
+    A citation has no room for a word such as "million", so a number from text may be given
+    with or without it. The prose is where the size is claimed, and `unsupported` checks it.
+    """
     if fact.value is not None:
         return _is_close(cited, fact.value)
     if fact.text is None:
         return False
-    return any(
-        _is_close(cited, -number.value if number.is_negative else number.value)
-        for number in read_fact(fact.text).numbers
+    found = read_fact(fact.text)
+    return cited in found.years or any(
+        _is_close(cited, -size if number.is_negative else size)
+        for number in found.numbers
+        for size in (number.value, number.digits)
     )
 
 
@@ -322,6 +330,7 @@ def _to_number(match: re.Match[str], text: str) -> WrittenNumber:
     return WrittenNumber(
         text=match.group().strip(),
         value=Decimal(digits) * scale,
+        digits=Decimal(digits),
         step=Decimal(1).scaleb(-decimals) * scale,
         is_percent=unit in _PERCENT_SCALES,
         is_negative=match["minus"] is not None or _follows_negative(match, text),
@@ -351,6 +360,7 @@ def _from_words(match: re.Match[str], text: str) -> WrittenNumber | None:
     return WrittenNumber(
         text=match.group().strip(),
         value=value * scale,
+        digits=value,
         step=step * scale,
         is_percent=is_percent,
         is_negative=_follows_negative(match, text),

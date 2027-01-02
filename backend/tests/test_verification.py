@@ -137,6 +137,36 @@ def test_text_facts_support_matching_numbers_only(now: datetime) -> None:
     assert unsupported("12% growth", [fact]) == ("12%",)
 
 
+@pytest.mark.parametrize(
+    ("cited", "is_valid"),
+    [
+        ("500.0", True),
+        ("500000000", True),
+        ("1.5", True),
+        ("-2.1", True),
+        ("2.1", False),
+        ("2029", True),
+        ("2030", False),
+        ("1.6", False),
+    ],
+)
+def test_a_number_is_cited_from_text_as_it_is_written(
+    now: datetime, cited: str, is_valid: bool
+) -> None:
+    text = "Credit rose by $500.0 million to $1.5 billion until 2029, after a loss of $2.1 million"
+    facts = index(make_fact(now, value=None, unit=None, text=text))
+    evidence = make_evidence(statement="The company can borrow more", numbers=cite(cited))
+    problems = verify_scorecard(make_scorecard(now, evidence=(evidence,)), facts, now)
+    assert (problems == ()) is is_valid
+
+
+def test_a_statement_still_needs_the_right_size(now: datetime) -> None:
+    facts = index(make_fact(now, value=None, unit=None, text="Credit rose by $500.0 million"))
+    evidence = make_evidence(statement="Credit rose by $500.0 billion", numbers=cite("500.0"))
+    problems = verify_scorecard(make_scorecard(now, evidence=(evidence,)), facts, now)
+    assert any("$500.0 billion" in problem for problem in problems)
+
+
 def test_statement_cannot_borrow_support_from_other_evidence(now: datetime) -> None:
     margin = make_fact(now, id="margin", metric="margin", value=Decimal("0.4"), unit="ratio")
     borrowed = make_evidence(statement="Margin was 40%")
