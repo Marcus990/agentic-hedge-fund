@@ -1,7 +1,8 @@
 """Price beside earnings. Acme's figures end in September and the price is from December."""
 
+import sqlite3
 from dataclasses import replace
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 
 import pytest
@@ -17,6 +18,7 @@ from hedgefund.collectors.sec.fundamentals import (
 )
 from hedgefund.collectors.sec.metrics import Metric
 from hedgefund.collectors.sec.xbrl import Period
+from hedgefund.db.facts import FactRepository
 from hedgefund.domain.research import Fact
 from hedgefund.screener.models import ScreenConfig
 from hedgefund.screener.screen import MIN_COMPANIES, TypicalPrice, typical_price
@@ -181,3 +183,10 @@ def test_the_typical_price_is_the_median_of_profitable_companies() -> None:
     fact = typical_price_fact("ACME", found, make_summary())
     assert (fact.value, fact.metric) == (10, "market.typical_price_to_earnings")
     assert PRICE_DAY in known_fact_dates([fact])
+
+
+def test_the_typical_price_can_be_worked_out_twice_in_a_day(database: sqlite3.Connection) -> None:
+    found = TypicalPrice(Decimal(10), MIN_COMPANIES, KNOWN_BY)
+    later = replace(found, known_by=KNOWN_BY + timedelta(hours=3))
+    facts = [typical_price_fact("ACME", item, make_summary()) for item in (found, later)]
+    assert FactRepository(database).add_many([*facts, *facts]) == 2
