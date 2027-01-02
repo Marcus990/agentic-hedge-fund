@@ -18,7 +18,7 @@ from hedgefund.db.approvals import ActivityKind
 from hedgefund.db.facts import FactRepository
 from hedgefund.domain.activity import TeamActivity
 from hedgefund.domain.base import UtcDatetime
-from hedgefund.domain.portfolio import AssetKind, Holding
+from hedgefund.domain.portfolio import AssetKind, Holding, OtherHolding, OtherKind
 from hedgefund.domain.records import RunOutcome, RunReport
 from hedgefund.domain.research import Pitch, Scorecard, SkepticMemo
 from hedgefund.market_days import LONGEST_OPEN
@@ -91,14 +91,23 @@ class HoldingView(ResponseBody):
 
 
 class OtherHoldingView(ResponseBody):
-    """Shown only. The rules and the agents do not use it."""
+    """Cannot be traded here. Amounts are in `currency`, unless the name says otherwise."""
 
     name: str
     code: str
+    symbol: str
+    """The code without its market. Other markets use the same letters for other companies."""
+    kind: OtherKind
     quantity: PlainDecimal
     currency: str
+    average_cost: PlainDecimal | None
+    market_price: PlainDecimal | None
     market_value: PlainDecimal | None
-    """In `currency`, not in US dollars."""
+    unrealized_gain: PlainDecimal | None
+    us_dollar_value: PlainDecimal | None
+    weight: PlainDecimal | None
+    tracks: str | None
+    """The US stock behind a CDR. The CDR counts toward the limits for that company."""
 
 
 class PortfolioView(ResponseBody):
@@ -225,7 +234,11 @@ def portfolio(needs: Needs, desk: ChosenDesk) -> PortfolioView:
         as_of=snapshot.as_of,
         cash=snapshot.cash,
         total_value=total,
-        unrealized_gain=sum(map(_gain, snapshot.holdings), Decimal(0)),
+        unrealized_gain=sum(map(_gain, snapshot.holdings), Decimal(0))
+        + sum(
+            (o.in_us_dollars(o.unrealized_gain) or Decimal(0) for o in snapshot.other_holdings),
+            Decimal(0),
+        ),
         holdings=tuple(
             _holding_view(
                 holding,
@@ -238,7 +251,7 @@ def portfolio(needs: Needs, desk: ChosenDesk) -> PortfolioView:
             for holding in snapshot.holdings
         ),
         other_holdings=tuple(
-            OtherHoldingView(**other.model_dump()) for other in snapshot.other_holdings
+            _other_holding_view(other, total) for other in snapshot.other_holdings
         ),
         can_sell=desk.sales is not None,
     )
@@ -246,6 +259,21 @@ def portfolio(needs: Needs, desk: ChosenDesk) -> PortfolioView:
 
 def _gain(holding: Holding) -> Decimal:
     return holding.quantity * (holding.market_price - holding.average_cost)
+
+
+def _other_holding_view(other: OtherHolding, total: Decimal) -> OtherHoldingView:
+    value = other.in_us_dollars(other.market_value)
+    return OtherHoldingView(
+        **other.model_dump(exclude={"us_dollars_per_unit", "sector"}),
+        symbol=other.code.partition(".")[2] or other.code,
+        unrealized_gain=other.unrealized_gain,
+        us_dollar_value=None if value is None else value.quantize(Decimal("0.01")),
+        weight=None if value is None else _weight(value, total),
+    )
+
+
+def _weight(value: Decimal, total: Decimal) -> Decimal:
+    return (value / total if total else Decimal(0)).quantize(Decimal("0.0001"))
 
 
 def _holding_view(
@@ -256,14 +284,13 @@ def _holding_view(
     name: str | None,
     stopped_trading: bool,
 ) -> HoldingView:
-    weight = holding.market_value / total if total else Decimal(0)
     return HoldingView(
         **holding.model_dump(exclude={"free_quantity"}),
         sellable_shares=int(holding.sellable),
         name=name,
         market_value=holding.market_value,
         unrealized_gain=_gain(holding),
-        weight=weight.quantize(Decimal("0.0001")),
+        weight=_weight(holding.market_value, total),
         review_reasons=tuple(reasons),
         stopped_trading=stopped_trading,
     )

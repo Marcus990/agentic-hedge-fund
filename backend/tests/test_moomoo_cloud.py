@@ -20,8 +20,9 @@ from hedgefund.broker.moomoo_cloud import (
 )
 from hedgefund.broker.moomoo_orders import MoomooOrderBook, Progress
 from hedgefund.broker.moomoo_session import TRADING, NotConnectedError, SessionKeeper, SessionStore
+from hedgefund.broker.receipts import other_kind
 from hedgefund.config import Settings
-from hedgefund.domain.portfolio import AssetKind, OrderSide
+from hedgefund.domain.portfolio import AssetKind, OrderSide, OtherKind
 from hedgefund.pipeline.moomoo import MoomooConnection
 from moomoo_support import (
     ACCOUNT_NUMBER,
@@ -32,6 +33,7 @@ from moomoo_support import (
     FakeOrderBook,
     Owner,
     SetClock,
+    funds_in,
     no_waiting,
     ok,
 )
@@ -40,7 +42,9 @@ from moomoo_support import (
 class Directory:
     def profiles(self, symbols: Collection[str]) -> dict[str, SecurityProfile]:
         known = {
-            "ACME": SecurityProfile(symbol="ACME", kind=AssetKind.STOCK, sector="Tools"),
+            "ACME": SecurityProfile(
+                symbol="ACME", name="Acme Tools Inc.", kind=AssetKind.STOCK, sector="Tools"
+            ),
             "VOO": SecurityProfile(symbol="VOO", kind=AssetKind.ETF),
         }
         return {symbol: known[symbol] for symbol in symbols if symbol in known}
@@ -136,6 +140,53 @@ def test_what_the_rules_cannot_judge_is_shown_apart(
     (other,) = account.other_holdings
     assert (other.name, other.market_value) == ("Acme", 500)
     assert account.total_value == Decimal("1200.50")
+
+
+CDR = {"currency": "CAD", "code": "CA.ACME", "stock_name": "Acme CDR (CAD Hedged)"}
+
+
+def test_a_cdr_counts_as_the_us_company_behind_it(reader: MoomooReader, moomoo: FakeMoomoo) -> None:
+    other_company = CDR | {"stock_name": "Ace Mining CDR (CAD Hedged)"}
+    unlisted = CDR | {"code": "CA.BRK", "stock_name": "Brook CDR"}
+    odd = CDR | {"code": "CA.not a symbol"}
+    rows = [POSITION | change for change in (CDR, other_company, unlisted, odd)]
+    for row, tracks in zip(rows, ("ACME", None, None, None), strict=True):
+        moomoo.set("/positions", ok([row]))
+        moomoo.set("/funds", funds_in({"USD": "800", "CAD": "1000"}))
+        account = reader.snapshot(ACCOUNT_NUMBER)
+        (other,) = account.other_holdings
+        assert (other.kind, other.tracks) == (OtherKind.CDR, tracks)
+        assert other.sector == ("Tools" if tracks else None)
+        (stake,) = account.stakes
+        assert (stake.symbol, stake.market_value) == (tracks, 400)
+        assert account.total_value == Decimal("1200.50"), "it never makes an order larger"
+        assert not account.has_unvalued_stake
+
+
+def test_a_cdr_without_an_exchange_rate_is_marked(reader: MoomooReader, moomoo: FakeMoomoo) -> None:
+    moomoo.set("/positions", ok([POSITION | CDR]))
+    for totals in ({"USD": "800"}, {"USD": "800", "CAD": "0"}):
+        moomoo.set("/funds", funds_in(totals))
+        account = reader.snapshot(ACCOUNT_NUMBER)
+        assert account.other_holdings[0].us_dollars_per_unit is None
+        assert account.stakes == ()
+        assert account.has_unvalued_stake
+
+
+@pytest.mark.parametrize(
+    ("code", "name", "security_type", "kind"),
+    [
+        ("CA.ACME", "Acme CDR (CAD Hedged)", "STOCK", OtherKind.CDR),
+        ("CA.ZGLD", "BMO ASSET MANAGEMENT INC GOLD BULLION ETF", "STOCK", OtherKind.FUND),
+        ("CA.MMF", "Cash", "FUND", OtherKind.FUND),
+        ("CA.DOL", "Dollarama", "STOCK", OtherKind.STOCK),
+        ("US.ACME270115C50000", "Acme", "OPTION", OtherKind.OTHER),
+    ],
+)
+def test_names_the_kind_of_each_other_holding(
+    code: str, name: str, security_type: str, kind: OtherKind
+) -> None:
+    assert other_kind(code, name, security_type) is kind
 
 
 def test_an_empty_account_is_not_an_error(reader: MoomooReader, moomoo: FakeMoomoo) -> None:

@@ -1,4 +1,15 @@
-import { date, dateTime, gain, money, percent, plural, quantity, shortMoney } from '..';
+import {
+  date,
+  dateTime,
+  gain,
+  money,
+  percent,
+  plural,
+  quantity,
+  shares,
+  shortMoney,
+  worth,
+} from '..';
 
 test.each([
   ['0', 'US$0.00'],
@@ -50,4 +61,19 @@ test.each([
   [0, '$0'],
 ])('shortMoney(%s) is %s', (amount, text) => {
   expect(shortMoney(amount)).toBe(text);
+});
+
+test('other currencies are named', () => {
+  expect(money('552.7', 'CAD')).toBe('CA$552.70');
+  expect(gain('-3', 'EUR')).toBe('Down EUR 3.00');
+});
+
+test('what something is worth is shown to the cent', () => {
+  expect(worth('145.3549')).toBe('US$145.35');
+  expect(worth('x')).toBe('not available');
+  expect(gain('-88.479')).toBe('Down US$88.48');
+});
+
+test('one share is not plural', () => {
+  expect([shares('1'), shares('1.5')]).toEqual(['1 share', '1.5 shares']);
 });

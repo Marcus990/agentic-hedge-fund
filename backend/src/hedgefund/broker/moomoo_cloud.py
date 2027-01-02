@@ -26,6 +26,7 @@ from pydantic import (
 from hedgefund.broker.base import AccountDataError, SecurityDirectory
 from hedgefund.broker.market import Quote, SecurityProfile
 from hedgefund.broker.moomoo_session import HOST, NotConnectedError, Scope, SessionKeeper
+from hedgefund.broker.receipts import find_receipts, other_kind
 from hedgefund.clock import Clock
 from hedgefund.collectors.http import RateLimiter
 from hedgefund.domain.base import DomainModel, Symbol
@@ -63,6 +64,7 @@ def _blank_is_missing(value: object) -> object:
     return None if value in ("", "N/A") else value
 
 
+_RATE_PLACES = Decimal("0.000001")
 _Amount = Annotated[Decimal, Field(allow_inf_nan=False)]
 _MaybeAmount = Annotated[_Amount | None, BeforeValidator(_blank_is_missing)]
 
@@ -94,11 +96,16 @@ class _Accounts(BaseModel):
     accounts: list[_AccountRow] = []
 
 
-class _Funds(BaseModel):
+class _Total(BaseModel):
+    """The whole account, which moomoo converts to the currency asked for."""
+
     currency: str
+    total_assets: _Amount
+
+
+class _Funds(_Total):
     us_cash: _Amount
     us_net_cash_power: _MaybeAmount = None
-    total_assets: _Amount
 
 
 class _PositionRow(BaseModel):
@@ -270,8 +277,8 @@ class MoomooReader:
     def snapshot(self, account_id: str) -> PortfolioSnapshot:
         """Cash and holdings in US dollars, and everything else listed apart.
 
-        The rules use only the US dollar part. That understates the account, which can
-        only make an order smaller. Nothing is converted or left out without a word.
+        Of the rest, the rules count only CDRs, and only toward their limits. So the
+        account is understated, which can only make an order smaller.
         """
         as_of = self._clock.now()
         path = f"/api/v1.0/accounts/{account_id}"
@@ -288,7 +295,12 @@ class MoomooReader:
         others = [row for symbol, row in sorted_out if symbol is None]
         if len(plain) + len(others) != len(rows):
             raise AccountDataError("moomoo sent the same holding twice")
-        profiles = self._directory.profiles(plain.keys()) if plain else {}
+        receipts = find_receipts(
+            {row.code: row.stock_name for row in others}, self._directory.profiles
+        )
+        known = {*plain, *receipts.values()}
+        profiles = self._directory.profiles(known) if known else {}
+        rates = self._rates(path, funds, {row.currency for row in others})
         try:
             return PortfolioSnapshot(
                 as_of=as_of,
@@ -314,9 +326,15 @@ class MoomooReader:
                     OtherHolding(
                         name=row.stock_name or row.code,
                         code=row.code,
+                        kind=other_kind(row.code, row.stock_name, row.security_type),
                         quantity=row.qty,
                         currency=row.currency,
+                        average_cost=row.cost_price if row.cost_price_valid else None,
+                        market_price=row.nominal_price,
                         market_value=row.market_val,
+                        us_dollars_per_unit=rates.get(row.currency),
+                        tracks=receipts.get(row.code),
+                        sector=_sector(profiles.get(receipts.get(row.code, ""))),
                     )
                     for row in others
                 ),
@@ -324,6 +342,23 @@ class MoomooReader:
             )
         except ValidationError:
             raise AccountDataError("moomoo sent an invalid balance or position") from None
+
+    def _rates(
+        self, path: str, funds: _Funds, currencies: Collection[str]
+    ) -> Mapping[str, Decimal]:
+        """US dollars for one unit of each currency, as moomoo itself converts.
+
+        A missing rate only hides a conversion, so it does not fail the whole account.
+        """
+        rates = {"USD": Decimal(1)}
+        for currency in sorted(set(currencies) - rates.keys()):
+            try:
+                total = self._transport.get(f"{path}/funds", _Total, {"currency": currency})
+            except AccountDataError:
+                continue
+            if total.currency == currency and total.total_assets > 0 and funds.total_assets > 0:
+                rates[currency] = (funds.total_assets / total.total_assets).quantize(_RATE_PLACES)
+        return rates
 
 
 def _plain_symbol(row: _PositionRow) -> str | None:

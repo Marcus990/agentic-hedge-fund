@@ -97,7 +97,7 @@ class DailyWork:
         accounts = log.require("account", self._value_accounts)
         log.attempt("position reviews", lambda: self._review(accounts), None)
         companies = log.require("companies", collect.companies)
-        held = {item.symbol for account in accounts.values() for item in account.holdings}
+        held = {symbol for account in accounts.values() for symbol in account.symbols}
         log.attempt("holdings", lambda: collect.sectors(sorted(held), companies), None)
         stocks = log.require("stocks", collect.stocks)
         log.attempt("company figures", lambda: collect.figures(stocks, companies), None)

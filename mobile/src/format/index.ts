@@ -20,18 +20,28 @@ const dateFormat = new Intl.DateTimeFormat('en-CA', {
   timeZone: 'UTC',
 });
 
-/** US dollars, marked as such because the owner may think in another dollar. */
-export function money(text: string): string {
+/** Every digit of a price. Dollars are marked, because the owner may think in another one. */
+export function money(text: string, currency = 'USD'): string {
   const value = read(text);
-  return value === null ? NOT_AVAILABLE : `${value.isNegative() ? '−' : ''}US$${amount(value)}`;
+  if (value === null) return NOT_AVAILABLE;
+  return `${value.isNegative() ? '−' : ''}${mark(currency)}${amount(value)}`;
+}
+
+/** What something is worth, to the cent. Use `money` for the price of one share. */
+export function worth(text: string, currency = 'USD'): string {
+  return money(toCents(text), currency);
 }
 
 /** Words instead of colour or a bare sign, so a loss is never only a red number. */
-export function gain(text: string): string {
-  const value = read(text);
+export function gain(text: string, currency = 'USD'): string {
+  const value = read(toCents(text));
   if (value === null) return NOT_AVAILABLE;
   if (value.isZero()) return 'No gain or loss';
-  return `${value.isNegative() ? 'Down' : 'Up'} US$${amount(value)}`;
+  return `${value.isNegative() ? 'Down' : 'Up'} ${mark(currency)}${amount(value)}`;
+}
+
+export function shares(text: string): string {
+  return `${quantity(text)} ${text === '1' ? 'share' : 'shares'}`;
 }
 
 /** A fraction such as `0.045` as `4.5%`. */
@@ -57,6 +67,16 @@ export function date(iso: string): string {
 
 export function plural(count: number, one: string, many = `${one}s`): string {
   return `${group(String(count))} ${count === 1 ? one : many}`;
+}
+
+const MARKS: Record<string, string> = { USD: 'US$', CAD: 'CA$' };
+
+function mark(currency: string): string {
+  return MARKS[currency] ?? `${currency} `;
+}
+
+function toCents(text: string): string {
+  return read(text)?.toDecimalPlaces(2).toFixed() ?? text;
 }
 
 /** Cents at least, and every digit of a price that has more. */

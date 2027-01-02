@@ -319,6 +319,16 @@ class TestRealAccount:
         assert asked
         assert not any("OWNED" in str(request) for request in asked)
 
+    def test_a_cdr_of_a_company_is_not_bought_again(
+        self, harness: DailyHarness, moomoo: FakeMoomoo
+    ) -> None:
+        cdr = {"code": "CA.ACME", "currency": "CAD", "stock_name": "Acme CDR (CAD Hedged)"}
+        moomoo.set("/positions", ok([POSITION | cdr]))
+        limits = LiveLimits(largest_order=Decimal(480), largest_day=Decimal(800))
+        real_account(harness.database, harness.now, limits)
+        shortlist = next(step for step in harness.run().steps if step.name == "shortlist")
+        assert "ACME" not in shortlist.detail
+
     def test_a_broken_connection_stops_nothing_else(
         self, harness: DailyHarness, moomoo: FakeMoomoo
     ) -> None:

@@ -25,6 +25,7 @@ from moomoo_support import (
     FakeMoomoo,
     FakeOrderBook,
     Owner,
+    funds_in,
     no_waiting,
     ok,
 )
@@ -70,20 +71,30 @@ def connect(client: TestClient, **changes: str) -> Any:
 def test_a_real_account_shows_what_moomoo_holds(signed_in: TestClient, moomoo: FakeMoomoo) -> None:
     canadian = POSITION | {"code": "CA.SHOP", "currency": "CAD", "stock_name": "Shopify"}
     moomoo.set("/positions", ok([POSITION, canadian]))
+    moomoo.set("/funds", funds_in({"USD": "2500.25", "CAD": "3125.3125"}))
     created = connect(signed_in)
     assert created.status_code == 201
     account = created.json()
     assert (account["name"], account["mode"]) == ("TFSA", "live")
     shown = signed_in.get("/v1/portfolio", params={"account_id": account["id"]}).json()
     assert (shown["cash"], shown["total_value"]) == ("1200.5", "2500.25")
+    assert shown["unrealized_gain"] == "180"  # US$100, and CA$100 at 0.8
     assert [item["symbol"] for item in shown["holdings"]] == ["ACME"]
     assert shown["other_holdings"] == [
         {
             "name": "Shopify",
             "code": "CA.SHOP",
+            "symbol": "SHOP",
+            "kind": "stock",
             "quantity": "10",
             "currency": "CAD",
+            "average_cost": "40",
+            "market_price": "50",
             "market_value": "500",
+            "unrealized_gain": "100",
+            "us_dollar_value": "400",
+            "weight": "0.16",
+            "tracks": None,
         }
     ]
     assert shown["can_sell"] is False

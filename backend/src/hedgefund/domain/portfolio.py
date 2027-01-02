@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+from dataclasses import dataclass
 from decimal import Decimal
 from enum import StrEnum
 from typing import Annotated, Self
@@ -46,15 +47,60 @@ class Holding(DomainModel):
         return self.quantity * self.market_price
 
 
+class OtherKind(StrEnum):
+    CDR = "cdr"
+    """A Canadian depositary receipt: a part of a foreign share, sold in Canada."""
+    FUND = "fund"
+    STOCK = "stock"
+    OTHER = "other"
+
+
+_MaybeAmount = Annotated[Decimal, Field(allow_inf_nan=False)] | None
+
+
 class OtherHolding(DomainModel):
-    """Something in a real account that the rules cannot judge, such as a Canadian stock."""
+    """Something in a real account that cannot be traded here, such as a Canadian stock.
+
+    Every amount is in `currency`, unless its name says otherwise.
+    """
 
     name: NonEmptyStr
     code: NonEmptyStr
+    kind: OtherKind = OtherKind.OTHER
     quantity: Annotated[Decimal, Field(allow_inf_nan=False)]
     currency: NonEmptyStr
-    market_value: Annotated[Decimal, Field(allow_inf_nan=False)] | None = None
-    """In `currency`. It is never converted here."""
+    average_cost: _MaybeAmount = None
+    market_price: _MaybeAmount = None
+    market_value: _MaybeAmount = None
+    us_dollars_per_unit: Annotated[Decimal, Field(gt=0, allow_inf_nan=False)] | None = None
+    """The broker's own exchange rate for `currency`. None if it is not known."""
+    tracks: Symbol | None = None
+    """The US stock behind a CDR, if that is certain."""
+    sector: str | None = None
+    """Of the company behind a CDR."""
+
+    @property
+    def unrealized_gain(self) -> Decimal | None:
+        if self.average_cost is None or self.market_price is None:
+            return None
+        return self.quantity * (self.market_price - self.average_cost)
+
+    def in_us_dollars(self, amount: Decimal | None) -> Decimal | None:
+        if amount is None or self.us_dollars_per_unit is None:
+            return None
+        return amount * self.us_dollars_per_unit
+
+
+@dataclass(frozen=True)
+class Stake:
+    """Money in one company or fund, in whatever form it is held."""
+
+    symbol: str | None
+    """None for a CDR whose US stock is not certain."""
+    kind: AssetKind
+    sector: str | None
+    market_value: Decimal
+    """In US dollars."""
 
 
 class PortfolioSnapshot(DomainModel):
@@ -84,6 +130,34 @@ class PortfolioSnapshot(DomainModel):
     def total_value(self) -> Decimal:
         """Only what the rules can judge, which is never more than the whole account."""
         return self.cash + sum((h.market_value for h in self.holdings), Decimal(0))
+
+    @property
+    def symbols(self) -> frozenset[str]:
+        """Every US stock and fund held, also through a CDR."""
+        receipts = (other.tracks for other in self.other_holdings if other.tracks is not None)
+        return frozenset({*(holding.symbol for holding in self.holdings), *receipts})
+
+    @property
+    def stakes(self) -> tuple[Stake, ...]:
+        """What counts toward the limits. A CDR is a stake in the company behind it.
+
+        `total_value` leaves CDRs out, so they can only make a new order smaller.
+        """
+        direct = (Stake(h.symbol, h.kind, h.sector, h.market_value) for h in self.holdings)
+        receipts = (
+            Stake(other.tracks, AssetKind.STOCK, other.sector, value)
+            for other in self.other_holdings
+            if other.kind is OtherKind.CDR
+            and (value := other.in_us_dollars(other.market_value)) is not None
+        )
+        return (*direct, *receipts)
+
+    @property
+    def has_unvalued_stake(self) -> bool:
+        return any(holding.market_price == 0 for holding in self.holdings) or any(
+            other.kind is OtherKind.CDR and other.in_us_dollars(other.market_value) is None
+            for other in self.other_holdings
+        )
 
 
 class RiskLimits(DomainModel):

@@ -146,7 +146,7 @@ def portfolio_data(trade: TradeContext) -> RuleResult:
     age = trade.as_of - trade.portfolio.as_of
     if not timedelta(0) <= age <= trade.policy.max_price_age:
         return _block_buy(trade, code, "The account data is out of date.")
-    if any(holding.market_price == 0 for holding in trade.portfolio.holdings):
+    if trade.portfolio.has_unvalued_stake:
         return _block_buy(trade, code, "At least one holding has no market price.")
     return _pass(code, "The account data is current.")
 
@@ -155,8 +155,8 @@ def position_size(trade: TradeContext) -> RuleResult:
     code = RiskCode.POSITION_LIMIT
     if not trade.is_buy or trade.is_core:
         return _pass(code, "The position limit applies only when buying outside the index core.")
-    existing = sum((holding.market_value for holding in trade.held), Decimal(0))
-    return _fit_weight(trade, code, trade.symbol, existing, position_limit(trade.preferences))
+    limit = position_limit(trade.preferences)
+    return _fit_weight(trade, code, trade.symbol, trade.invested, limit)
 
 
 def pick_sleeve(trade: TradeContext) -> RuleResult:
@@ -169,9 +169,9 @@ def pick_sleeve(trade: TradeContext) -> RuleResult:
         return _block(code, "Your settings or time horizon allow no picks outside the index core.")
     existing = sum(
         (
-            holding.market_value
-            for holding in trade.portfolio.holdings
-            if not trade.policy.is_core(holding.symbol, holding.kind)
+            stake.market_value
+            for stake in trade.portfolio.stakes
+            if stake.symbol is None or not trade.policy.is_core(stake.symbol, stake.kind)
         ),
         Decimal(0),
     )
@@ -188,10 +188,10 @@ def sector_size(trade: TradeContext) -> RuleResult:
         return _block(RiskCode.SECTOR_UNKNOWN, "The company's sector is unknown.")
     existing = sum(
         (
-            holding.market_value
-            for holding in trade.portfolio.holdings
-            if holding.kind is AssetKind.STOCK
-            and (not holding.sector or _sector_key(holding.sector) == _sector_key(sector))
+            stake.market_value
+            for stake in trade.portfolio.stakes
+            if stake.kind is AssetKind.STOCK
+            and (not stake.sector or _sector_key(stake.sector) == _sector_key(sector))
         ),
         Decimal(0),
     )

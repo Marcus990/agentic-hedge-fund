@@ -108,6 +108,18 @@ class TradeContext:
         return tuple(h for h in self.portfolio.holdings if self._is_this_symbol(h.symbol))
 
     @property
+    def invested(self) -> Decimal:
+        """Already in this company, also through a CDR, in US dollars."""
+        return sum(
+            (
+                stake.market_value
+                for stake in self.portfolio.stakes
+                if stake.symbol is not None and self._is_this_symbol(stake.symbol)
+            ),
+            Decimal(0),
+        )
+
+    @property
     def own_trades(self) -> tuple[Trade, ...]:
         return tuple(trade for trade in self.trades if self._is_this_symbol(trade.symbol))
 

@@ -3291,6 +3291,13 @@
             "type": "string",
             "title": "Code"
           },
+          "symbol": {
+            "type": "string",
+            "title": "Symbol"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/OtherKind"
+          },
           "quantity": {
             "type": "string",
             "title": "Quantity"
@@ -3298,6 +3305,28 @@
           "currency": {
             "type": "string",
             "title": "Currency"
+          },
+          "average_cost": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Average Cost"
+          },
+          "market_price": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Market Price"
           },
           "market_value": {
             "anyOf": [
@@ -3309,18 +3338,80 @@
               }
             ],
             "title": "Market Value"
+          },
+          "unrealized_gain": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unrealized Gain"
+          },
+          "us_dollar_value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Us Dollar Value"
+          },
+          "weight": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weight"
+          },
+          "tracks": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tracks"
           }
         },
         "type": "object",
         "required": [
           "name",
           "code",
+          "symbol",
+          "kind",
           "quantity",
           "currency",
-          "market_value"
+          "average_cost",
+          "market_price",
+          "market_value",
+          "unrealized_gain",
+          "us_dollar_value",
+          "weight",
+          "tracks"
         ],
         "title": "OtherHoldingView",
-        "description": "Shown only. The rules and the agents do not use it."
+        "description": "Cannot be traded here. Amounts are in `currency`, unless the name says otherwise."
+      },
+      "OtherKind": {
+        "type": "string",
+        "enum": [
+          "cdr",
+          "fund",
+          "stock",
+          "other"
+        ],
+        "title": "OtherKind"
       },
       "PairingRequest": {
         "properties": {

@@ -6,7 +6,13 @@ import pytest
 
 from hedgefund.broker.fees import FeeSchedule
 from hedgefund.broker.market import Quote, SecurityProfile
-from hedgefund.domain.portfolio import AssetKind, OrderSide, Preferences
+from hedgefund.domain.portfolio import (
+    AssetKind,
+    OrderSide,
+    OtherHolding,
+    OtherKind,
+    Preferences,
+)
 from hedgefund.domain.research import Direction, EvidenceKind
 from hedgefund.risk import rules
 from hedgefund.risk.context import RiskPolicy, TradeContext
@@ -232,6 +238,59 @@ def test_weight_limits_block_when_no_share_fits(rule: rules.Rule) -> None:
     full = make_holding("ACME", 1000, sector="Industrials")
     assert rule(make_trade(portfolio=make_portfolio(full))).outcome is BLOCK
     assert rule(make_trade(portfolio=make_portfolio(total=0))).outcome is BLOCK
+
+
+def make_cdr(tracks: str | None, sector: str | None, **changes: Any) -> OtherHolding:
+    """A CDR worth US$400."""
+    values: dict[str, Any] = {
+        "name": "A CDR",
+        "code": "CA.CDR",
+        "kind": OtherKind.CDR,
+        "quantity": Decimal(10),
+        "currency": "CAD",
+        "market_value": Decimal(500),
+        "us_dollars_per_unit": Decimal("0.8"),
+        "tracks": tracks,
+        "sector": sector,
+    }
+    return OtherHolding(**values | changes)
+
+
+@pytest.mark.parametrize(
+    ("rule", "tracks", "sector", "room"),
+    [
+        (rules.position_size, "ACME", "Industrials", 100),
+        (rules.position_size, None, None, 500),
+        (rules.pick_sleeve, "OTHR", "Energy", 600),
+        (rules.pick_sleeve, None, None, 600),
+        (rules.sector_size, "OTHR", "Industrials", 600),
+        (rules.sector_size, "OTHR", "Energy", 1000),
+        (rules.sector_size, None, None, 600),
+    ],
+)
+def test_a_cdr_uses_up_the_limits_of_its_company(
+    rule: rules.Rule, tracks: str | None, sector: str | None, room: int
+) -> None:
+    account = make_portfolio(other_holdings=(make_cdr(tracks, sector),))
+
+    def judge(quantity: int) -> Outcome:
+        trade = make_trade(
+            quantity=quantity, limit_price=Decimal(1), portfolio=account, policy=NO_FEES
+        )
+        return rule(trade).outcome
+
+    assert judge(room) is PASS
+    assert judge(room + 1) is RESIZE
+
+
+def test_a_cdr_without_a_value_stops_new_purchases_only() -> None:
+    unknown = make_cdr("OTHR", "Energy", us_dollars_per_unit=None)
+    account = make_portfolio(other_holdings=(unknown,))
+    assert rules.portfolio_data(make_trade(portfolio=account)).outcome is BLOCK
+    assert rules.portfolio_data(make_sell(portfolio=account)).outcome is not BLOCK
+    fund = make_cdr(None, None, kind=OtherKind.FUND, us_dollars_per_unit=None)
+    account = make_portfolio(other_holdings=(fund,))
+    assert rules.portfolio_data(make_trade(portfolio=account)).outcome is PASS
 
 
 def test_limits_treat_the_core_separately() -> None:

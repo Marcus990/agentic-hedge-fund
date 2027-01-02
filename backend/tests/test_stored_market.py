@@ -93,7 +93,8 @@ def test_only_plain_shares_and_etfs_are_recognised(
     listings.replace([item], MONDAY_MORNING)
     directory = ListedSecurities(listings, FixedClock(MONDAY_MORNING), max_age=WEEK)
     profiles = directory.profiles(["ACME", "GONE"])
-    assert profiles == {"ACME": SecurityProfile(symbol="ACME", kind=kind, us_listed=listed)}
+    expected = SecurityProfile(symbol="ACME", name="Acme", kind=kind, us_listed=listed)
+    assert profiles == {"ACME": expected}
 
 
 @pytest.mark.parametrize(("type_code", "kind"), [("CS", None), ("ADRC", AssetKind.STOCK)])

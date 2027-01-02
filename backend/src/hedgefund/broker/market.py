@@ -20,6 +20,7 @@ class SecurityProfile(DomainModel):
     """What kind of security this is. `None` means unknown, never "fine"."""
 
     symbol: Symbol
+    name: NonEmptyStr | None = None
     kind: AssetKind | None = None
     us_listed: bool | None = None
     sector: NonEmptyStr | None = None
