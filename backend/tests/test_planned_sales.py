@@ -97,4 +97,4 @@ def test_cannot_back_an_idea_alone(role: RoleDefinition, source: str, now: datet
     facts = record_facts(source, SUBJECT, read_notice(notice(), ACME, accession(1), FILED), now)
     visible = role.visible(facts, "ACME", now)
     assert [item["can_back"] for item in role.describe(visible)] == [[EvidenceKind.MARKET_EVENT]]
-    assert "ownership.v1" in role.prompt.parts
+    assert "ownership.v2" in role.prompt.parts

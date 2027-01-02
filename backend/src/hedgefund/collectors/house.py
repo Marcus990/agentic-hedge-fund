@@ -1,15 +1,14 @@
 """Trades of US House members, from the Clerk of the House.
 
 Members have up to 45 days to report a trade, and they give a range instead of an amount.
-Reports on paper are pictures without text, so they are left out. So is the Senate, whose
-site does not admit automated readers.
+Reports on paper are pictures without text, so they are left out.
 """
 
 import io
 import re
 import zipfile
 from collections.abc import Iterator
-from datetime import date, datetime, timedelta
+from datetime import date
 from http import HTTPStatus
 from xml.etree.ElementTree import ParseError
 
@@ -19,14 +18,11 @@ from pypdf import PdfReader
 from pypdf.errors import PyPdfError
 
 from hedgefund.collectors.http import SourceClient, SourceError
-from hedgefund.collectors.records.base import Record, RecordFormatError
-from hedgefund.db.congress import CongressReport, CongressRepository, CongressTrade
+from hedgefund.collectors.records.base import RecordFormatError
+from hedgefund.db.congress import Chamber, CongressReport, CongressTrade
 from hedgefund.domain.base import Symbol
-from hedgefund.domain.checkups import Subject
 
 SITE = "https://disclosures-clerk.house.gov/public_disc"
-LOOKBACK = timedelta(days=180)
-_MOST_SHOWN = 5
 _LARGEST_INDEX = 20_000_000
 _TRADE_REPORT = "P"
 _ELECTRONIC = re.compile(r"2\d{7}")
@@ -43,6 +39,8 @@ _SYMBOL: TypeAdapter[str] = TypeAdapter(Symbol)
 
 
 class HouseReports:
+    chamber = Chamber.HOUSE
+
     def __init__(self, client: SourceClient) -> None:
         self._client = client
 
@@ -81,48 +79,12 @@ class HouseReports:
                 names = (row.findtext("First") or "", row.findtext("Last") or "")
                 yield CongressReport(
                     id=number,
+                    chamber=self.chamber,
                     member=" ".join(" ".join(names).split()),
                     published_on=_day(row.findtext("FilingDate") or ""),
                 )
         except (zipfile.BadZipFile, KeyError, ParseError, ValueError) as error:
             raise RecordFormatError("the list of House reports has an unknown format") from error
-
-
-class CongressTrades:
-    """What the stored reports say about one company."""
-
-    name = "congress"
-
-    def __init__(self, reports: CongressRepository) -> None:
-        self._reports = reports
-
-    def records(self, company: Subject, now: datetime) -> tuple[Record, ...]:
-        """One summary, because a single small trade says little."""
-        found = self._reports.for_symbol(company.symbol, now.date() - LOOKBACK)
-        if not found:
-            return ()
-        buyers, sellers = (
-            len({report.member for report, trade in found if trade.side == side})
-            for side in ("bought", "sold")
-        )
-        latest = "; ".join(
-            f"{report.member} {trade.side} {trade.amount} on {trade.traded_on}, "
-            f"reported on {report.published_on}"
-            for report, trade in found[:_MOST_SHOWN]
-        )
-        newest = found[0][0]
-        return (
-            Record(
-                kind="trades",
-                text=(
-                    f"Members of the US House or their families who reported buying "
-                    f"{company.symbol} in the last {LOOKBACK.days} days: {buyers}. "
-                    f"Selling: {sellers}. Latest: {latest}"
-                ),
-                published_on=newest.published_on,
-                url=report_url(newest),
-            ),
-        )
 
 
 def report_url(report: CongressReport) -> str:

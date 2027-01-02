@@ -22,6 +22,7 @@ from hedgefund.collectors.sec.companies import COMPANY_TICKERS_URL
 from hedgefund.collectors.sec.events import submissions_url
 from hedgefund.collectors.sec.index import index_url
 from hedgefund.collectors.sec.xbrl import company_facts_url
+from hedgefund.collectors.senate import SenateReports
 from hedgefund.collectors.trends.products import ProductMap
 from hedgefund.config import Settings
 from hedgefund.db.daily_runs import DailyRun
@@ -266,7 +267,10 @@ class DailyHarness:
                 trends=(),
                 products=ProductMap(()),
                 calendar=None,
-                house=HouseReports(SourceClient(house, limiter)),
+                congress=(
+                    HouseReports(SourceClient(house, limiter)),
+                    SenateReports(SourceClient(house, limiter), clock),
+                ),
                 economy=EconomySource(SourceClient(economy, limiter)),
                 records=self.records,
             )

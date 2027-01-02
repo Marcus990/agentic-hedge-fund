@@ -9,7 +9,8 @@ from datetime import date, datetime, timedelta
 import httpx
 import pytest
 
-from hedgefund.collectors.house import LOOKBACK, CongressTrades, HouseReports, report_url
+from hedgefund.collectors.congress import LOOKBACK, CongressTrades, report_url
+from hedgefund.collectors.house import HouseReports
 from hedgefund.collectors.http import RateLimiter, SourceClient, SourceError
 from hedgefund.collectors.records.base import RecordFormatError, record_facts
 from hedgefund.db.congress import CongressReport, CongressRepository, CongressTrade
@@ -178,8 +179,12 @@ class TestDailyRun:
             "20000002.pdf": b"<html>",
         }
         first = {step.name: step.detail for step in harness.run().steps}
-        assert first["congress trades"] == "2 of 3 new reports read, 1 unreadable"
+        assert first["congress trades"] == (
+            "house: 2 of 3 new reports read, 1 unreadable; no answer about the senate"
+        )
         assert any("Ann Example bought" in str(request) for request in harness.analysts.requests)
         again = {step.name: step for step in harness.run(after=timedelta(days=1)).steps}
         assert again["congress trades"].status is StepStatus.DONE
-        assert again["congress trades"].detail == "0 of 1 new reports read, 0 unreadable"
+        assert again["congress trades"].detail.startswith(
+            "house: 0 of 1 new reports read, 0 unreadable"
+        )
