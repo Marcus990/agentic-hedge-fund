@@ -56,4 +56,5 @@ replace it.
 - [ADR 0002: Agents exchange stored records, not chat](adr/0002-stored-records.md)
 - [ADR 0003: SQLite with plain SQL migrations](adr/0003-sqlite.md)
 - [ADR 0004: The approval key is in the Keychain, not the Secure Enclave](adr/0004-approval-key-on-the-phone.md)
+- [How much each agent and source counts](INFLUENCE.md)
 - [ADR 0005: The monitor learns what you own, never how much](adr/0005-the-monitor-knows-names.md)

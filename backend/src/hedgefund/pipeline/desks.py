@@ -10,6 +10,7 @@ from hedgefund.broker.moomoo_session import NotConnectedError
 from hedgefund.clock import Clock
 from hedgefund.config import Settings
 from hedgefund.db.accounts import AccountRepository
+from hedgefund.db.influence import InfluenceRepository
 from hedgefund.db.live_trading import LiveTradingRepository
 from hedgefund.db.orders import TicketRepository
 from hedgefund.db.research import ResearchRepository
@@ -60,6 +61,7 @@ class Desks:
         self._live_trading = LiveTradingRepository(connection)
         self.tickets = TicketRepository(connection)
         self.research = ResearchRepository(connection)
+        self.influence = InfluenceRepository(connection)
 
     def all(self) -> tuple[PaperDesk, ...]:
         """Every paper account."""

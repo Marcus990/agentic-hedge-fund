@@ -38,6 +38,7 @@ from hedgefund.clock import Clock
 from hedgefund.db.approvals import ApprovalRepository
 from hedgefund.db.devices import Device
 from hedgefund.db.facts import FactRepository
+from hedgefund.db.influence import InfluenceRepository
 from hedgefund.db.listings import ListingRepository
 from hedgefund.domain.accounts import Account
 
@@ -105,6 +106,10 @@ class Dependencies:
     @property
     def preferences(self) -> PreferencesService:
         return PreferencesService(self.connection, self.clock)
+
+    @property
+    def influence(self) -> InfluenceRepository:
+        return InfluenceRepository(self.connection)
 
     @property
     def facts(self) -> FactRepository:

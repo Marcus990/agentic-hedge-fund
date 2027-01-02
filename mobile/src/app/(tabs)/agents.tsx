@@ -45,6 +45,11 @@ export default function AgentsScreen() {
         )}
       </ResourceView>
       <ListRow
+        title="Influence"
+        detail="How much each agent and source counts"
+        onPress={() => router.push('/influence')}
+      />
+      <ListRow
         title="Track record"
         detail="How past ideas and each analyst did"
         onPress={() => router.push('/results')}
