@@ -80,3 +80,18 @@ test('the skeptic shows its case for each company', async () => {
   expect(await screen.findByText('Growth is slowing down')).toBeOnTheScreen();
   expect(screen.getByText('Other agents')).toBeOnTheScreen();
 });
+
+test('a source says who publishes it, what it costs and where to look', async () => {
+  await open(team, '/source/sec');
+  expect(
+    await screen.findByLabelText('Comes from: The SEC, which oversees US markets'),
+  ).toBeOnTheScreen();
+  expect(screen.getByLabelText('Cost: Free')).toBeOnTheScreen();
+  expect(screen.getByRole('link', { name: 'Open www.sec.gov' })).toBeOnTheScreen();
+});
+
+test('a source made on the Mac has no page to open', async () => {
+  await open(team, '/source/valuation');
+  expect(await screen.findByLabelText(/^Comes from: Your Mac/)).toBeOnTheScreen();
+  expect(screen.queryByRole('link')).toBeNull();
+});

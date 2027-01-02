@@ -1,6 +1,16 @@
 import { router, useLocalSearchParams } from 'expo-router';
 
-import { AppText, List, ListRow, ResourceView, Screen, Section } from '@/components';
+import {
+  AppText,
+  Card,
+  DetailRow,
+  List,
+  ListRow,
+  ResourceView,
+  Screen,
+  Section,
+  WebLink,
+} from '@/components';
 import { AGENTS } from '@/features/labels';
 import { sourceLook } from '@/features/map/people';
 import { useTeam } from '@/features/map/use-team';
@@ -10,10 +20,19 @@ import { dateTime, plural } from '@/format';
 export default function SourceScreen() {
   const { source: name } = useLocalSearchParams<{ source: string }>();
   const resource = useTeam();
-  const { short, about } = sourceLook(name);
+  const { short, about, origin } = sourceLook(name);
   return (
     <Screen title={short} mode={null}>
       <AppText tone="muted">{about}</AppText>
+      {origin !== null && (
+        <Card>
+          <DetailRow label="Comes from" value={origin.publisher} />
+          <DetailRow label="Cost" value={origin.cost} />
+          {origin.url !== null && (
+            <WebLink label={`Open ${new URL(origin.url).hostname}`} url={origin.url} />
+          )}
+        </Card>
+      )}
       <ResourceView resource={resource}>
         {({ team }) => {
           const steps = team.sources.find(({ source }) => source === name)?.steps ?? [];
