@@ -182,6 +182,17 @@ Research shares your Codex allowance. The fund tracks tokens and records zero AP
 cost for this mode. A failed sign-in or exhausted plan stops the run. There is no
 fallback to another provider. Restore the two previous model names to switch back.
 
+### Choose a model for each agent
+
+Open **Agents → AI Models** on the paired phone. The team default overrides both
+Mac settings. An individual choice takes priority over the team default, even
+when the two choices match. Choose **Follow team default** to remove one override.
+Choose **Use Mac settings** for the team to restore the two environment defaults.
+
+A run reads its choices once at startup. The phone can only select local plan
+models. Sign in on the Mac before selecting a plan. If a plan fails, the fund
+does not switch providers. The Performance Desk is calculated by code.
+
 ### Compare models
 
 ```bash

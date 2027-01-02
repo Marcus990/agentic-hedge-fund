@@ -17,6 +17,7 @@ from hedgefund.api.routes import (
     influence,
     kill_switch,
     live_trading,
+    models,
     positions,
     preferences,
     sales,
@@ -68,6 +69,7 @@ def create_app(dependencies: DependencyProvider) -> FastAPI:
     protected.include_router(accounts.router)
     protected.include_router(approvals.router)
     protected.include_router(influence.router)
+    protected.include_router(models.router)
     protected.include_router(kill_switch.router)
     protected.include_router(live_trading.router)
     protected.include_router(positions.router)

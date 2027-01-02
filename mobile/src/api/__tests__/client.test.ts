@@ -60,6 +60,8 @@ const CALLS: Record<keyof ApiClient, (client: ApiClient) => Promise<unknown>> = 
   closePosition: (c) => c.closePosition(ID, 'ACME', '0', ANSWER),
   prepareSale: (c) => c.prepareSale(ID, 'ACME', 4),
   preferences: (c) => c.preferences(),
+  models: (c) => c.models(),
+  chooseModel: (c) => c.chooseModel({ agent: 'street', model: null }),
   influence: (c) => c.influence(),
   changeInfluence: (c) =>
     c.changeInfluence({ agents: [{ name: 'catalyst', level: 'low' }], sources: [] }),

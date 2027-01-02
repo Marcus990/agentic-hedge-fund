@@ -176,6 +176,10 @@ export function createClient(fetch: Fetch, connection: Connection) {
         response: schema.PreferencesContentOutput,
       }),
 
+    models: () => call({ method: 'GET', path: '/v1/models', response: schema.ModelsView }),
+    chooseModel: (body: schema.ModelChoice) =>
+      call({ method: 'PUT', path: '/v1/models', body, response: schema.ModelsView }),
+
     influence: () => call({ method: 'GET', path: '/v1/influence', response: schema.InfluenceView }),
     changeInfluence: (levels: schema.InfluenceChange) =>
       call({

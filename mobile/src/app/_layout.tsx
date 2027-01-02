@@ -57,6 +57,7 @@ function Navigator() {
         <Stack.Screen name="agent/[agent]" options={DETAIL} />
         <Stack.Screen name="source/[source]" options={DETAIL} />
         <Stack.Screen name="results" options={DETAIL} />
+        <Stack.Screen name="models" options={DETAIL} />
         <Stack.Screen name="influence" options={DETAIL} />
         <Stack.Screen name="settings" options={DETAIL} />
         <Stack.Screen name="preferences" options={DETAIL} />

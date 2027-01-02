@@ -45,6 +45,11 @@ export default function AgentsScreen() {
         )}
       </ResourceView>
       <ListRow
+        title="AI Models"
+        detail="Choose a model for each agent"
+        onPress={() => router.push('/models')}
+      />
+      <ListRow
         title="Influence"
         detail="How much each agent and source counts"
         onPress={() => router.push('/influence')}

@@ -3,6 +3,7 @@
 from collections.abc import Iterator
 from contextlib import closing, contextmanager
 
+from hedgefund.agents.selection import ModelDefaults
 from hedgefund.api.dependencies import AccountDesk, Dependencies, DependencyProvider
 from hedgefund.clock import Clock
 from hedgefund.config import Settings
@@ -50,6 +51,7 @@ def api_dependencies(
                 runs=StoredRuns(connection, desks.research, clock),
                 open_desk=open_desk,
                 broker=broker,
+                model_defaults=ModelDefaults(settings.research_model, settings.decision_model),
                 performance=StoredPerformance(
                     orders,
                     desks.research,

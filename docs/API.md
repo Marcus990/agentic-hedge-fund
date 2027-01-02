@@ -325,3 +325,11 @@ These count as allowing more risk: raising a maximum or a warning level, lowerin
 the minimum order or the early-sale warning, removing an exclusion, and lengthening
 the time horizon. So does any change to a setting whose direction nobody has
 declared in `approvals/loosening.py`.
+
+## Agent models
+
+A paired device can read `GET /v1/models` and send one change to `PUT /v1/models`.
+The required `agent` field names an active desk, or is null for the team default.
+The required `model` field is one of the returned options, or null to inherit.
+The response includes the effective model for each agent and whether it has an
+individual override. A change affects the next run and grants no order permissions.

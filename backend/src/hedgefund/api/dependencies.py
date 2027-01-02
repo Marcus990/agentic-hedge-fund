@@ -11,6 +11,7 @@ from uuid import UUID
 from fastapi import Depends, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
+from hedgefund.agents.selection import ModelDefaults
 from hedgefund.api.errors import ApiError
 from hedgefund.api.readers import (
     BrokerDirectory,
@@ -69,6 +70,7 @@ class Dependencies:
     performance: PerformanceReader
     open_desk: Callable[[Account], AccountDesk]
     broker: BrokerDirectory
+    model_defaults: ModelDefaults
 
     @property
     def pairing(self) -> PairingService:
