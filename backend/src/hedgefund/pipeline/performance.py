@@ -18,6 +18,8 @@ FORECASTERS = (
     AgentRole.FILINGS,
     AgentRole.CATALYST,
     AgentRole.REGULATORY,
+    AgentRole.STREET,
+    AgentRole.TECHNICAL,
     AgentRole.TREND_SCOUT,
 )
 """Agents whose score says how they expect a stock to do.

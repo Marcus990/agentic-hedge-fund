@@ -15,7 +15,7 @@ from hedgefund.domain.portfolio import PortfolioSnapshot, RiskLimits
 from hedgefund.domain.records import RejectedAttempt, RejectionReason, ResearchRun
 from hedgefund.domain.research import AgentRole, Evidence, Fact, Pitch, Scorecard, SkepticMemo
 
-PROMPT = Prompt(("portfolio_manager.v2", "pitch_evidence.v1"))
+PROMPT = Prompt(("portfolio_manager.v3", "pitch_evidence.v1"))
 REVIEW_AFTER = timedelta(days=90)
 _WEIGHT_PLACES = Decimal("0.0001")
 _SHARE_PLACES = Decimal("0.01")

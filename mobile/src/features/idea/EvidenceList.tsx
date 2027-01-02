@@ -12,6 +12,8 @@ const KINDS: Record<Evidence['kind'], string> = {
   market_event: 'Market news or prices',
   product_demand: 'Demand for its products',
   creator_attention: 'Attention online',
+  analyst_opinion: 'Wall Street opinion',
+  price_action: 'Price signals',
 };
 
 interface EvidenceListProps {

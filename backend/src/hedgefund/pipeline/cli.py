@@ -68,8 +68,9 @@ def _run_server(config: uvicorn.Config) -> None:  # pragma: no cover
 
 def _run_day(connection: sqlite3.Connection, settings: Settings, clock: Clock) -> DailyRun:
     team = open_team(connection, settings, clock)
-    desks = Desks(connection, clock, settings, broker=MoomooConnection(settings, clock))
-    with open_sources(settings, clock) as sources:
+    broker = MoomooConnection(settings, clock)
+    desks = Desks(connection, clock, settings, broker=broker)
+    with open_sources(settings, clock, broker.research()) as sources:
         plan = CollectionPlan(index_symbol=settings.index_symbol)
         return DailyWork(
             connection, clock, desks=desks, sources=sources, team=team, plan=plan

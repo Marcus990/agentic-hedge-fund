@@ -38,8 +38,10 @@ Each agent is one desk. Stored records keep the name in the first column.
 | `filings` | Ownership Desk | Insiders, activists, planned sales, Congress, large investors |
 | `catalyst` | News & Events Desk | Company announcements, news, earnings dates |
 | `regulatory` | Policy & Regulatory Desk | Government contracts, medical studies, recalls |
+| `street` | Wall Street Desk | Analysts' ratings, price targets and profit forecasts |
+| `technical` | Technical Analysis Desk | Price trends, indicators, large orders |
 | `trend_scout` | Alternative Data Desk | App charts, games, page views |
-| `creator_crowd` | Sentiment Desk | Calls by online creators |
+| `creator_crowd` | Sentiment Desk | Reddit, and calls by online creators |
 | `skeptic` | Short Desk | Everything. Argues against each company, and never sells short |
 | `portfolio_manager` | Portfolio Manager | The desks' finished reports |
 | `position_monitor` | Portfolio Monitoring | News about what the owner holds |

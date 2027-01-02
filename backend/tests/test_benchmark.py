@@ -57,9 +57,9 @@ def test_a_reliable_model_passes_and_changes_nothing(
 ) -> None:
     before = list(studied.database.iterdump())
     score = compare(studied, cases, *ANALYST_REPLIES, memo)
-    assert (score.accepted, score.answers, score.seconds) == (3, 3, 8.0)
+    assert (score.accepted, score.answers, score.seconds) == (4, 4, 8.0)
     assert list(studied.database.iterdump()) == before
-    assert "3 of 3 answers passed" in describe([score])
+    assert "4 of 4 answers passed" in describe([score])
 
 
 def test_each_kind_of_failure_is_counted(studied: DailyHarness, cases: tuple[Case, ...]) -> None:
@@ -71,11 +71,12 @@ def test_each_kind_of_failure_is_counted(studied: DailyHarness, cases: tuple[Cas
         "warnings": [],
         "unknowns": [],
     }
-    score = compare(studied, cases, invented, invented, {"score": 9})
+    score = compare(studied, cases, invented, invented, {"score": 9}, RefusedError(None))
     assert score.accepted == 0
     assert score.rejected == {
         RejectionReason.FAILED_CHECKS: 1,
         RejectionReason.INVALID_OUTPUT: 1,
+        RejectionReason.REFUSED: 1,
     }
     report = describe([score])
     assert "1 made a claim that failed the checks" in report
@@ -103,12 +104,7 @@ def test_only_this_models_new_calls_are_its_cost(
         raise ModelTimeoutError("slow")
 
     spend("one", 1)
-    assert compare(studied, cases, costly, *[ModelTimeoutError("slow")] * 2).cost_usd == 2
-
-
-def test_a_refusal_is_counted_as_one(studied: DailyHarness, cases: tuple[Case, ...]) -> None:
-    score = compare(studied, cases, *[RefusedError(None)] * 2)
-    assert score.rejected == {RejectionReason.REFUSED: 2}
+    assert compare(studied, cases, costly, *[ModelTimeoutError("slow")] * 3).cost_usd == 2
 
 
 def test_a_model_that_stops_early_does_not_stop_the_others(
@@ -124,7 +120,7 @@ def test_a_model_that_stops_early_does_not_stop_the_others(
     stopped, fine = Benchmark(studied.database, FixedClock(studied.now)).compare(models, cases)
     assert stopped.stopped == "the daily budget is used up"
     assert "do not compare it" in describe([stopped])
-    assert (fine.accepted, fine.stopped) == (3, None)
+    assert (fine.accepted, fine.stopped) == (4, None)
 
 
 def test_long_problem_lists_are_shortened() -> None:
@@ -174,4 +170,4 @@ def test_the_command_reports_every_model(
     assert main(["benchmark", "unknown"], settings, FixedClock(now)) == 1
     assert "unknown model" in capsys.readouterr().err
     assert main(["benchmark", "local"], settings, FixedClock(now)) == 0
-    assert "0 of 2 answers passed" in capsys.readouterr().out
+    assert "0 of 3 answers passed" in capsys.readouterr().out

@@ -18,10 +18,14 @@ from hedgefund.collectors.house import HouseReports
 from hedgefund.collectors.http import RateLimiter, SourceClient
 from hedgefund.collectors.massive import MarketDataSource, MassiveClient, free_plan_limiter
 from hedgefund.collectors.news import Article
+from hedgefund.collectors.records.analysts import AnalystViews
 from hedgefund.collectors.records.base import RecordSource
 from hedgefund.collectors.records.contracts import GovernmentContracts
 from hedgefund.collectors.records.jobs import JobPostings
+from hedgefund.collectors.records.quotes import QuoteReader
 from hedgefund.collectors.records.recalls import Recalls
+from hedgefund.collectors.records.reddit import RedditMentions
+from hedgefund.collectors.records.signals import PriceSignals
 from hedgefund.collectors.records.trials import DrugTrials
 from hedgefund.collectors.sec.client import SecClient, open_sec_client
 from hedgefund.collectors.sec.planned_sales import PlannedSales
@@ -78,6 +82,7 @@ def polite_limiter() -> RateLimiter:
 def open_sources(
     settings: Settings,
     clock: Clock,
+    quotes: QuoteReader,
     *,
     transport: Callable[[], httpx.BaseTransport] = httpx.HTTPTransport,
 ) -> Iterator[Sources]:
@@ -121,6 +126,9 @@ def open_sources(
                 Recalls(site),
                 PlannedSales(sec),
                 JobPostings(SourceClient(public, polite_limiter())),
+                RedditMentions(site),
+                AnalystViews(quotes),
+                PriceSignals(quotes),
             ),
         )
 

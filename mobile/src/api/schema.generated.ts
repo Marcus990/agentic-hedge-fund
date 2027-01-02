@@ -72,6 +72,8 @@ export const AgentRole = z.enum([
   'filings',
   'catalyst',
   'regulatory',
+  'street',
+  'technical',
   'trend_scout',
   'creator_crowd',
   'skeptic',
@@ -141,6 +143,8 @@ export const EvidenceKind = z.enum([
   'market_event',
   'product_demand',
   'creator_attention',
+  'analyst_opinion',
+  'price_action',
 ]);
 export type EvidenceKind = z.infer<typeof EvidenceKind>;
 

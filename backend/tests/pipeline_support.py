@@ -206,6 +206,7 @@ def decision(*refs: str) -> Mapping[str, object]:
 ANALYST_REPLIES: tuple[Reply, ...] = (
     scorecard("fundamentals", "fundamentals."),
     scorecard("market_event", "sec.8k."),
+    scorecard("price_action", "technicals."),
 )
 
 

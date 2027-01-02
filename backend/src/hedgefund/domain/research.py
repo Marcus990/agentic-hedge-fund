@@ -21,6 +21,10 @@ class AgentRole(StrEnum):
     CATALYST = "catalyst"
     """The news and events desk."""
     REGULATORY = "regulatory"
+    STREET = "street"
+    """Follows the analysts of Wall Street."""
+    TECHNICAL = "technical"
+    """The technical analysis desk."""
     TREND_SCOUT = "trend_scout"
     """The alternative data desk."""
     CREATOR_CROWD = "creator_crowd"
@@ -44,13 +48,20 @@ class EvidenceKind(StrEnum):
     MARKET_EVENT = "market_event"
     PRODUCT_DEMAND = "product_demand"
     CREATOR_ATTENTION = "creator_attention"
+    ANALYST_OPINION = "analyst_opinion"
+    PRICE_ACTION = "price_action"
 
 
 HARD_EVIDENCE = frozenset({EvidenceKind.FUNDAMENTALS, EvidenceKind.INSIDER_ACTIVITY})
 """Kinds that come from filings. A pitch needs at least one."""
 
-COUNTABLE_EVIDENCE = frozenset(EvidenceKind) - {EvidenceKind.CREATOR_ATTENTION}
-"""Kinds that may support a pitch. Creator attention is only ever a lead."""
+COUNTABLE_EVIDENCE = frozenset(EvidenceKind) - {
+    EvidenceKind.CREATOR_ATTENTION,
+    EvidenceKind.ANALYST_OPINION,
+    EvidenceKind.PRICE_ACTION,
+}
+"""Kinds that may support a pitch. What others think of a share, and how its price moves,
+can shape a score but say nothing about the business."""
 
 
 class Direction(StrEnum):

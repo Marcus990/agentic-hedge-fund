@@ -15,7 +15,7 @@ from hedgefund.agents.analyst import run_analyst
 from hedgefund.agents.manager import Candidate, Decision, run_manager
 from hedgefund.agents.model import LanguageModel
 from hedgefund.agents.monitor import run_monitor
-from hedgefund.agents.roles import ANALYSTS
+from hedgefund.agents.roles import ANALYSTS, MONITOR
 from hedgefund.agents.session import Accepted, AgentSession, Outcome, Rejected
 from hedgefund.agents.skeptic import run_skeptic
 from hedgefund.broker.base import AccountDataError
@@ -177,7 +177,7 @@ class DailyWork:
                 "figures of holdings", lambda: collect.fundamentals(owned, stocks), _NO_FACTS
             ),
             *log.attempt("news of holdings", lambda: collect.news(symbols), _NO_FACTS),
-            *log.attempt("records of holdings", lambda: collect.records(held), _NO_FACTS),
+            *log.attempt("records of holdings", lambda: collect.records(held, MONITOR), _NO_FACTS),
             *log.attempt(
                 "earnings of holdings", lambda: collect.earnings_dates(symbols), _NO_FACTS
             ),

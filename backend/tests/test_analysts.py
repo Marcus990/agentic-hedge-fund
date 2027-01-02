@@ -278,6 +278,8 @@ def test_every_prompt_loads_and_asks_for_uncertainty() -> None:
         AgentRole.FILINGS,
         AgentRole.CATALYST,
         AgentRole.REGULATORY,
+        AgentRole.STREET,
+        AgentRole.TECHNICAL,
         AgentRole.TREND_SCOUT,
         AgentRole.CREATOR_CROWD,
     }

@@ -122,10 +122,10 @@ class TestDailyRun:
 
     def test_an_analyst_that_is_off_is_not_asked(self, harness: DailyHarness) -> None:
         self.set(harness, Influence(agents={AgentRole.CATALYST: Level.OFF}))
-        harness.analysts = FakeLanguageModel(ANALYST_REPLIES[:1])
+        harness.analysts = FakeLanguageModel((ANALYST_REPLIES[0], ANALYST_REPLIES[2]))
         harness.deciders = FakeLanguageModel((memo, {"ideas": []}))
         harness.run()
-        assert len(harness.analysts.requests) == 1
+        assert len(harness.analysts.requests) == 2
 
     def test_a_source_that_is_off_reaches_only_the_skeptic(self, harness: DailyHarness) -> None:
         self.set(harness, Influence(sources={"massive": Level.OFF}))
