@@ -21,6 +21,8 @@ const SOURCES: Record<string, string> = {
   steam: 'Steam',
   apple_charts: 'Apple charts',
   news: 'News article',
+  planned_sales: 'Notice of a planned insider sale (SEC)',
+  congress: 'Trades of US House members',
   contracts: 'US government contract',
   trials: 'Medical study',
   recalls: 'Product recall',

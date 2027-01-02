@@ -113,6 +113,7 @@ class DailyWork:
         log.attempt("company figures", lambda: collect.figures(stocks, companies), None)
         trends = log.attempt("trends", collect.trends, Trends())
         log.attempt("earnings calendar", collect.calendar, None)
+        log.attempt("congress trades", collect.congress, None)
         self._check_holdings(log, accounts, stocks, companies)
 
         chosen = log.require(

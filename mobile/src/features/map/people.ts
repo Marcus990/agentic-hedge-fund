@@ -123,6 +123,27 @@ const SOURCE_LOOKS: Record<string, SourceLook> = {
       cost: 'Free plan',
     },
   },
+  planned_sales: {
+    short: 'Planned sales',
+    symbol: 'calendar.badge.minus',
+    about: 'Notices from managers and large owners who are about to sell their shares.',
+    origin: {
+      publisher: 'The SEC, which oversees US markets (Form 144)',
+      url: 'https://www.sec.gov/edgar/search/#/forms=144',
+      cost: 'Free',
+    },
+  },
+  congress: {
+    short: 'Congress',
+    symbol: 'person.3.fill',
+    about:
+      'Shares that members of the US House and their families bought or sold. They may report up to 45 days late. The Senate is missing, because its site does not admit apps like this one.',
+    origin: {
+      publisher: 'The Clerk of the US House',
+      url: 'https://disclosures-clerk.house.gov/FinancialDisclosure',
+      cost: 'Free',
+    },
+  },
   contracts: {
     short: 'Contracts',
     symbol: 'building.columns.fill',

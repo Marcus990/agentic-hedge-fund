@@ -12,6 +12,8 @@ from hedgefund.collectors.alpha_vantage import (
     date_change_fact,
     next_report_fact,
 )
+from hedgefund.collectors.house import LOOKBACK as CONGRESS_LOOKBACK
+from hedgefund.collectors.house import CongressTrades
 from hedgefund.collectors.http import SourceError
 from hedgefund.collectors.massive import PriceBackfill, last_final_day
 from hedgefund.collectors.news import news_facts, news_since
@@ -46,6 +48,7 @@ from hedgefund.creators.attention import (
 )
 from hedgefund.db.calendar import EarningsCalendarRepository
 from hedgefund.db.company_figures import CompanyFiguresRepository
+from hedgefund.db.congress import CongressRepository
 from hedgefund.db.creators import CreatorCall, CreatorCallRepository
 from hedgefund.db.dividends import DividendRepository
 from hedgefund.db.facts import FactRepository
@@ -130,6 +133,11 @@ class Collector:
         self._calendar = EarningsCalendarRepository(connection)
         self._creators = CreatorCallRepository(connection)
         self._research = ResearchRepository(connection)
+        self._congress = CongressRepository(connection)
+        self._record_sources: tuple[RecordSource, ...] = (
+            *sources.records,
+            CongressTrades(self._congress),
+        )
         self._scanner = FilingScanner(
             sources.sec,
             FilingRepository(connection),
@@ -366,15 +374,38 @@ class Collector:
         missing = f", {unread} companies could not be read" if unread else ""
         return Finished(tuple(facts), f"{len(facts)} recent articles{missing}")
 
+    def congress(self) -> Finished[None]:
+        """Read new reports of House members. Each is read once, even if it is unreadable."""
+        today = self._clock.now().date()
+        known = self._congress.read_reports()
+        listed = self._sources.house.published(today - CONGRESS_LOOKBACK, today)
+        new = [report for report in listed if report.id not in known]
+        failures = PageFailures()
+        read = unreadable = 0
+        for report in new:
+            try:
+                trades = self._sources.house.trades(report)
+            except RecordFormatError as error:
+                _log.warning("cannot read House report %s: %s", report.id, error)
+                trades = ()
+                unreadable += 1
+            except SourceError as error:
+                failures.skip_or_raise(error)
+                continue
+            failures.page_was_read()
+            self._congress.add(report, trades)
+            read += 1
+        return Finished(None, f"{read} of {len(new)} new reports read, {unreadable} unreadable")
+
     def records(self, companies: Collection[Subject]) -> Finished[tuple[Fact, ...]]:
         """Official public records. A source that is down does not stop the others."""
         wanted = [item for item in companies if not item.is_fund and brand(item.name)]
         facts: list[Fact] = []
         down: list[str] = []
-        for source in self._sources.records:
+        for source in self._record_sources:
             try:
                 facts += self._records_from(source, wanted)
-            except (RecordFormatError, SourceError) as error:
+            except (RecordFormatError, SecFormatError, SourceError) as error:
                 _log.warning("no more %s in this run: %s", source.name, error)
                 down.append(source.name)
         if down and len(down) == len(self._sources.records):
