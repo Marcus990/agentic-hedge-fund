@@ -30,6 +30,9 @@ So the levels are coarse on purpose.
 | Price trends | Normal | [Winners kept winning for 3 to 12 months](https://econpapers.repec.org/RePEc:bla:jfinan:v:48:y:1993:i:1:p:65-91), then gave part of it back |
 | Earnings dates | Normal | [Firms that moved results earlier beat those that moved them later by about 2.6% in the next month](https://wallstreethorizon.com/news/So) |
 | News | Low | [Weekly news predicted returns for one quarter](https://www.federalreserve.gov/econres/feds/news-versus-sentiment-predicting-stock-returns-from-news-stories.htm), which is short for a patient owner |
+| Government contracts | Low | [Winners of large contracts beat the market](https://ideas.repec.org/a/eee/ecolet/v252y2025ics0165176525001727.html), mostly large companies, in one study |
+| Drug trials | Normal | [Shares moved 0.8% on good results and fell 2% on bad ones, which lasted longer](https://pmc.ncbi.nlm.nih.gov/articles/PMC3737210/), from 24 medicines of large companies |
+| Product recalls | Low | [Shares fell at 296 recalls, more for dangerous products](https://epublications.marquette.edu/mgmt_fac/332), measured around the announcement |
 | Searches and page views | Low | [Prices rose for two weeks, then fell back](https://rady.ucsd.edu/faculty/directory/engelberg/pub/portfolios/GOOGLE.pdf), measured with Google searches |
 | Influencers | Low | [56% had negative skill, 28% had skill](https://ideas.repec.org/p/cpr/ceprdp/20204.html) |
 | App charts and Steam | Low | No good study found, so this is only our judgement |

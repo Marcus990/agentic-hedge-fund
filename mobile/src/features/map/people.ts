@@ -123,6 +123,36 @@ const SOURCE_LOOKS: Record<string, SourceLook> = {
       cost: 'Free plan',
     },
   },
+  contracts: {
+    short: 'Contracts',
+    symbol: 'building.columns.fill',
+    about: 'Large contracts that the US government signed with the company in the last six months.',
+    origin: {
+      publisher: 'USAspending, by the US Treasury',
+      url: 'https://www.usaspending.gov',
+      cost: 'Free',
+    },
+  },
+  trials: {
+    short: 'Drug trials',
+    symbol: 'cross.case.fill',
+    about: 'Medical studies that the company runs, and whether one was stopped.',
+    origin: {
+      publisher: 'The US National Library of Medicine',
+      url: 'https://clinicaltrials.gov',
+      cost: 'Free',
+    },
+  },
+  recalls: {
+    short: 'Recalls',
+    symbol: 'exclamationmark.triangle.fill',
+    about: 'Food, medicine, devices and cars that the company had to call back.',
+    origin: {
+      publisher: 'The US food and drug agency (FDA) and road safety agency (NHTSA)',
+      url: 'https://www.recalls.gov',
+      cost: 'Free',
+    },
+  },
   apple_charts: {
     short: 'App charts',
     symbol: 'square.stack.3d.up.fill',

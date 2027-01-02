@@ -40,7 +40,7 @@ from hedgefund.pipeline.sources import Sources
 from hedgefund.risk.results import Outcome as RiskOutcome
 
 _CHECK_AGAIN_AFTER = timedelta(days=7)
-_NEWSWORTHY = frozenset({"sec", "news"})
+_NEWSWORTHY = frozenset({"sec", "news", "contracts", "trials", "recalls"})
 """Sources that bring events. Prices and ratios change every day, which is not news."""
 
 _NO_FACTS: tuple[Fact, ...] = ()
@@ -128,6 +128,9 @@ class DailyWork:
             *log.attempt("short interest", lambda: collect.short_interest(chosen), _NO_FACTS),
             *log.attempt("earnings dates", lambda: collect.earnings_dates(symbols), _NO_FACTS),
             *log.attempt("news", lambda: collect.news(symbols), _NO_FACTS),
+            *log.attempt(
+                "public records", lambda: collect.records(list(map(_subject, chosen))), _NO_FACTS
+            ),
             *trends.facts,
         ]
         facts = log.require("facts", lambda: collect.file_away(symbols, todays))
@@ -169,6 +172,7 @@ class DailyWork:
                 "figures of holdings", lambda: collect.fundamentals(owned, stocks), _NO_FACTS
             ),
             *log.attempt("news of holdings", lambda: collect.news(symbols), _NO_FACTS),
+            *log.attempt("records of holdings", lambda: collect.records(held), _NO_FACTS),
             *log.attempt(
                 "earnings of holdings", lambda: collect.earnings_dates(symbols), _NO_FACTS
             ),
@@ -342,6 +346,10 @@ class DailyWork:
 
     def _session(self, model: LanguageModel) -> AgentSession:
         return AgentSession(model, self._desks.research, self._clock)
+
+
+def _subject(company: Company) -> Subject:
+    return Subject(symbol=company.symbol, name=company.name, is_fund=False)
 
 
 def _is_practice(desk: OrderDesk) -> bool:

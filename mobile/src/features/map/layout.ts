@@ -47,6 +47,9 @@ const SOURCE_ORDER = [
   'sec',
   'news',
   'alpha_vantage',
+  'contracts',
+  'trials',
+  'recalls',
   'apple_charts',
   'steam',
   'wikipedia',
@@ -56,15 +59,15 @@ const SOURCE_ORDER = [
 const AGENT_PLACES: Record<string, { column: number; row: number }> = {
   fundamentals: { column: 1, row: 1.6 },
   filings: { column: 1, row: 2.9 },
-  catalyst: { column: 1, row: 4.2 },
-  trend_scout: { column: 1, row: 5.7 },
-  creator_crowd: { column: 1, row: 7.1 },
-  position_monitor: { column: 1, row: 8.5 },
+  catalyst: { column: 1, row: 5.6 },
+  trend_scout: { column: 1, row: 8.9 },
+  creator_crowd: { column: 1, row: 10.3 },
+  position_monitor: { column: 1, row: 11.6 },
   skeptic: { column: 2, row: 0.6 },
-  portfolio_manager: { column: 2, row: 4.2 },
+  portfolio_manager: { column: 2, row: 5.6 },
 };
-const RULES = { column: 2, row: 9.1 };
-const YOU = { column: 2, row: 10.3 };
+const RULES = { column: 2, row: 12.1 };
+const YOU = { column: 2, row: 13.3 };
 
 /** Places the team on a screen of a given width: sources, analysts, then the decision. */
 export function layOut(team: TeamActivity, width: number): TeamMap {
