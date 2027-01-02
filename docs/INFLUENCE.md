@@ -36,13 +36,10 @@ So the levels are coarse on purpose.
 | Government contracts | Low | [Winners of large contracts beat the market](https://ideas.repec.org/a/eee/ecolet/v252y2025ics0165176525001727.html), mostly large companies, in one study |
 | Drug trials | Normal | [Shares moved 0.8% on good results and fell 2% on bad ones, which lasted longer](https://pmc.ncbi.nlm.nih.gov/articles/PMC3737210/), from 24 medicines of large companies |
 | Product recalls | Low | [Shares fell at 296 recalls, more for dangerous products](https://epublications.marquette.edu/mgmt_fac/332), measured around the announcement |
+| Job postings | Low | [Postings predicted sales growth](https://test2.ivey.uwo.ca/media/h01llll0/identifying-overvalued-stocks-with-corporate-job-postings.pdf), but most of the evidence is from working papers |
 | Rates and inflation | Low | [Most ways to predict the market from them failed](https://www.nber.org/papers/w10483), so they are context only |
 | Searches and page views | Low | [Prices rose for two weeks, then fell back](https://rady.ucsd.edu/faculty/directory/engelberg/pub/portfolios/GOOGLE.pdf), measured with Google searches |
 | Influencers | Low | [56% had negative skill, 28% had skill](https://ideas.repec.org/p/cpr/ceprdp/20204.html) |
 | App charts and Steam | Low | No good study found, so this is only our judgement |
-
-Job postings are not a source yet. They would start at low:
-[they did predict sales growth](https://test2.ivey.uwo.ca/media/h01llll0/identifying-overvalued-stocks-with-corporate-job-postings.pdf),
-but most of the evidence is from working papers.
 
 Short interest goes only to the skeptic, so it has no level.

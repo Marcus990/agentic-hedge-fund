@@ -44,6 +44,7 @@ const SOURCE_ORDER = [
   'finra',
   'massive',
   'economy',
+  'jobs',
   'valuation',
   'sec',
   'planned_sales',
