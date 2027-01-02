@@ -12,6 +12,7 @@ from hedgefund.clock import Clock
 from hedgefund.collectors import alpha_vantage
 from hedgefund.collectors.alpha_vantage import AlphaVantageCalendar
 from hedgefund.collectors.finra import FinraShortInterest
+from hedgefund.collectors.house import HouseReports
 from hedgefund.collectors.http import RateLimiter, SourceClient
 from hedgefund.collectors.massive import MarketDataSource, MassiveClient, free_plan_limiter
 from hedgefund.collectors.news import Article
@@ -20,6 +21,7 @@ from hedgefund.collectors.records.contracts import GovernmentContracts
 from hedgefund.collectors.records.recalls import Recalls
 from hedgefund.collectors.records.trials import DrugTrials
 from hedgefund.collectors.sec.client import SecClient, open_sec_client
+from hedgefund.collectors.sec.planned_sales import PlannedSales
 from hedgefund.collectors.trends.apple import AppleChartSource
 from hedgefund.collectors.trends.products import ProductMap, load_products
 from hedgefund.collectors.trends.source import TrendSource
@@ -57,6 +59,7 @@ class Sources:
     products: ProductMap
     calendar: AlphaVantageCalendar | None
     """None without a key. Earnings dates are then unknown."""
+    house: HouseReports
     records: tuple[RecordSource, ...] = ()
     """Official public records about one company."""
 
@@ -102,7 +105,13 @@ def open_sources(
             ),
             products=products,
             calendar=calendar,
-            records=(GovernmentContracts(site), DrugTrials(site), Recalls(site)),
+            house=HouseReports(SourceClient(public, polite_limiter())),
+            records=(
+                GovernmentContracts(site),
+                DrugTrials(site),
+                Recalls(site),
+                PlannedSales(sec),
+            ),
         )
 
 

@@ -45,6 +45,8 @@ const SOURCE_ORDER = [
   'massive',
   'valuation',
   'sec',
+  'planned_sales',
+  'congress',
   'news',
   'alpha_vantage',
   'contracts',
@@ -56,18 +58,10 @@ const SOURCE_ORDER = [
   'creator',
   'moomoo',
 ];
-const AGENT_PLACES: Record<string, { column: number; row: number }> = {
-  fundamentals: { column: 1, row: 1.6 },
-  filings: { column: 1, row: 2.9 },
-  catalyst: { column: 1, row: 5.6 },
-  trend_scout: { column: 1, row: 8.9 },
-  creator_crowd: { column: 1, row: 10.3 },
-  position_monitor: { column: 1, row: 11.6 },
-  skeptic: { column: 2, row: 0.6 },
-  portfolio_manager: { column: 2, row: 5.6 },
-};
-const RULES = { column: 2, row: 12.1 };
-const YOU = { column: 2, row: 13.3 };
+/** Every other source-reading agent is an analyst and sits in the middle column. */
+const DECIDERS = ['skeptic', 'portfolio_manager'];
+/** The least distance between two boxes of agents, in rows. */
+const GAP = 1.3;
 
 /** Places the team on a screen of a given width: sources, analysts, then the decision. */
 export function layOut(team: TeamActivity, width: number): TeamMap {
@@ -80,8 +74,9 @@ export function layOut(team: TeamActivity, width: number): TeamMap {
   const known = SOURCE_ORDER.flatMap((name) => team.sources.find((s) => s.source === name) ?? []);
   const unknown = team.sources.filter(({ source }) => !SOURCE_ORDER.includes(source));
   const sources = [...known, ...unknown];
+  const places = placeAgents(team, sources.map(nameOf));
   const agents = team.agents.flatMap((agent) => {
-    const place = AGENT_PLACES[agent.agent];
+    const place = places.agents.get(agent.agent);
     return place === undefined ? [] : [{ ...agent, center: at(place.column, place.row) }];
   });
   const manager = agents.find(({ agent }) => agent === 'portfolio_manager');
@@ -97,8 +92,8 @@ export function layOut(team: TeamActivity, width: number): TeamMap {
       center: at(0, row),
     })),
     ...agents.map(({ agent, state, center }) => ({ id: `agent:${agent}` as const, state, center })),
-    { id: 'rules', state: outcomeOf(hasIdeas), center: at(RULES.column, RULES.row) },
-    { id: 'you', state: hasIdeas && !isSizing ? 'done' : 'idle', center: at(YOU.column, YOU.row) },
+    { id: 'rules', state: outcomeOf(hasIdeas), center: at(2, places.rules) },
+    { id: 'you', state: hasIdeas && !isSizing ? 'done' : 'idle', center: at(2, places.you) },
   ];
   const find = (id: NodeId) => nodes.find((node) => node.id === id);
 
@@ -141,7 +136,7 @@ export function layOut(team: TeamActivity, width: number): TeamMap {
   connect('source:moomoo', 'rules', 'data', last);
   connect('rules', 'you', 'view', last);
 
-  const rows = Math.max(sources.length, YOU.row + 1);
+  const rows = Math.max(sources.length, places.you + 1);
   return { height: (rows - 1) * ROW + BOX_HEIGHT, box, nodes, edges };
 }
 
@@ -153,6 +148,35 @@ export function factsFrom(team: TeamActivity, name: string): number {
   return Math.max(0, ...counts);
 }
 
+/**
+ * Puts each analyst beside the middle of what it reads, so that new sources and agents
+ * need no places of their own. The broker comes last, next to those who ask it.
+ */
+function placeAgents(team: TeamActivity, sources: readonly string[]) {
+  const agents = new Map<string, { column: number; row: number }>();
+  const broker = sources.includes('moomoo') ? sources.indexOf('moomoo') : sources.length;
+  const analysts = team.agents.filter(({ agent }) => !DECIDERS.includes(agent));
+  let next = 0;
+  const wanted = analysts.map(({ agent, reads }) => {
+    const rows = reads.map(({ source }) => sources.indexOf(source)).filter((row) => row >= 0);
+    const middle = rows.reduce((sum, row) => sum + row, 0) / Math.max(rows.length, 1);
+    return { agent, row: agent === MONITOR ? broker - 1.4 : middle };
+  });
+  wanted.sort((a, b) => Number(a.agent === MONITOR) - Number(b.agent === MONITOR) || a.row - b.row);
+  for (const { agent, row } of wanted) {
+    const free = Math.max(row, next);
+    agents.set(agent, { column: 1, row: free });
+    next = free + GAP;
+  }
+  const last = Math.max(0, next - GAP);
+  const middle = Math.max(0.6 + GAP, last / 2);
+  agents.set('skeptic', { column: 2, row: 0.6 });
+  agents.set('portfolio_manager', { column: 2, row: middle });
+  const rules = Math.max(broker - 0.9, last + 0.5, middle + GAP);
+  return { agents, rules, you: rules + GAP };
+}
+
+const MONITOR = 'position_monitor';
 const nameOf = ({ source }: { source: string }) => source;
 
 /** From the edge of one box to the edge of the next, leaving and arriving straight. */

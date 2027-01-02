@@ -101,6 +101,16 @@ SOURCE_DIALS: Mapping[str, Dial] = MappingProxyType(
             "News fades within about three months, and you keep shares for years.",
             _NEWS,
         ),
+        "planned_sales": Dial(
+            Level.LOW,
+            "Insiders' sales said much less about later returns than their purchases.",
+            _NBER + "w6656",
+        ),
+        "congress": Dial(
+            Level.LOW,
+            "On average, members of Congress did no better than the market.",
+            _NBER + "w35041",
+        ),
         "contracts": Dial(
             Level.LOW,
             "Winners of large government contracts beat the market in one study.",
