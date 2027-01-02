@@ -35,7 +35,7 @@ const choice = (name: string) => screen.findByRole('radio', { name });
 
 test('one tap saves a level together with the other choices', async () => {
   await open();
-  await userEvent.press(await choice('Financials: Low'));
+  await userEvent.press(await choice('Fundamentals: Low'));
   await waitFor(() =>
     expect(sent).toEqual([
       {
@@ -50,7 +50,7 @@ test('shows the level, the suggestion and the reason', async () => {
   await open();
   expect(await choice('News: High')).toBeChecked();
   expect(await choice('News: Low, suggested')).not.toBeChecked();
-  await userEvent.press(screen.getByRole('button', { name: 'Financials' }));
+  await userEvent.press(screen.getByRole('button', { name: 'Fundamentals' }));
   expect(screen.getByText('High is suggested. It works.')).toBeOnTheScreen();
   expect(screen.getByRole('link', { name: 'Open the study' })).toBeOnTheScreen();
 });
@@ -70,7 +70,7 @@ test('goes back to every suggestion', async () => {
 test('says so when a change was not saved', async () => {
   mockServices.mac.refuse(PUT, 422, 'influence_not_possible', 'The team needs filings.');
   await open();
-  await userEvent.press(await choice('Financials: Off'));
+  await userEvent.press(await choice('Fundamentals: Off'));
   expect(await screen.findByText('This was not saved')).toBeOnTheScreen();
   expect(screen.getByText('The team needs filings.')).toBeOnTheScreen();
 });

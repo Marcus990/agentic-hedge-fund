@@ -60,7 +60,9 @@ test('shows what each agent said, and which ones gave no usable answer', async (
     screen.getByRole('button', { name: /Acme Tools.*Growth is slowing down.*4 out of 5/ }),
   ).toBeOnTheScreen();
   await userEvent.press(screen.getByRole('button', { name: /^OTHER. No decision reached/ }));
-  await userEvent.press(await screen.findByRole('button', { name: 'Skeptic: no answer to use' }));
+  await userEvent.press(
+    await screen.findByRole('button', { name: 'Short desk: no answer to use' }),
+  );
   expect(screen.getByText(/did not pass the fact checks/)).toBeOnTheScreen();
 });
 
@@ -79,7 +81,7 @@ test('a company page has its profits, scores and the case against it', async () 
   expect(screen.queryByText('Sales fell.')).toBeNull();
   await userEvent.press(screen.getByRole('button', { name: 'Read the full case' }));
   expect(screen.getByText('Sales fell.')).toBeOnTheScreen();
-  await userEvent.press(screen.getByRole('button', { name: 'Financials analyst: 4 out of 5' }));
+  await userEvent.press(screen.getByRole('button', { name: 'Fundamental research: 4 out of 5' }));
   expect(screen.getByText('Warning: One weak quarter')).toBeOnTheScreen();
 });
 

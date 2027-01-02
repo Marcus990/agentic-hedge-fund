@@ -63,7 +63,7 @@ def test_a_day_ends_with_an_order_waiting_for_approval(harness: DailyHarness) ->
     assert ticket.pitch_id is not None
     research = harness.desk.research.research_for_pitch(ticket.pitch_id)
     assert research is not None
-    assert len(research.scorecards) == 3
+    assert len(research.scorecards) == 2
     assert research.skeptic_memo is not None
 
 
@@ -166,7 +166,7 @@ def test_a_silent_manager_fails_the_run_and_the_work_is_done_again(harness: Dail
     assert "took too long" in failures(run)["portfolio manager"]
 
     harness.analysts = FakeLanguageModel(ANALYST_REPLIES)
-    harness.deciders = FakeLanguageModel((memo, decision("fundamentals-1", "filings-1")))
+    harness.deciders = FakeLanguageModel((memo, decision("fundamentals-1", "catalyst-1")))
     harness.run(after=timedelta(minutes=30))
     assert len(harness.desk.tickets_since(harness.now)) == 1
 
@@ -183,18 +183,19 @@ def test_a_silent_agent_is_reported(harness: DailyHarness, silent: str) -> None:
 
 def test_an_answer_that_fails_the_checks_is_still_an_answer(harness: DailyHarness) -> None:
     unfounded = scorecard("insider_activity", "fundamentals.")
-    harness.analysts = FakeLanguageModel((unfounded, unfounded, out_of_order, out_of_order))
+    harness.analysts = FakeLanguageModel((unfounded, unfounded, out_of_order))
     run = harness.run()
     assert "analysts" not in failures(run)
     [step] = [step for step in run.steps if step.name == "analysts"]
-    assert step.detail.startswith("1 rejected by checks, 2 unanswered")
+    assert step.detail.startswith("1 rejected by checks, ")
+    assert step.detail.endswith(", 1 unanswered")
     assert harness.desk.research.symbols_studied_since(harness.now) == frozenset()
 
 
 def test_a_pitch_without_a_price_is_not_lost(harness: DailyHarness) -> None:
     def halt(request: object) -> Mapping[str, object]:  # noqa: ARG001
         harness.database.execute("DELETE FROM price_bars WHERE symbol = 'ACME'")
-        return decision("fundamentals-1", "filings-1")
+        return decision("fundamentals-1", "catalyst-1")
 
     harness.deciders = FakeLanguageModel((memo, halt))
     run = harness.run()

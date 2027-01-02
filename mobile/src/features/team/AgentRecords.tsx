@@ -19,7 +19,7 @@ export function AgentRecords({ records }: { records: readonly AgentRecord[] }) {
   return (
     <>
       <AppText tone="muted">
-        A good analyst&apos;s favorites beat the stocks it doubted. Before fees.
+        A good desk&apos;s favorites beat the stocks it doubted. Before fees.
       </AppText>
       {finished.map((record) => (
         <AgentRecordCard key={record.agent} record={record} />

@@ -20,45 +20,51 @@ interface Look {
 
 export const AGENT_LOOKS: Partial<Record<AgentRole, Look>> = {
   fundamentals: {
-    short: 'Financials',
+    short: 'Fundamentals',
     symbol: 'chart.pie.fill',
-    about: 'Reads profits, debts and cash, and compares them with the share price.',
+    about: 'Reads profits, debts and cash, and asks whether the share price is sensible.',
   },
   filings: {
-    short: 'Filings',
-    symbol: 'doc.text.fill',
-    about: 'Reads official reports, and watches what company insiders buy.',
+    short: 'Ownership',
+    symbol: 'person.2.fill',
+    about: 'Follows the money of insiders, activists, big funds and members of Congress.',
   },
   catalyst: {
-    short: 'Events',
+    short: 'Event-driven',
     symbol: 'bolt.fill',
-    about: 'Looks for news and dates that could move the share price.',
+    about: 'Looks for announcements, news and dates that could move the share price.',
+  },
+  regulatory: {
+    short: 'Regulatory',
+    symbol: 'building.columns.circle.fill',
+    about: 'Reads official records: government contracts, drug trials and recalls.',
   },
   trend_scout: {
-    short: 'Trends',
+    short: 'Alt data',
     symbol: 'flame.fill',
-    about: 'Looks for products that people suddenly use more.',
+    about: 'Alternative data: looks for products that people suddenly use more.',
   },
   creator_crowd: {
-    short: 'Attention',
+    short: 'Sentiment',
     symbol: 'megaphone.fill',
     about: 'Checks whether attention from creators online looks healthy.',
   },
   position_monitor: {
-    short: 'Holdings',
+    short: 'Monitoring',
     symbol: 'eye.fill',
     about:
       'Checks the news about everything you own. It knows the names, but never how much you have.',
   },
   skeptic: {
-    short: 'Skeptic',
+    short: 'Short desk',
     symbol: 'exclamationmark.shield.fill',
-    about: 'Argues against every company, so that no idea goes unchallenged.',
+    about:
+      'Argues against every company, as a short seller would. It only argues, and never bets against a share.',
   },
   portfolio_manager: {
     short: 'Manager',
     symbol: 'crown.fill',
-    about: 'Weighs every view and decides which ideas reach you, if any.',
+    about: 'Weighs the report of every desk and decides which ideas reach you, if any.',
   },
 };
 
@@ -241,7 +247,7 @@ const SOURCE_LOOKS: Record<string, SourceLook> = {
     short: 'moomoo',
     symbol: 'briefcase.fill',
     about:
-      'What your accounts hold, and live prices. Only the holdings monitor learns what you own, and never how much.',
+      'What your accounts hold, and live prices. Only the monitoring desk learns what you own, and never how much.',
     origin: {
       publisher: 'moomoo, your broker',
       url: 'https://www.moomoo.com/ca',

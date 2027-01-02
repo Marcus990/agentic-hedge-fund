@@ -43,7 +43,7 @@ class InfluenceChange(RequestBody):
             raise ApiError(
                 HTTPStatus.UNPROCESSABLE_ENTITY,
                 "influence_not_possible",
-                "The team needs company filings, and its financials or filings analyst.",
+                "The team needs company filings, and its fundamental or ownership desk.",
             ) from error
 
 

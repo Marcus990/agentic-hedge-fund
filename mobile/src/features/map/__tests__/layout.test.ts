@@ -42,6 +42,7 @@ test('no line runs behind a box that it does not belong to', () => {
   const everyone = [
     'filings',
     'catalyst',
+    'regulatory',
     'trend_scout',
     'creator_crowd',
     'position_monitor',

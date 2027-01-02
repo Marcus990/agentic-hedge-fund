@@ -84,7 +84,7 @@ def test_an_idea_is_read_approved_and_held(fund: Fund) -> None:
     ticket_id = idea["ticket"]["order"]["id"]
     assert idea["ticket"]["state"] == "awaiting_decision"
     research = owner.get(f"/pitches/{idea['pitch']['id']}")
-    assert len(research["scorecards"]) == 3
+    assert len(research["scorecards"]) == 2
     assert research["skeptic_memo"] is not None
     cited = {fact for item in research["pitch"]["evidence"] for fact in item["fact_ids"]}
     assert cited <= {source["fact_id"] for source in research["sources"]}

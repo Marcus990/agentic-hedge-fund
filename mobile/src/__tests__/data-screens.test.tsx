@@ -175,13 +175,13 @@ describe('Track record', () => {
       },
     });
     await open('/results');
-    expect(await screen.findByText('Financials analyst')).toBeOnTheScreen();
+    expect(await screen.findByText('Fundamental research')).toBeOnTheScreen();
     expect(screen.getByText('Stocks it liked')).toBeOnTheScreen();
     expect(screen.getByLabelText('Average result: 5%')).toBeOnTheScreen();
     expect(screen.getByLabelText(/Finished without a price: 1/)).toBeOnTheScreen();
     expect(screen.getByText(/skill from luck/)).toBeOnTheScreen();
     expect(screen.queryByText('Stocks it doubted')).toBeNull();
-    expect(screen.queryByText('Filings analyst')).toBeNull();
+    expect(screen.queryByText('Ownership desk')).toBeNull();
   });
 
   test('a new team has no results and no research', async () => {
