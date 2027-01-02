@@ -16,8 +16,6 @@ from hedgefund.db.trends import TrendReading, TrendSnapshot
 BASE_URL = (
     "https://wikimedia.org/api/rest_v1/metrics/pageviews/per-article/en.wikipedia/all-access/user"
 )
-# Names the kind of client only. Requests must not identify the owner or project.
-USER_AGENT = "trend-research-client/0.1"
 
 
 def wikimedia_limiter() -> RateLimiter:
@@ -75,7 +73,6 @@ class WikipediaPageViews:
         start, end = today - self._lookback, today - timedelta(days=1)
         response = self._client.get(
             f"{BASE_URL}/{quote(series, safe='')}/daily/{start:%Y%m%d}/{end:%Y%m%d}",
-            headers={"User-Agent": USER_AGENT},
         )
         items = parse_response(response, _Page).items
         days = {item.day for item in items}

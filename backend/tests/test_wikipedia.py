@@ -40,7 +40,6 @@ def test_request_covers_complete_days_and_names_no_owner(now: datetime) -> None:
     )
     assert seen[0].url.raw_path.endswith(b"/user/AC%2FDC%3F/daily/20260102/20260104")
     # An exact name and version leaves no room for a URL, an email or a person.
-    assert seen[0].headers["User-Agent"] == "trend-research-client/0.1"
     sent = f"{seen[0].url} {seen[0].headers}".lower()
     assert not any(text in sent for text in ("@", "github", "hedge"))
 

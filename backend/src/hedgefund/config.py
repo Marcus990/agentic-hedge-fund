@@ -21,7 +21,8 @@ class Settings(BaseSettings):
     )
 
     database_path: Path = Path("data/hedgefund.db")
-    sec_contact_email: str | None = None
+    contact_email: str | None = None
+    """Sent to the sources that ask automated clients for a contact."""
     massive_api_key: SecretStr | None = None
     alpha_vantage_api_key: SecretStr | None = None
     anthropic_api_key: SecretStr | None = None

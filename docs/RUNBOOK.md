@@ -12,7 +12,7 @@ Run every command in `backend/`.
    |---|---|---|
    | `HEDGEFUND_ANTHROPIC_API_KEY` | Unless you [use other models](#use-other-models) | Claude Console, with prepaid credit |
    | `HEDGEFUND_MASSIVE_API_KEY` | Yes, for prices and news | massive.com, free plan |
-   | `HEDGEFUND_SEC_CONTACT_EMAIL` | Yes | Any address you read. It is sent to the SEC with every request |
+   | `HEDGEFUND_CONTACT_EMAIL` | Yes | Any address you read. It is sent to the SEC and to Wikimedia with every request |
    | `HEDGEFUND_ALPHA_VANTAGE_API_KEY` | No | alphavantage.co, free plan. Adds earnings dates |
 
 3. Add practice money: `uv run python -m hedgefund deposit 10000`.

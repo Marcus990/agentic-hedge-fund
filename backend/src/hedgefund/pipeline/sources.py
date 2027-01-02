@@ -12,6 +12,7 @@ from hedgefund.clock import Clock
 from hedgefund.collectors import alpha_vantage
 from hedgefund.collectors.alpha_vantage import AlphaVantageCalendar
 from hedgefund.collectors.congress import ChamberReports
+from hedgefund.collectors.contact import user_agent
 from hedgefund.collectors.economy import EconomySource
 from hedgefund.collectors.finra import FinraShortInterest
 from hedgefund.collectors.house import HouseReports
@@ -35,7 +36,6 @@ from hedgefund.collectors.trends.products import ProductMap, load_products
 from hedgefund.collectors.trends.source import TrendSource
 from hedgefund.collectors.trends.steam import SteamPlayerSource
 from hedgefund.collectors.trends.wikipedia import (
-    USER_AGENT,
     WikipediaPageViews,
     wikimedia_limiter,
 )
@@ -94,7 +94,7 @@ def open_sources(
         httpx.Client(
             transport=transport(),
             timeout=patience(_TIMEOUT_SECONDS),
-            headers={"User-Agent": USER_AGENT},
+            headers={"User-Agent": user_agent(settings)},
         ) as wikimedia,
         open_sec_client(settings, transport=transport()) as sec,
         _open_calendar(settings, clock, transport()) as calendar,
